@@ -1,7 +1,7 @@
 {
   "name": "slopbane",
   "description": "The slopbane skill/plugin.",
-  "owner": { "name": "Ucup" },
+  "owner": { "name": "faudzanulhakim" },
   "plugins": [
     {
       "name": "slopbane",

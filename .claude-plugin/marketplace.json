@@ -1,7 +1,7 @@
 {
   "name": "slopbane",
   "description": "The slopbane skill/plugin. Anti-template AI for UI, source code, and copy.",
-  "owner": { "name": "Ucup" },
+  "owner": { "name": "faudzanulhakim" },
   "plugins": [
     {
       "name": "slopbane",
