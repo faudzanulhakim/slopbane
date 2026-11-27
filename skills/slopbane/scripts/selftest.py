@@ -46,6 +46,24 @@ def main():
     else:
         check("detector binary runs", False, f"missing {binary} (Python fallback still usable)")
 
+    # 1b. Rust binary parity on the slop sample (when built)
+    rust_bin = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+    if os.name == "nt":
+        rust_bin += ".exe"
+    if os.path.isfile(rust_bin) and os.path.isfile(binary):
+        sample = os.path.join(examples, "slop-sample.html")
+        rg = run([binary, "--json", sample])
+        rr = run([rust_bin, "--json", sample])
+        try:
+            gj = json.loads(rg.stdout)
+            rj = json.loads(rr.stdout)
+            gf = sorted((f["rule"], f["line"], f["snippet"]) for res in gj["results"] for f in res["findings"])
+            rf = sorted((f["rule"], f["line"], f["snippet"]) for res in rj["results"] for f in res["findings"])
+            check("rust detector parity (slop-sample)", gf == rf and gj["score"] == rj["score"],
+                  f"go {len(gf)} findings, rust {len(rf)}")
+        except Exception as e:
+            check("rust detector parity (slop-sample)", False, str(e))
+
     # 2. parity Go vs Python on examples
     def findings(cmd):
         r = run(cmd + ["--json", examples])

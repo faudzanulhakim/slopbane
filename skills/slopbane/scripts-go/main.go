@@ -37,19 +37,10 @@ const version = "1.0.0"
 const rulesVersion = "47r-v1"
 
 var uiExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}
-var codeExt = map[string]bool{}
+var codeExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true, ".py": true, ".go": true, ".rs": true, ".php": true, ".rb": true, ".java": true, ".kt": true, ".swift": true}
 var copyExt = map[string]bool{".html": true, ".htm": true, ".jsx": true, ".tsx": true, ".vue": true, ".svelte": true, ".md": true}
 var skipDirs = map[string]bool{"node_modules": true, ".git": true, "dist": true, "build": true, ".next": true, "__pycache__": true, "vendor": true}
 var severityWeight = map[string]int{"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
-
-func init() {
-	for k := range uiExt {
-		codeExt[k] = true
-	}
-	for _, e := range []string{".py", ".go", ".rs", ".php", ".rb", ".java", ".kt", ".swift"} {
-		codeExt[e] = true
-	}
-}
 
 type Rule struct {
 	ID       string

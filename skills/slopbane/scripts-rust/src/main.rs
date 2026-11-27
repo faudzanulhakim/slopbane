@@ -1,0 +1,1043 @@
+// slopbane: fast deterministic anti-slop scanner (Rust).
+// Same rules, scoring and exit codes as slopbane.py and the Go build,
+// plus parallel scanning, an incremental content-hash cache, and SARIF output.
+//
+// Usage:
+//   slopbane <file-or-dir> [...]      scan, human report
+//   slopbane --json <path>            machine readable
+//   slopbane --sarif <path>           SARIF 2.1.0 for code scanning
+//   slopbane --list-rules             print the rule catalog
+//   slopbane --score-only <path>      print only the score
+//   slopbane --baseline base.json <path>
+//   slopbane --fail-over 40 <path>
+//   slopbane --jobs 8 <path>          worker count (default: CPUs)
+//   slopbane --cache cache.json <path>  incremental scan cache
+//
+// Exit codes: 0 = no blocking findings, 2 = blocking findings, 1 = scan error.
+// Suppress one rule in a file with a comment: slopbane-disable <rule-id>: <reason> (legacy slop-disable and untemplated-disable still work)
+
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::process::exit;
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
+
+const VERSION: &str = "1.0.0";
+const RULES_VERSION: &str = "47r-v1";
+
+const UI_EXT: &[&str] = &[".html", ".htm", ".css", ".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"];
+const COPY_EXT: &[&str] = &[".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md"];
+const CODE_EXT: &[&str] = &[
+    ".html", ".htm", ".css", ".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte", ".py", ".go", ".rs",
+    ".php", ".rb", ".java", ".kt", ".swift",
+];
+const COPY_OR_CODE: &[&str] = &[
+    ".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md", ".css", ".js", ".ts", ".py", ".go",
+    ".rs", ".php", ".rb", ".java", ".kt", ".swift",
+];
+const TS_EXT: &[&str] = &[".ts", ".tsx"];
+const PATCH_EXT: &[&str] = &[".py", ".js", ".ts"];
+const JSX_EXT: &[&str] = &[".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"];
+const EFFECT_EXT: &[&str] = &[".jsx", ".tsx", ".js", ".ts"];
+
+const SKIP_DIRS: &[&str] = &["node_modules", ".git", "dist", "build", ".next", "__pycache__", "vendor"];
+
+fn severity_weight(sev: &str) -> i64 {
+    match sev {
+        "hard" => 10,
+        "purpose" => 5,
+        "quality" => 3,
+        _ => 1,
+    }
+}
+
+type CheckFn = fn(&str) -> bool;
+
+struct Rule {
+    id: &'static str,
+    category: &'static str,
+    severity: &'static str,
+    scopes: &'static [&'static str],
+    pattern: &'static str,
+    message: &'static str,
+    check: Option<CheckFn>,
+}
+
+fn rx(p: &str) -> Regex {
+    Regex::new(&format!("(?i){p}")).expect("bad regex")
+}
+
+fn has_img_no_attr(line: &str) -> bool {
+    if !line.to_lowercase().contains("<img") {
+        return false;
+    }
+    !alt_rx().is_match(line)
+}
+
+fn rules() -> &'static Vec<Rule> {
+    static RULES: OnceLock<Vec<Rule>> = OnceLock::new();
+    RULES.get_or_init(|| {
+        vec![
+            Rule { id: "ai-gradient", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(linear|radial|conic)-gradient\([^)]*(purple|violet|fuchsia|#8b5cf6|#a855f7|#6366f1|#3b82f6)[^)]*(blue|cyan|pink|#3b82f6|#06b6d4|#ec4899)", message: "blue-purple family gradient as primary treatment", check: None },
+            Rule { id: "gradient-text", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"background-clip\s*:\s*text|bg-clip-text", message: "gradient text, emphasis should come from weight or size", check: None },
+            Rule { id: "glass-overuse", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "backdrop blur on more than 2 surfaces", check: None },
+            Rule { id: "glow-shadow", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"box-shadow\s*:[^;]*(0\s+0\s+\d+px|glow)|shadow-\[0_0_", message: "zero-offset glow shadow", check: None },
+            Rule { id: "pill-everything", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "pill radius (9999px / rounded-full) on many unrelated elements", check: None },
+            Rule { id: "side-tab", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]", message: "colored side stripe on a card or row", check: None },
+            Rule { id: "eyebrow-chip", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1", message: "pill or kicker parked above the headline", check: None },
+            Rule { id: "numbered-sections", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*0[123]\s*/|>\s*0[123]\s*</", message: "decorative 01 / 02 / 03 section numbers", check: None },
+            Rule { id: "hero-metric", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r"(10K\+|99\.9%|500M\+|120\+|\d+K\+\s*(users|customers))", message: "hero metric or stat without a source in the file", check: None },
+            Rule { id: "identical-cards", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "same card class repeated 4+ times with icon, heading, text shape", check: None },
+            Rule { id: "nested-cards", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "card inside a card (same container class nested)", check: None },
+            Rule { id: "sparkle-icon", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(Sparkles|Wand2|Magic|Bot|Cpu|Zap|Star|Diamond|Rocket|Orb)\b.{0,30}(icon|Icon|size)|<(Sparkles|Wand2|Bot|Zap|Rocket)\b", message: "generic AI glyph used as a feature icon", check: None },
+            Rule { id: "emoji-icon", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "[\u{1F300}-\u{1FAFF}\u{2728}\u{1F680}\u{26A1}\u{1F512}\u{2705}]", message: "emoji standing in for an icon or decoration", check: None },
+            Rule { id: "bounce-easing", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"cubic-bezier\([^)]*1\.[5-9]|bounce|elastic|animate-bounce", message: "bounce or overshoot easing", check: None },
+            Rule { id: "fade-up-everywhere", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "same fade-up entrance repeated on many blocks", check: None },
+            Rule { id: "marquee", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"marquee|animate-\[marquee", message: "infinite marquee strip", check: None },
+            Rule { id: "pulsing-dot", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"animate-ping|pulsing-dot", message: "pulsing status dot decoration", check: None },
+            Rule { id: "mono-costume", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"font-mono[^>]{0,80}(heading|title|h1|h2)|<h[12][^>]*font-mono", message: "monospace used as a technical costume on headings", check: None },
+            Rule { id: "overused-font", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "default AI font stack with no brand reason in file", check: Some(|line: &str| {
+                if !font_rx().is_match(line) {
+                    return false;
+                }
+                let low = line.to_lowercase();
+                !low.contains("fallback") && !low.contains("brand")
+            }) },
+            Rule { id: "tiny-text", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"font-size\s*:\s*(1[01]|[0-9])px|text-\[(1[01]|[0-9])px\]", message: "text under 12px", check: None },
+            Rule { id: "wide-tracking-caps", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"letter-spacing\s*:\s*0\.[2-9]em|tracking-\[0\.[2-9]em\]", message: "extreme letter spacing on labels", check: None },
+            Rule { id: "grid-background", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"background-image\s*:[^;]*(linear-gradient\([^)]*1px[^)]*\)\s*,?\s*){2}|bg-grid|dot-grid", message: "grid or dot pattern background", check: None },
+            Rule { id: "dead-control", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r#"href\s*=\s*["']#["']|href\s*=\s*["']javascript:void|onClick\s*=\s*\{\s*\(\s*\)\s*=>\s*\{\s*\}\s*\}|onclick\s*=\s*["']\s*["']"#, message: "link or button that does nothing", check: None },
+            Rule { id: "clickable-div", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r"<(div|span)[^>]*onClick", message: "clickable div or span instead of a button or link", check: None },
+            Rule { id: "img-no-alt", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "image without alt", check: Some(|line: &str| has_img_no_attr(line)) },
+            Rule { id: "img-no-size", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "image without width, height or aspect ratio", check: Some(|line: &str| {
+                if !line.to_lowercase().contains("<img") {
+                    return false;
+                }
+                !img_size_rx().is_match(line)
+            }) },
+            Rule { id: "outline-none", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "focus outline removed", check: Some(|line: &str| {
+                if !outline_rx().is_match(line) {
+                    return false;
+                }
+                !line.to_lowercase().contains("focus")
+            }) },
+            Rule { id: "gray-on-color", category: "a11y", severity: "advisory", scopes: UI_EXT, pattern: r"text-(gray|slate|zinc)-[34]00[^>]{0,120}bg-(blue|purple|indigo|violet|pink|red|green)", message: "gray text on a colored surface", check: None },
+            Rule { id: "tailwind-defaults", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "default Tailwind palette utilities dominate, no brand palette", check: None },
+            Rule { id: "shadcn-defaults", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"--(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring)\s*:\s*[\d.]+ [\d.]+%|bg-background|text-foreground|border-border|bg-card|text-muted-foreground", message: "stock shadcn design tokens shipped unchanged", check: None },
+            Rule { id: "lucide-stock", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "stock lucide icon set used as the visual identity", check: None },
+            Rule { id: "gradient-border", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"p-\[1px\][^"']*bg-gradient|bg-gradient[^"']*p-\[1px\]"#, message: "gradient border trick on cards or buttons", check: None },
+            Rule { id: "stock-photo", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"images\.unsplash\.com|picsum\.photos|placehold\.co|via\.placeholder|source\.unsplash", message: "stock photo service URL shipped as product imagery", check: None },
+            Rule { id: "centered-hero", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "centered hero with centered buttons, the default generated hero", check: None },
+            Rule { id: "stock-font-pair", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "stock AI font pairing shipped as the type system", check: None },
+            Rule { id: "familiar-palette", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "familiar stock palette combo (paper/ink/red or SaaS purple-blue gradient)", check: None },
+            Rule { id: "em-dash", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: "—", message: "em dash in copy", check: None },
+            Rule { id: "buzzword", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b", message: "marketing buzzword with no specific claim", check: None },
+            Rule { id: "generic-cta", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r">\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<", message: "generic call to action", check: None },
+            Rule { id: "fake-proof", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b", message: "compliance or performance claim, verify evidence", check: None },
+            Rule { id: "lorem", category: "copy", severity: "hard", scopes: COPY_OR_CODE, pattern: r"lorem ipsum|dolor sit amet", message: "lorem ipsum placeholder shipped as content", check: None },
+            Rule { id: "aphoristic-cadence", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"\b(Not just|More than just|It'?s not about|This is where|Welcome to the future)\b", message: "aphoristic AI sentence cadence", check: None },
+            Rule { id: "ai-opener", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"(In today's fast-paced|Whether you're|Say goodbye to|Unlock the power|Look no further|Welcome to the future of|Everything you need to|Designed with you in mind|Built for (modern )?teams|to the next level)", message: "AI sentence opener, interchangeable with any product", check: None },
+            Rule { id: "triad-copy", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: "", message: "adjective triads repeated, the generated cadence", check: None },
+            Rule { id: "banner-comment", category: "code", severity: "purpose", scopes: CODE_EXT, pattern: r"(//|#|/\*)\s*(={3,}|-{3,}|#{3,}|/\*{3,})", message: "decorative banner comment", check: None },
+            Rule { id: "step-narration", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#)\s*(Step \d+|First,|Next,|Finally,|Then,)", message: "step by step workflow narration in comments", check: None },
+            Rule { id: "empty-label-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#)\s*(Main logic|Core logic|Business logic|Helper function|Entry point|Error handling)\s*$", message: "empty label comment", check: None },
+            Rule { id: "vague-todo", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(TODO|FIXME)\s*:?\s*(improve|fix|optimize|refactor|later|more)?\s*$", message: "vague TODO with no task", check: None },
+            Rule { id: "console-log", category: "code", severity: "quality", scopes: CODE_EXT, pattern: r"console\.(log|debug)\(|print\(.*(debug|test|here)", message: "debug output left in code", check: None },
+            Rule { id: "empty-catch", category: "code", severity: "hard", scopes: CODE_EXT, pattern: r"catch\s*(\([^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$", message: "empty catch or except that swallows errors", check: None },
+            Rule { id: "any-type", category: "code", severity: "quality", scopes: TS_EXT, pattern: r":\s*any\b|as any\b", message: "any type escape hatch", check: None },
+            Rule { id: "generic-name", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: "", message: "generic identifiers (data, item, temp, helper, utils, manager) dominate", check: None },
+            Rule { id: "mock-in-prod", category: "code", severity: "purpose", scopes: CODE_EXT, pattern: r"\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcoded)\b", message: "mock or placeholder data wired as if real", check: None },
+            Rule { id: "patch-script", category: "code", severity: "hard", scopes: PATCH_EXT, pattern: r#"\.replace\(\s*['"][^'"]*['"]\s*,\s*['"]|str\.replace\("#, message: "possible file or CSS patching by string replacement, verify intent", check: None },
+            Rule { id: "duplicate-block", category: "code", severity: "quality", scopes: CODE_EXT, pattern: "", message: "same 6-line block repeated, copy paste instead of reuse", check: None },
+            Rule { id: "long-file", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: "", message: "file over 600 lines, check for a template monolith", check: None },
+            Rule { id: "comment-density", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: "", message: "comment on nearly every line, narration instead of notes", check: None },
+            Rule { id: "index-key", category: "code", severity: "quality", scopes: JSX_EXT, pattern: r"key=\{\s*(index|i|idx)\s*\}", message: "array index used as list key", check: None },
+            Rule { id: "useeffect-fetch", category: "code", severity: "advisory", scopes: EFFECT_EXT, pattern: "", message: "fetch inside useEffect with no abort or cleanup", check: None },
+            Rule { id: "div-soup", category: "code", severity: "advisory", scopes: UI_EXT, pattern: "", message: "div soup, layout built from divs instead of semantic elements", check: None },
+            Rule { id: "inline-style", category: "code", severity: "advisory", scopes: JSX_EXT, pattern: "", message: "inline style objects sprawl, no design system", check: None },
+        ]
+    })
+}
+
+fn rule_regexes() -> &'static Vec<Option<Regex>> {
+    static RES: OnceLock<Vec<Option<Regex>>> = OnceLock::new();
+    RES.get_or_init(|| {
+        rules()
+            .iter()
+            .map(|r| {
+                if r.pattern.is_empty() {
+                    None
+                } else {
+                    Some(rx(r.pattern))
+                }
+            })
+            .collect()
+    })
+}
+
+fn rule_by_id(id: &str) -> &'static Rule {
+    rules().iter().find(|r| r.id == id).expect("rule id")
+}
+
+const GENERIC_WORDS: &[&str] = &[
+    "data", "item", "temp", "tmp", "helper", "utils", "manager", "handler", "result", "value", "obj",
+];
+
+fn count_words(text: &str) -> (usize, usize) {
+    let bytes = text.as_bytes();
+    let (mut generic, mut words) = (0usize, 0usize);
+    let mut start: Option<usize> = None;
+    let is_start = |c: u8| c == b'_' || c.is_ascii_alphabetic();
+    let is_part = |c: u8| is_start(c) || c.is_ascii_digit();
+    let mut flush = |end: usize, start: &mut Option<usize>| {
+        if let Some(s) = *start {
+            words += 1;
+            if GENERIC_WORDS.contains(&&text[s..end]) {
+                generic += 1;
+            }
+            *start = None;
+        }
+    };
+    for i in 0..bytes.len() {
+        let c = bytes[i];
+        if start.is_none() {
+            if is_start(c) {
+                start = Some(i);
+            }
+        } else if !is_part(c) {
+            flush(i, &mut start);
+        }
+    }
+    flush(bytes.len(), &mut start);
+    (generic, words)
+}
+
+fn prefilter(id: &str) -> &'static [&'static str] {
+    match id {
+        "ai-gradient" => &["gradient"],
+        "gradient-text" => &["background-clip", "bg-clip"],
+        "glow-shadow" => &["box-shadow", "shadow-["],
+        "side-tab" => &["border-"],
+        "eyebrow-chip" => &["eyebrow", "kicker", "rounded-full"],
+        "numbered-sections" => &["0"],
+        "hero-metric" => &["+", "%"],
+        "sparkle-icon" => &["sparkles", "wand", "magic", "bot", "cpu", "zap", "star", "diamond", "rocket", "orb"],
+        "emoji-icon" => &["\u{0}nonascii"],
+        "bounce-easing" => &["cubic-bezier", "bounce", "elastic"],
+        "marquee" => &["marquee"],
+        "pulsing-dot" => &["animate-ping", "pulsing"],
+        "mono-costume" => &["font-mono"],
+        "overused-font" => &["font-family"],
+        "tiny-text" => &["font-size", "text-["],
+        "wide-tracking-caps" => &["letter-spacing", "tracking-["],
+        "grid-background" => &["background-image", "bg-grid", "dot-grid"],
+        "dead-control" => &["href", "onclick"],
+        "clickable-div" => &["onclick"],
+        "img-no-alt" => &["<img"],
+        "img-no-size" => &["<img"],
+        "outline-none" => &["outline"],
+        "gray-on-color" => &["text-"],
+        "em-dash" => &["—"],
+        "buzzword" => &["ai", "next", "revolutionary", "seamless", "cutting", "game", "supercharge", "unlock", "elevate", "empower", "effortless", "ultimate", "powerful", "intelligent", "delve", "leverage", "robust", "streamline"],
+        "generic-cta" => &["get started", "learn more", "try now", "explore", "discover", "click here", "submit"],
+        "fake-proof" => &["soc 2", "iso 27001", "hipaa", "gdpr", "enterprise-grade", "bank-level", "faster"],
+        "lorem" => &["lorem", "dolor"],
+        "aphoristic-cadence" => &["not just", "more than just", "not about", "this is where", "welcome to the future"],
+        "banner-comment" => &["===", "---", "###", "/***"],
+        "step-narration" => &["step ", "first,", "next,", "finally,", "then,"],
+        "empty-label-comment" => &["logic", "helper function", "entry point", "error handling"],
+        "vague-todo" => &["todo", "fixme"],
+        "console-log" => &["console.", "print("],
+        "empty-catch" => &["catch", "except"],
+        "any-type" => &["any"],
+        "mock-in-prod" => &["mockdata", "fakedata", "dummydata", "sampledata", "placeholderdata", "hardcoded"],
+        "patch-script" => &[".replace("],
+        _ => &[],
+    }
+}
+
+fn line_passes_prefilter(id: &str, lower: &str) -> bool {
+    let pf = prefilter(id);
+    if pf.is_empty() {
+        return true;
+    }
+    for lit in pf {
+        if *lit == "\u{0}nonascii" {
+            if lower.bytes().any(|b| b >= 0x80) {
+                return true;
+            }
+            continue;
+        }
+        if lower.contains(lit) {
+            return true;
+        }
+    }
+    false
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Finding {
+    rule: String,
+    category: String,
+    severity: String,
+    line: usize,
+    message: String,
+    snippet: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct FileResult {
+    path: String,
+    #[serde(skip_serializing_if = "String::is_empty", default)]
+    error: String,
+    findings: Vec<Finding>,
+}
+
+fn disable_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?:slop-disable|untemplated-disable|slopbane-disable)\s+([a-z0-9-]+)").unwrap())
+}
+fn blur_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"backdrop-(blur|filter)|backdrop-filter\s*:\s*blur"))
+}
+fn pill_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"rounded-full|border-radius\s*:\s*(9999px|50%)").unwrap())
+}
+fn card_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"class(Name)?\s*=\s*["']([^"']*(?:card|Card)[^"']*)["']"#).unwrap())
+}
+fn nested_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<\w+[^>]*card[^>]*>\s*<\w+[^>]*card"))
+}
+fn fade_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"fade[-_ ]?up|FadeUp|data-aos"))
+}
+fn ws_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\s+").unwrap())
+}
+fn alt_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\balt\s*="))
+}
+fn img_size_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"(width|height|aspect-ratio)"))
+}
+fn outline_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"outline\s*:\s*(none|0)\b"))
+}
+fn font_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"font-family\s*:[^;]*(Inter|Geist|Space Grotesk)\b"))
+}
+fn tw_color_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b").unwrap())
+}
+fn lucide_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\b(Sparkles|Zap|Shield|Rocket|Star|Check|ArrowRight|Play|Heart|Globe|Lock|Users|BarChart3?|Settings|Search|Menu|ChevronRight|Clock|Award|Target|TrendingUp|Layers|Database|Cloud|Bell|Calendar|Mail|Phone|MapPin|CreditCard|ShoppingCart|Truck|RefreshCw|Headphones|ThumbsUp|BadgeCheck|Wand2|Bot|Cpu)\b").unwrap())
+}
+fn tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"</?([a-zA-Z][a-zA-Z0-9-]*)").unwrap())
+}
+fn triad_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\b\w+,\s+\w+,\s+and\s+\w+\b").unwrap())
+}
+fn saas_grad_purple_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)").unwrap())
+}
+fn saas_grad_blue_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)").unwrap())
+}
+fn inline_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"style=\{\{").unwrap())
+}
+
+fn truncate160(s: &str) -> String {
+    if s.len() <= 160 {
+        return s.to_string();
+    }
+    let mut end = 160;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_string()
+}
+
+fn fnv1a64(data: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in data {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn scan_file(path: &str, data: &[u8]) -> FileResult {
+    let ext = Path::new(path)
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy().to_lowercase()))
+        .unwrap_or_default();
+    let text = String::from_utf8_lossy(data).into_owned();
+    let lines: Vec<&str> = text.split('\n').collect();
+    let lowers: Vec<String> = lines.iter().map(|l| l.to_lowercase()).collect();
+    let mut off: HashSet<String> = HashSet::new();
+    for cap in disable_rx().captures_iter(&text) {
+        off.insert(cap[1].to_string());
+    }
+    let mut findings: Vec<Finding> = Vec::new();
+    let mut add = |r: &Rule, line_no: usize, snippet: &str, findings: &mut Vec<Finding>| {
+        if off.contains(r.id) {
+            return;
+        }
+        let s = truncate160(snippet.trim());
+        findings.push(Finding {
+            rule: r.id.to_string(),
+            category: r.category.to_string(),
+            severity: r.severity.to_string(),
+            line: line_no,
+            message: r.message.to_string(),
+            snippet: s,
+        });
+    };
+    let res = rule_regexes();
+    for (ri, r) in rules().iter().enumerate() {
+        if !r.scopes.contains(&ext.as_str()) || (res[ri].is_none() && r.check.is_none()) {
+            continue;
+        }
+        for (i, line) in lines.iter().enumerate() {
+            if !line_passes_prefilter(r.id, &lowers[i]) {
+                continue;
+            }
+            let hit = if let Some(re) = &res[ri] {
+                re.is_match(line)
+            } else if let Some(check) = r.check {
+                check(line)
+            } else {
+                false
+            };
+            if hit {
+                add(r, i + 1, line, &mut findings);
+            }
+        }
+    }
+    if UI_EXT.contains(&ext.as_str()) {
+        let blur = blur_rx().find_iter(&text).count();
+        if blur > 2 {
+            add(rule_by_id("glass-overuse"), 1, &format!("{blur} backdrop blur surfaces"), &mut findings);
+        }
+        let pills = pill_rx().find_iter(&text).count();
+        if pills >= 6 {
+            add(rule_by_id("pill-everything"), 1, &format!("{pills} pill radius uses"), &mut findings);
+        }
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for cap in card_rx().captures_iter(&text) {
+            *counts.entry(cap[2].to_string()).or_insert(0) += 1;
+        }
+        let mut sorted: Vec<(String, usize)> = counts.into_iter().collect();
+        sorted.sort_by(|a, b| b.1.cmp(&a.1));
+        for (i, (k, v)) in sorted.iter().enumerate() {
+            if i >= 3 {
+                break;
+            }
+            if *v >= 4 {
+                let cls = if k.len() > 60 { &k[..60] } else { k.as_str() };
+                add(rule_by_id("identical-cards"), 1, &format!("class '{cls}' x{v}"), &mut findings);
+            }
+        }
+        if text.matches("card").count() >= 8 && nested_rx().is_match(&text) {
+            add(rule_by_id("nested-cards"), 1, "card element directly inside a card element", &mut findings);
+        }
+        let fades = fade_rx().find_iter(&text).count();
+        if fades >= 5 {
+            add(rule_by_id("fade-up-everywhere"), 1, &format!("{fades} fade-up entrances"), &mut findings);
+        }
+        let tw_colors = tw_color_rx().find_iter(&text).count();
+        if tw_colors >= 8 {
+            add(rule_by_id("tailwind-defaults"), 1, &format!("{tw_colors} default Tailwind color utilities"), &mut findings);
+        }
+        let mut lucide_set: HashSet<String> = HashSet::new();
+        for cap in lucide_rx().captures_iter(&text) {
+            lucide_set.insert(cap[1].to_string());
+        }
+        if lucide_set.len() >= 4 {
+            let mut names: Vec<String> = lucide_set.iter().cloned().collect();
+            names.sort();
+            if names.len() > 6 {
+                names.truncate(6);
+            }
+            add(
+                rule_by_id("lucide-stock"),
+                1,
+                &format!("{} stock lucide icons: {}", lucide_set.len(), names.join(", ")),
+                &mut findings,
+            );
+        }
+        let low = text.to_lowercase();
+        if low.contains("text-center") && low.contains("justify-center") && low.contains("<h1") {
+            add(rule_by_id("centered-hero"), 1, "text-center + justify-center + h1", &mut findings);
+        }
+        let stock_pairs: [(&str, &str); 8] = [
+            ("archivo", "ibm plex mono"),
+            ("space grotesk", "inter"),
+            ("poppins", "inter"),
+            ("plus jakarta sans", "inter"),
+            ("playfair display", "inter"),
+            ("montserrat", "open sans"),
+            ("sora", "inter"),
+            ("manrope", "inter"),
+        ];
+        for (a, b) in stock_pairs {
+            if low.contains(a) && low.contains(b) {
+                add(rule_by_id("stock-font-pair"), 1, &format!("stock pairing: {a} + {b}"), &mut findings);
+                break;
+            }
+        }
+        let contains_any = |hs: &[&str]| hs.iter().any(|h| low.contains(h));
+        let cream = contains_any(&["#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"]);
+        let ink = contains_any(&["#1a1a18", "#111111", "#171717", "#1a1a1a", "#000000"]);
+        let red = contains_any(&["#c1271b", "#dc2626", "#e11d48", "#ff3b30", "#d92b2b"]);
+        let saas_grad = saas_grad_purple_rx().is_match(&low) && saas_grad_blue_rx().is_match(&low);
+        if cream && ink && red {
+            add(rule_by_id("familiar-palette"), 1, "paper cream + ink black + single red: the stock anti-slop look", &mut findings);
+        } else if saas_grad {
+            add(rule_by_id("familiar-palette"), 1, "purple-to-blue gradient: the stock SaaS look", &mut findings);
+        }
+        let tags: Vec<_> = tag_rx().captures_iter(&text).collect();
+        if tags.len() > 40 {
+            let divs = tags.iter().filter(|c| c[1].eq_ignore_ascii_case("div")).count();
+            if divs as f64 / tags.len() as f64 > 0.45 {
+                add(rule_by_id("div-soup"), 1, &format!("{}/{} tags are div", divs, tags.len()), &mut findings);
+            }
+        }
+    }
+    if COPY_EXT.contains(&ext.as_str()) {
+        let triads = triad_rx().find_iter(&text).count();
+        if triads >= 3 {
+            add(rule_by_id("triad-copy"), 1, &format!("{triads} adjective triads"), &mut findings);
+        }
+    }
+    if EFFECT_EXT.contains(&ext.as_str()) {
+        if text.contains("useEffect") && text.contains("fetch(") && !text.contains("AbortController") {
+            add(rule_by_id("useeffect-fetch"), 1, "useEffect + fetch( with no AbortController", &mut findings);
+        }
+    }
+    if JSX_EXT.contains(&ext.as_str()) {
+        let inline_styles = inline_rx().find_iter(&text).count();
+        if inline_styles >= 6 {
+            add(rule_by_id("inline-style"), 1, &format!("{inline_styles} inline style objects"), &mut findings);
+        }
+    }
+    if CODE_EXT.contains(&ext.as_str()) {
+        let (generic, words0) = count_words(&text);
+        let words = if words0 < 1 { 1 } else { words0 };
+        if generic >= 25 && generic as f64 / words as f64 > 0.06 {
+            add(rule_by_id("generic-name"), 1, &format!("{generic} generic identifiers"), &mut findings);
+        }
+        let mut norm: Vec<String> = Vec::new();
+        for ln in &lines {
+            let t = ws_rx().replace_all(ln.trim(), " ").into_owned();
+            if t.len() > 3
+                && !t.starts_with("//")
+                && !t.starts_with('#')
+                && !t.starts_with('*')
+                && !t.starts_with("import")
+                && !t.starts_with("from")
+            {
+                norm.push(t);
+            }
+        }
+        let hashes: Vec<u64> = norm.iter().map(|l| fnv1a64(l.as_bytes())).collect();
+        let mut seen: HashSet<[u64; 6]> = HashSet::new();
+        let mut dup = 0usize;
+        if hashes.len() >= 6 {
+            for i in 0..=hashes.len() - 6 {
+                let mut block = [0u64; 6];
+                block.copy_from_slice(&hashes[i..i + 6]);
+                if seen.contains(&block) {
+                    dup += 1;
+                }
+                seen.insert(block);
+            }
+        }
+        if dup >= 1 {
+            add(rule_by_id("duplicate-block"), 1, &format!("{dup} repeated 6-line blocks"), &mut findings);
+        }
+        if lines.len() > 600 {
+            add(rule_by_id("long-file"), 1, &format!("{} lines", lines.len()), &mut findings);
+        }
+        let (mut code_lines, mut comment_lines) = (0usize, 0usize);
+        for ln in &lines {
+            let t = ln.trim();
+            if t.is_empty() {
+                continue;
+            }
+            code_lines += 1;
+            if t.starts_with("//") || t.starts_with('#') || t.starts_with('*') || t.starts_with("/*") {
+                comment_lines += 1;
+            }
+        }
+        if code_lines > 40 && comment_lines as f64 / code_lines as f64 > 0.45 {
+            add(rule_by_id("comment-density"), 1, &format!("{comment_lines}/{code_lines} comment lines"), &mut findings);
+        }
+    }
+    // dedupe + cap 5 per rule
+    let mut seen_keys: HashSet<String> = HashSet::new();
+    let mut per_rule: HashMap<String, usize> = HashMap::new();
+    let mut capped: Vec<Finding> = Vec::new();
+    for f in findings {
+        let key = format!("{}|{}|{}", f.rule, f.line, f.snippet);
+        let count = per_rule.get(&f.rule).copied().unwrap_or(0);
+        if seen_keys.contains(&key) || count >= 5 {
+            continue;
+        }
+        seen_keys.insert(key);
+        per_rule.insert(f.rule.clone(), count + 1);
+        capped.push(f);
+    }
+    FileResult { path: path.to_string(), error: String::new(), findings: capped }
+}
+
+fn iter_files(paths: &[String]) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for p in paths {
+        let meta = std::fs::metadata(p).map_err(|e| format!("{p}: {e}"))?;
+        if !meta.is_dir() {
+            out.push(p.clone());
+            continue;
+        }
+        let mut stack: Vec<PathBuf> = vec![PathBuf::from(p)];
+        while let Some(dir) = stack.pop() {
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(e) => e,
+                Err(_) => continue,
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                if is_dir {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    if !SKIP_DIRS.contains(&name.as_str()) {
+                        stack.push(path);
+                    }
+                } else {
+                    out.push(path.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+// Minimal SHA-256 (FIPS 180-4) for the scan cache; avoids a crypto dependency.
+fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ];
+    let bitlen = (data.len() as u64) * 8;
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bitlen.to_be_bytes());
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
+            (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct CacheEntry {
+    hash: String,
+    findings: Vec<Finding>,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct CacheFile {
+    rules_version: String,
+    entries: BTreeMap<String, CacheEntry>,
+}
+
+fn key_of(path: &str, f: &Finding) -> String {
+    format!("{}|{}|{}|{}", path, f.rule, f.line, f.snippet)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+    if has("--version") {
+        println!("slopbane {VERSION}");
+        return;
+    }
+    if has("--list-rules") {
+        for r in rules() {
+            println!("{}\t{}\t{}\t{}", r.id, r.category, r.severity, r.message);
+        }
+        println!("\n{} rules.", rules().len());
+        return;
+    }
+    let as_json = has("--json");
+    let as_sarif = has("--sarif");
+    let score_only = has("--score-only");
+    let mut baseline_path = String::new();
+    let mut cache_path = String::new();
+    let mut fail_over: i64 = -1;
+    let mut jobs: usize = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let mut paths: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--baseline" => {
+                i += 1;
+                baseline_path = args.get(i).cloned().unwrap_or_default();
+            }
+            "--cache" => {
+                i += 1;
+                cache_path = args.get(i).cloned().unwrap_or_default();
+            }
+            "--fail-over" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<i64>().ok()) {
+                    Some(v) => fail_over = v,
+                    None => {
+                        eprintln!("error: --fail-over needs an integer");
+                        exit(1);
+                    }
+                }
+            }
+            "--jobs" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(v) if v >= 1 => jobs = v,
+                    _ => {
+                        eprintln!("error: --jobs needs a positive integer");
+                        exit(1);
+                    }
+                }
+            }
+            other => {
+                if !other.starts_with("--") {
+                    paths.push(other.to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+    if paths.is_empty() {
+        println!("usage: slopbane [--json|--sarif|--score-only] [--baseline f] [--fail-over n] [--jobs n] [--cache f] <path>...");
+        exit(1);
+    }
+    let files = match iter_files(&paths) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("error: not found: {e}");
+            exit(1);
+        }
+    };
+
+    let mut cache = CacheFile::default();
+    if !cache_path.is_empty() {
+        if let Ok(data) = std::fs::read_to_string(&cache_path) {
+            if let Ok(parsed) = serde_json::from_str::<CacheFile>(&data) {
+                cache = parsed;
+                if cache.rules_version != RULES_VERSION {
+                    cache.entries.clear();
+                }
+            }
+        }
+    }
+    let cache = Arc::new(Mutex::new(cache));
+    let new_entries: Arc<Mutex<BTreeMap<String, CacheEntry>>> = Arc::new(Mutex::new(BTreeMap::new()));
+    let cache_path_arc = Arc::new(cache_path.clone());
+
+    let n = files.len();
+    let results: Arc<Mutex<Vec<Option<FileResult>>>> = Arc::new(Mutex::new((0..n).map(|_| None).collect()));
+    let (tx, rx) = mpsc::channel::<(usize, String)>();
+    let rx = Arc::new(Mutex::new(rx));
+    let mut handles = Vec::new();
+    for _ in 0..jobs.max(1) {
+        let rx = Arc::clone(&rx);
+        let results = Arc::clone(&results);
+        let cache = Arc::clone(&cache);
+        let new_entries = Arc::clone(&new_entries);
+        let cache_path_arc = Arc::clone(&cache_path_arc);
+        handles.push(std::thread::spawn(move || loop {
+            let job = {
+                let guard = rx.lock().unwrap();
+                guard.recv()
+            };
+            let (idx, path) = match job {
+                Ok(j) => j,
+                Err(_) => break,
+            };
+            let res = match std::fs::read(&path) {
+                Err(e) => FileResult { path: path.clone(), error: e.to_string(), findings: Vec::new() },
+                Ok(data) => {
+                    if !cache_path_arc.is_empty() {
+                        let h = sha256_hex(&data);
+                        let cached = {
+                            let guard = cache.lock().unwrap();
+                            guard.entries.get(&path).filter(|ent| ent.hash == h).map(|ent| ent.findings.clone())
+                        };
+                        if let Some(findings) = cached {
+                            FileResult { path: path.clone(), error: String::new(), findings }
+                        } else {
+                            let res = scan_file(&path, &data);
+                            new_entries
+                                .lock()
+                                .unwrap()
+                                .insert(path.clone(), CacheEntry { hash: h, findings: res.findings.clone() });
+                            res
+                        }
+                    } else {
+                        scan_file(&path, &data)
+                    }
+                }
+            };
+            results.lock().unwrap()[idx] = Some(res);
+        }));
+    }
+    for (idx, f) in files.iter().enumerate() {
+        let _ = tx.send((idx, f.clone()));
+    }
+    drop(tx);
+    for h in handles {
+        let _ = h.join();
+    }
+    let mut results: Vec<FileResult> = results
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|r| r.clone().unwrap_or(FileResult { path: String::new(), error: "internal".into(), findings: Vec::new() }))
+        .collect();
+
+    if !cache_path.is_empty() {
+        let mut guard = cache.lock().unwrap();
+        for (k, v) in new_entries.lock().unwrap().iter() {
+            guard.entries.insert(k.clone(), v.clone());
+        }
+        guard.rules_version = RULES_VERSION.to_string();
+        if let Ok(data) = serde_json::to_string(&*guard) {
+            let _ = std::fs::write(&cache_path, data);
+        }
+    }
+
+    let mut new_only = false;
+    if !baseline_path.is_empty() {
+        let mut current: HashSet<String> = HashSet::new();
+        for r in &results {
+            for f in &r.findings {
+                current.insert(key_of(&r.path, f));
+            }
+        }
+        if !Path::new(&baseline_path).exists() {
+            let mut keys: Vec<String> = current.into_iter().collect();
+            keys.sort();
+            let doc = serde_json::json!({ "keys": keys });
+            let data = serde_json::to_string_pretty(&doc).unwrap();
+            if let Err(e) = std::fs::write(&baseline_path, data) {
+                eprintln!("error: cannot write baseline: {e}");
+                exit(1);
+            }
+            println!("baseline written: {} ({} findings recorded)", baseline_path, doc["keys"].as_array().map(|a| a.len()).unwrap_or(0));
+            return;
+        }
+        let data = match std::fs::read_to_string(&baseline_path) {
+            Ok(d) => d,
+            Err(e) => {
+                eprintln!("error: cannot read baseline: {e}");
+                exit(1);
+            }
+        };
+        let base: serde_json::Value = match serde_json::from_str(&data) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("error: cannot read baseline: {e}");
+                exit(1);
+            }
+        };
+        let base_set: HashSet<String> = base["keys"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+            .unwrap_or_default();
+        for r in results.iter_mut() {
+            r.findings.retain(|f| !base_set.contains(&key_of(&r.path, f)));
+        }
+        new_only = true;
+    }
+
+    let (mut total, mut raw) = (0usize, 0i64);
+    let mut by_sev: HashMap<&str, usize> = HashMap::new();
+    let mut blocking = false;
+    for r in &results {
+        for f in &r.findings {
+            total += 1;
+            raw += severity_weight(&f.severity);
+            *by_sev.entry(f.severity.as_str()).or_insert(0) += 1;
+            if f.severity == "hard" || f.severity == "purpose" {
+                blocking = true;
+            }
+        }
+    }
+    let score = raw.min(100);
+    if fail_over >= 0 && score > fail_over {
+        blocking = true;
+    }
+
+    if as_json {
+        let out = serde_json::json!({
+            "score": score,
+            "files": results.len(),
+            "findings": total,
+            "results": results,
+        });
+        println!("{}", serde_json::to_string_pretty(&out).unwrap());
+    } else if as_sarif {
+        println!("{}", build_sarif(&results));
+    } else if score_only {
+        println!("{score}");
+    } else {
+        for r in &results {
+            if !r.error.is_empty() {
+                println!("{}: ERROR {}", r.path, r.error);
+                continue;
+            }
+            if r.findings.is_empty() {
+                continue;
+            }
+            println!("\n{}", r.path);
+            let mut sorted = r.findings.clone();
+            sorted.sort_by_key(|f| f.line);
+            for f in &sorted {
+                println!("  L{} [{}] {}: {}\n      {}", f.line, f.severity, f.rule, f.message, f.snippet);
+            }
+        }
+        let scope_note = if new_only { " new against baseline," } else { "" };
+        println!(
+            "\nSlop score: {}/100 across {} files,{} {} findings (hard {}, purpose {}, quality {}, advisory {})",
+            score,
+            results.len(),
+            scope_note,
+            total,
+            by_sev.get("hard").copied().unwrap_or(0),
+            by_sev.get("purpose").copied().unwrap_or(0),
+            by_sev.get("quality").copied().unwrap_or(0),
+            by_sev.get("advisory").copied().unwrap_or(0)
+        );
+        println!("A finding is not a verdict. Justify it in one line or change it.");
+    }
+    if blocking {
+        exit(2);
+    }
+}
+
+fn build_sarif(results: &[FileResult]) -> String {
+    let level_of = |sev: &str| match sev {
+        "hard" => "error",
+        "purpose" => "warning",
+        _ => "note",
+    };
+    let s_rules: Vec<serde_json::Value> = rules()
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.id,
+                "name": r.id,
+                "shortDescription": { "text": r.message },
+                "properties": { "category": r.category, "severity": r.severity },
+            })
+        })
+        .collect();
+    let mut s_results: Vec<serde_json::Value> = Vec::new();
+    for res in results {
+        for f in &res.findings {
+            s_results.push(serde_json::json!({
+                "ruleId": f.rule,
+                "level": level_of(&f.severity),
+                "message": { "text": f.message },
+                "locations": [{
+                    "physicalLocation": {
+                        "artifactLocation": { "uri": res.path },
+                        "region": { "startLine": f.line },
+                    }
+                }],
+            }));
+        }
+    }
+    let doc = serde_json::json!({
+        "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": { "driver": { "name": "slopbane", "version": VERSION, "rules": s_rules } },
+            "results": s_results,
+        }],
+    });
+    serde_json::to_string_pretty(&doc).unwrap()
+}

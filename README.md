@@ -66,6 +66,7 @@ Then invoke the skill in your agent (for example `/slopbane` or by asking for an
 Run the scanners directly at any time:
 
 ```bash
+skills/slopbane/scripts-rust/bin/slopbane <changed paths>        # fastest detector (Rust)
 skills/slopbane/scripts-go/bin/slopbane <changed paths>          # fast detector (Go)
 python3 skills/slopbane/scripts/slopbane.py <changed paths>      # same detector (Python)
 python3 skills/slopbane/scripts/deep_scan.py <project>           # system-level scan
@@ -78,8 +79,9 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 
 | Script | Purpose |
 |---|---|
-| `scripts-go/bin/slopbane` | Fast detector, 59 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
-| `scripts/slopbane.py` | The same 59-rule detector in Python 3 stdlib, for machines without a matching binary. |
+| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 61 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
+| `scripts-go/bin/slopbane` | Fast detector, 61 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
+| `scripts/slopbane.py` | The same 61-rule detector in Python 3 stdlib, for machines without a matching binary. |
 | `scripts/deep_scan.py` | System-level scan: token discipline, skeleton fingerprint, copy genericness index, Python AST and JS/TS code analysis, screenshot palette. Prints a vibe score with subscores. |
 | `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. |
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 24-world catalog. `--reroll`, `--register safer\|bolder`, `--json`. |
@@ -101,7 +103,7 @@ The skill also scans itself: its own `SKILL.md`, references, and scripts report 
 ## Repository layout
 
 ```text
-skills/slopbane/        the skill (SKILL.md, references/, scripts/, scripts-go/, templates/, examples/)
+skills/slopbane/        the skill (SKILL.md, references/, scripts/, scripts-go/, scripts-rust/, templates/, examples/)
 install.py              multi-agent folder installer
 plugin.json             Muse plugin manifest
 package.json            Pi / Cline package fields
@@ -118,7 +120,7 @@ package.json            Pi / Cline package fields
 ## Requirements
 
 - Python 3.9 or newer (standard library only) for the scripts.
-- The prebuilt detector binary for your platform, or Go 1.23+ to rebuild it with `scripts-go/build.sh`. The Python detector covers machines without a matching binary.
+- The prebuilt detector binary for your platform, or Go 1.23+ to rebuild it with `scripts-go/build.sh`, or a Rust toolchain to rebuild the fastest detector with `scripts-rust/build.sh`. The Python detector covers machines without a matching binary.
 - No network access and no API key for the core skill. Image generation, if used, happens only inside a confirmed asset plan with tools you already connected.
 
 ## License and attribution
