@@ -145,6 +145,11 @@ var rules = []*Rule{
 	{"trusted-by", "copy", "advisory", copyExt, `trusted by|as seen (on|in)|featured in|powered by \d|backed by`, "borrowed-credibility strip, name real customers with permission or cut it", nil, nil},
 	{"count-up-stats", "ui", "advisory", uiExt, `count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)`, "animated count-up stat, motion dressing up an unsourced number", nil, nil},
 	{"placeholder-avatar", "ui", "advisory", uiExt, `ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar`, "generated placeholder avatar shipped as a real person", nil, nil},
+	{"ai-comment", "code", "advisory", codeExt, `(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures)`, "AI narration comment explaining what the code already says, delete it or state the why", nil, nil},
+	{"commented-code", "code", "advisory", codeExt, `^\s*(//|#)\s*(const|let|var|function|return|import|export|if\s*\(|for\s*\(|while\s*\(|class\s+\w+|def\s+\w+)`, "commented-out code left in the file, version control remembers it", nil, nil},
+	{"emoji-comment", "code", "advisory", codeExt, `(//|#|/\*).{0,40}[🌀-🫿☀-➿]`, "emoji in a code comment, decoration where a reason belongs", nil, nil},
+	{"placeholder-identity", "copy", "purpose", merge(copyExt, codeExt), `John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|Your Company`, "placeholder identity shipped as a real person or company", nil, nil},
+	{"stock-icon-lib", "ui", "advisory", uiExt, `heroicons|@heroicons|material-icons|MaterialIcons|font-?awesome|@fortawesome|react-icons/(fa|md|hi|io)|feather-icons|@mui/icons-material`, "stock icon library as the visual identity, draw one family for this product", nil, nil},
 }
 
 
@@ -240,6 +245,11 @@ var prefilterByID = map[string][]string{
 	"trusted-by":         {"trusted by", "as seen", "featured in", "powered by", "backed by"},
 	"count-up-stats":     {"count", "counter"},
 	"placeholder-avatar": {"avatar", "pravatar", "dicebear", "robohash"},
+	"ai-comment":         {"this function", "this component", "this method", "this class", "this hook", "this file", "the function", "the component", "helper", "here we", "first, we", "finally,", "note: this", "ensure that", "this will", "this allows", "this ensures"},
+	"commented-code":     {"// const", "// let", "// var", "// function", "// return", "// import", "// export", "// if", "// for", "// while", "// class", "# const", "# def", "# return", "# import", "# if", "# for", "# class"},
+	"emoji-comment":      {"//", "#", "/*"},
+	"placeholder-identity": {"john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your company"},
+	"stock-icon-lib":     {"heroicon", "material-icon", "materialicon", "fontawesome", "font-awesome", "fortawesome", "react-icons", "feather-icons", "mui/icons"},
 }
 
 func linePassesPrefilter(r *Rule, lower string) bool {

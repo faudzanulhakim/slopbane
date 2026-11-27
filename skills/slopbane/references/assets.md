@@ -48,6 +48,37 @@ Icons are the asset users see most; a mixed or stock set dates a product faster 
 - Forbidden as interface assets: emoji as icons, letter-in-rounded-box logos, mixed icon libraries, generic stock glyphs where the product has its own objects (draw the object: a server rack, a container box, a bell - specific, not abstract).
 - Status is a 6px dot plus text, not a colored badge farm. One accent color carries selection and primary actions; status colors mean status only.
 
+## The icon library diet
+
+Stock icon libraries (the big five everyone reaches for) are the
+fastest way to look generated: the glyphs are recognizable on
+sight and they belong to no product. The detector flags them
+(`lucide-stock`, `stock-icon-lib`).
+
+- **Default: draw the family.** 8-20 glyphs cover most products.
+  Draw them from the product's own objects (the actual machine,
+  document, vehicle, tool) on the grid above. A drawn family is
+  a signature asset: it cannot be mistaken for another product.
+- **One signature glyph.** Every product gets one custom mark
+  used at the identity points (logo lockup, empty states, loading
+  moment). It comes from the concept-seed world, drawn once,
+  reused everywhere. This is the icon users remember.
+- **Library exception, narrow:** an internal tool with no public
+  surface may keep a library if (a) only the used glyphs ship,
+  (b) stroke weight and grid are restyled to the product's set,
+  and (c) the signature glyph is still custom. The exception is
+  recorded in DESIGN.md; "we used Lucide because it was there"
+  is not a reason.
+- **Never mix libraries**, never use a library glyph next to a
+  drawn one at the same size, and never let a library's default
+  stroke (2px round) become the product's only visual decision.
+- **Advanced craft, when the product earns it:** duotone only
+  where the second tone carries meaning (state, depth), animated
+  glyphs only for live states (a pulse that is the actual
+  heartbeat of the data), and filled variants reserved for the
+  selected state of the same glyph: one family, state variants,
+  never a second set.
+
 ## Honesty
 
 - Never draw a look-alike of a real logo. Never use a photo of another business room, product or people as the client own.

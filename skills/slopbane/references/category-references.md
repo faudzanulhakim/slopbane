@@ -19,6 +19,7 @@ Name the surface kind in the Design Read before anything else:
 Use several source kinds, not one search. Each kind answers a different question:
 
 - **Product docs and engineering blogs** (Grafana, Datadog, Portainer, Linear, Baymard): the authority for grammar - layout skeleton, density, status semantics, component anatomy.
+- **component.gallery** (The Component Gallery, free, no account): the first stop for component-level grammar - how real design systems build tabs, dialogs, tables, comboboxes, toasts (states, keyboard behavior, anatomy, canonical names). Extract behavior, never the look; see `references/component-gallery.md`. An optional reference MCP server may supplement it, never replace the free path.
 - **Design write-ups and teardowns** ("why AI dashboards look generic", design-system blogs): the authority for what to avoid and why.
 - **Pinterest / Dribbble / Behance**: visual range only - what the category can look like at its best. Never take a composition from a shot; shots are marketing, not tools.
 - **Open-source repos and design-system tokens** (GitHub): real token values (spacing scales, radii, type ladders) from shipped products.

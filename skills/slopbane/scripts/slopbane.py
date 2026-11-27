@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # slopbane-disable mock-in-prod: this file defines the detection patterns, it ships no mock data
 # slopbane-disable lorem: the lorem rule's own pattern and message live in this file
+# slopbane-disable placeholder-identity: the rule's own pattern names the placeholders it hunts
+# slopbane-disable ai-comment: the rule's own pattern names the narration it hunts
+# slopbane-disable emoji-comment: the rule's own pattern contains the emoji range it hunts
 """slopbane.py - deterministic anti-slop scanner (stdlib only, no network).
 
 Scans UI, code and copy for AI-template tells. It flags patterns, it does
@@ -220,6 +223,21 @@ RULES = [
     ("placeholder-avatar", "ui", "advisory", UI_EXT,
      r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar",
      "generated placeholder avatar shipped as a real person"),
+    ("ai-comment", "code", "advisory", CODE_EXT,
+     r"(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures)",
+     "AI narration comment explaining what the code already says, delete it or state the why"),
+    ("commented-code", "code", "advisory", CODE_EXT,
+     r"^\s*(//|#)\s*(const|let|var|function|return|import|export|if\s*\(|for\s*\(|while\s*\(|class\s+\w+|def\s+\w+)",
+     "commented-out code left in the file, version control remembers it"),
+    ("emoji-comment", "code", "advisory", CODE_EXT,
+     r"(//|#|/\*).{0,40}[🌀-🫿☀-➿]",
+     "emoji in a code comment, decoration where a reason belongs"),
+    ("placeholder-identity", "copy", "purpose", COPY_EXT | CODE_EXT,
+     r"John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|Your Company",
+     "placeholder identity shipped as a real person or company"),
+    ("stock-icon-lib", "ui", "advisory", UI_EXT,
+     r"heroicons|@heroicons|material-icons|MaterialIcons|font-?awesome|@fortawesome|react-icons/(fa|md|hi|io)|feather-icons|@mui/icons-material",
+     "stock icon library as the visual identity, draw one family for this product"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}

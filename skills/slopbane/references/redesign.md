@@ -66,6 +66,50 @@ Write the plan into `REDESIGN-PLAN.md` from the template before editing:
 - Close with the gates.md report, plus two redesign lines: preserve or replace and why, and the rollback point (commit or branch) for the whole run.
 - Update DESIGN.md to the shipped world and PRODUCT.md to any truth that changed. Stale context files are how the next session re-slops the project.
 
+## The rescue flow: a finished project that still reads as slop
+
+When the project works but looks generated (the common case: built
+fast by an AI, shipped, now embarrassing), run the rescue flow. It
+is the tier system above at full commitment, with research first:
+
+1. **Audit before touching anything.** `project_audit.py` +
+   detector + deep_scan + screenshots of every screen. Inventory
+   what must survive: routes, data, functions, content, real
+   users' habits. The rescue replaces the visual system, never
+   the product.
+2. **Classify the project kind** (`project_profile.py`): landing,
+   dashboard, commerce, docs, tool. The kind decides the grammar
+   floor; everything below serves it.
+3. **Research how this kind of product flows, online.** Before
+   designing, search the web for the category's real flow: what
+   screens exist, in what order, what the primary task's path
+   looks like, what states (empty, loading, error, success) real
+   products handle. Sources in authority order: the category's
+   own product docs and engineering blogs, component.gallery for
+   component grammar (see `references/component-gallery.md`),
+   teardowns for what to avoid, Pinterest/Dribbble for visual
+   range only. Record the flow map in DESIGN.md: screens, order,
+   primary path, states. If the existing project's flow fights
+   the category flow, the category flow wins and the change is
+   reported, not smuggled.
+4. **Replace the whole visual system in one direction round.**
+   Palette from `palette.py` (category-first on Operate), type
+   from `references/typography.md`, icons redrawn as one family
+   with a signature glyph (`references/assets.md`), assets
+   replaced or redrawn, copy rewritten entity-first. Partial
+   rescues (new colors on the old skeleton) keep the template
+   bones and fail the taste audit.
+5. **Anti-imitation check.** The research sets the floor for
+   behavior; the seed world and signature set the identity. Put
+   the new screenshot next to the references: if it could be
+   mistaken for one of them, it is a copy, not a redesign:
+   change the surface language until it is recognizably this
+   product while keeping the flow grammar.
+6. **Migrate in slices, verify each.** Same migration discipline
+   as Step 4-6 above: tokens first, then shell, then screens;
+   click-through and detector/deep_scan after every slice; the
+   before/after page at the end.
+
 ## Hard rules for redesigns
 
 - Never redesign on a dirty working tree without naming it. Commit or stash first, or record the exact state in the plan.

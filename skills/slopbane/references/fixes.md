@@ -76,6 +76,11 @@ A finding is not done when it is understood. It is done when the code changed or
 - **trusted-by**: name real customers with permission and what they bought, or cut the strip. Logos without permission are borrowed credibility.
 - **count-up-stats**: print the number with its source and date. If the number cannot be sourced, it does not ship, animated or not.
 - **placeholder-avatar**: use real photos with permission, initials from the actual name in the product's own type, or no avatar. Generated faces are fake people.
+- **ai-comment**: delete the narration. If the line needs a comment, state the why in one sentence a teammate would write (constraint, workaround, non-obvious invariant), never the what.
+- **commented-code**: delete it. Version control is the archive; commented code rots and lies about what runs.
+- **emoji-comment**: remove the emoji. A comment earns its place with a reason, not decoration.
+- **placeholder-identity**: replace with the real name, company and domain from PRODUCT.md, or label the data as sample where users can see it. Placeholder people ship nowhere.
+- **stock-icon-lib**: draw one icon family for this product (24x24 grid, one stroke weight, objects from the product world, per `references/assets.md`). A library may stay only as an internal-tool exception, subset and restyled, never as the identity.
 
 ## Deep scan subscores
 

@@ -23,6 +23,35 @@ Preserve, always: business rules, architectural decisions, security consideratio
 
 Good comments are short, sentence case, in a natural developer voice. When editing comments only, never touch executable code, identifiers, imports or formatting.
 
+## AI text in code: the removal pass
+
+Generated code carries a voice that is not the team's. Run the
+removal pass on any file the detector flags (`ai-comment`,
+`commented-code`, `emoji-comment`, `placeholder-identity`) and use
+`scripts/ai_text_scan.py <project>` for the full worklist:
+
+- **Narration comments** ("This function handles...", "Here we
+  fetch...", "Finally, we return..."): delete. The code says what;
+  a surviving comment must say why, in one line.
+- **Commented-out code**: delete. Git is the archive.
+- **Emoji in comments, log lines and error strings**: remove.
+  Decoration where a reason belongs.
+- **Placeholder identities** (stock fake person names, example
+  domains, generic business names): replace with the real names
+  from PRODUCT.md, or label sample data as sample where users
+  can see it.
+- **AI-voiced strings**: "Oops! Something went wrong", "Welcome
+  back!", "Great job!": rewrite to name the entity, the state
+  and the next action ("Invoice 1042 failed to send: SMTP
+  timeout. Retry or check the mail server.").
+- **Section banners and end markers** (`// =====`, `// end if`):
+  delete; structure comes from the code shape itself.
+
+The pass is surgical: comments and strings only, never logic,
+identifiers or formatting in the same edit. Every removal is
+reported in the gate report with file and line count, so the
+cleanup is auditable, not silent.
+
 ## Naming
 
 - Names come from the domain, not from the type system. `invoiceTotalIdr`, `retryAfterSeconds`, `tunnelPort` beat `data`, `item`, `value`, `result`, `obj`, `temp` (`generic-name`).

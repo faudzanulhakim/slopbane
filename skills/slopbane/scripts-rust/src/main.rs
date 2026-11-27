@@ -161,6 +161,11 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "trusted-by", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"trusted by|as seen (on|in)|featured in|powered by \d|backed by", message: "borrowed-credibility strip, name real customers with permission or cut it", check: None },
             Rule { id: "count-up-stats", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)", message: "animated count-up stat, motion dressing up an unsourced number", check: None },
             Rule { id: "placeholder-avatar", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar", message: "generated placeholder avatar shipped as a real person", check: None },
+            Rule { id: "ai-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures)", message: "AI narration comment explaining what the code already says, delete it or state the why", check: None },
+            Rule { id: "commented-code", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"^\s*(//|#)\s*(const|let|var|function|return|import|export|if\s*\(|for\s*\(|while\s*\(|class\s+\w+|def\s+\w+)", message: "commented-out code left in the file, version control remembers it", check: None },
+            Rule { id: "emoji-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#|/\*).{0,40}[🌀-🫿☀-➿]", message: "emoji in a code comment, decoration where a reason belongs", check: None },
+            Rule { id: "placeholder-identity", category: "copy", severity: "purpose", scopes: COPY_OR_CODE, pattern: r"John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|Your Company", message: "placeholder identity shipped as a real person or company", check: None },
+            Rule { id: "stock-icon-lib", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"heroicons|@heroicons|material-icons|MaterialIcons|font-?awesome|@fortawesome|react-icons/(fa|md|hi|io)|feather-icons|@mui/icons-material", message: "stock icon library as the visual identity, draw one family for this product", check: None },
         ]
     })
 }
@@ -263,6 +268,11 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "trusted-by" => &["trusted by", "as seen", "featured in", "powered by", "backed by"],
         "count-up-stats" => &["count", "counter"],
         "placeholder-avatar" => &["avatar", "pravatar", "dicebear", "robohash"],
+        "ai-comment" => &["this function", "this component", "this method", "this class", "this hook", "this file", "the function", "the component", "helper", "here we", "first, we", "finally,", "note: this", "ensure that", "this will", "this allows", "this ensures"],
+        "commented-code" => &["// const", "// let", "// var", "// function", "// return", "// import", "// export", "// if", "// for", "// while", "// class", "# const", "# def", "# return", "# import", "# if", "# for", "# class"],
+        "emoji-comment" => &["//", "#", "/*"],
+        "placeholder-identity" => &["john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your company"],
+        "stock-icon-lib" => &["heroicon", "material-icon", "materialicon", "fontawesome", "font-awesome", "fortawesome", "react-icons", "feather-icons", "mui/icons"],
         _ => &[],
     }
 }

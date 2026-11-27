@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# slopbane-disable placeholder-identity: probe fixtures below ship fake identities on purpose
+# slopbane-disable ai-comment: probe fixtures below contain narration comments on purpose
+# slopbane-disable emoji-comment: probe fixtures below contain an emoji comment on purpose
+# slopbane-disable console-log: the WASM parity probe prints via console.log on purpose
 """selftest.py - verify a slopbane install end to end (stdlib only).
 
 Checks: detector binary present and versioned, Go/Python finding parity on
@@ -232,9 +236,12 @@ def main():
             "<p>Trusted by 500+ teams</p>"
             '<span class="count-up" data-count="500">0</span>'
             '<img src="https://i.pravatar.cc/80">'
+            "<p>John Doe, Acme Corp</p>"
+            '<script src="https://cdn.example.com/heroicons.js"></script>'
             "</body></html>")
         want = {"gradient-blob", "tilted-mockup", "trusted-by",
-                "count-up-stats", "placeholder-avatar"}
+                "count-up-stats", "placeholder-avatar",
+                "placeholder-identity", "stock-icon-lib"}
 
         def probe_ids(cmd):
             r = run(cmd + ["--json", probe])
@@ -257,6 +264,25 @@ def main():
         run([py, os.path.join(scripts, "mode.py"), "init", proj])
         r = run([py, os.path.join(scripts, "mode.py"), "report", proj])
         check("mode report", r.returncode == 0 and "gate report" in r.stdout)
+        # code AI-text probe + ai_text_scan worklist
+        code_probe = os.path.join(td, "probe.js")
+        open(code_probe, "w").write(
+            "// This function handles the click event\n"
+            "// const old = fetchData();\n"
+            "// 🚀 launch the thing\n"
+            "function go() { return 1; }\n")
+        r = run([py, os.path.join(scripts, "slopbane.py"), "--json", code_probe])
+        try:
+            data = json.loads(r.stdout)
+            code_ids = {f["rule"] for res in data["results"] for f in res["findings"]}
+        except Exception:
+            code_ids = set()
+        check("code AI-text rules probe (python)",
+              {"ai-comment", "commented-code", "emoji-comment"} <= code_ids,
+              ",".join(sorted({"ai-comment", "commented-code", "emoji-comment"} - code_ids)))
+        r = run([py, os.path.join(scripts, "ai_text_scan.py"), code_probe])
+        check("ai_text_scan worklist",
+              r.returncode == 2 and "ai-comment" in r.stdout and "commented-code" in r.stdout)
 
     # 9. Rust deep port parity (subscores on the vibe sample)
     deep_bin = os.path.join(skill, "scripts-rust-deep", "bin", "slopbane-deep")
