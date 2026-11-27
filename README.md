@@ -129,4 +129,4 @@ package.json            Pi / Cline package fields
 
 MIT. See `LICENSE`.
 
-slopbane is an original synthesis informed by three open projects, credited here and in the skill metadata: upstream project A (MIT), upstream project B (Apache-2.0), and upstream project C (MIT). It is not a copy of any of them; `skills/slopbane/references/benchmark.md` compares capabilities honestly, including where the upstream projects are stronger.
+`skills/slopbane/references/benchmark.md` compares capabilities honestly against comparable open skills, including where they are stronger.

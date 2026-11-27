@@ -67,7 +67,7 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - `references/modern-polish.md` the layer between correct and current: spacing scale, layered surfaces, type scale, chart craft, specific microcopy, the dated look
 - `references/build-spec.md` spec-first building: shell map, 24-column grid positions, density dial, token table, copy deck, chart per data shape, required states
 - `references/typography.md` type choice without stock pairings, scale ladder, text placement on the grid, no filler microcopy
-- `references/benchmark.md` honest capability comparison against anti-slop, upstream B and upstream C
+- `references/benchmark.md` honest capability comparison against comparable open skills
 - `references/taste.md` the frontend judgment layer: one memorable decision, deletions as design, one dominant element, density contrast, type with a voice; five-question taste audit at visual verify (FAIL = P1 even with green scores)
 - `references/component-gallery.md` component-level grammar from component.gallery first (free, no account): extract behavior, never pixels, record borrowings in DESIGN.md; optional reference MCP as supplement only, anti-imitation rule
 - `references/fingerprint.md` the AI fingerprint catalog by layer (production leftovers, type, color incl. second-wave palettes, layout, motion, copy, code voice) with the de-fingerprint pass order and deploy checklist

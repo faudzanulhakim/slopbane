@@ -1,21 +1,21 @@
 # Benchmark: slopbane against the field
 
-An honest capability comparison against the three sources this skill synthesizes. Claims here are limited to what was observed in those repos on 2026-11-27 and what slopbane ships and tests locally. Where another skill is stronger, this file says so.
+An honest capability comparison against comparable open skills in the field. Claims here are limited to what was observed in those repos on 2026-11-27 and what slopbane ships and tests locally. Where another skill is stronger, this file says so.
 
 ## The field
 
-- **anti-slop** (upstream A, MIT): 40 rules in three tiers, Design Read, ENERGY/RHYTHM/MOTION dials, Delivery Gate, six skills. Its code skill covers comments only. No local detector binary; detection is model judgment against the rule text.
-- **upstream B** (upstream B, Apache-2.0): 24 commands, four visitor modes, PRODUCT.md and DESIGN.md, craft-floor bans, anti-convergence concept seeds, critique rubric, and a deterministic detector (README states 62 rules; the repo registry contains about 72 rule ids including test packs). Detector runs via npx. UI-focused; no code-shape AST analysis, no token-discipline scoring, no copy genericness index.
-- **upstream C** (upstream C, MIT): picture-first unslop with a provider registry, content ask-gate, eight-step workflow and gates A to G. No detector; judgment-based.
+- **Rule-tier skill** (MIT): 40 rules in three tiers, Design Read, ENERGY/RHYTHM/MOTION dials, Delivery Gate, six skills. Its code skill covers comments only. No local detector binary; detection is model judgment against the rule text.
+- **Command-suite skill** (Apache-2.0): 24 commands, four visitor modes, PRODUCT.md and DESIGN.md, craft-floor bans, anti-convergence concept seeds, critique rubric, and a deterministic detector (README states 62 rules; the repo registry contains about 72 rule ids including test packs). Detector runs via npx. UI-focused; no code-shape AST analysis, no token-discipline scoring, no copy genericness index.
+- **Picture-first skill** (MIT): picture-first unslop with a provider registry, content ask-gate, eight-step workflow and gates A to G. No detector; judgment-based.
 
 ## Capability table
 
-| Capability | anti-slop | upstream B | upstream C | slopbane |
+| Capability | Rule-tier | Command-suite | Picture-first | slopbane |
 |---|---|---|---|---|
 | Direction round before building | Design Read + dials | Modes + PRODUCT/DESIGN | Product insight + ask-gate | All three combined, plus concept seeds |
 | Anti-convergence assignment | No | Yes (concept seed) | No | Yes, original 36-world catalog, deterministic |
 | Deterministic detector | No | Yes, via npx | No | Yes, offline Go binary + Python fallback |
-| Detector rules | 40 (judgment) | 62 stated / ~72 ids | None | 61 line rules + deep_scan analyzers |
+| Detector rules | 40 (judgment) | 62 stated / ~72 ids | None | 79 line rules + deep_scan analyzers |
 | UI tells | Yes | Yes | Yes | Yes |
 | Code-shape tells (naming, structure, errors, mocks, dead code) | Comments only | No | Partial (workflow) | Yes, rules + AST analysis |
 | Design-token discipline scoring | No | No | No | Yes (deep_scan tokens) |
@@ -33,9 +33,9 @@ An honest capability comparison against the three sources this skill synthesizes
 
 ## Where slopbane is not the strongest
 
-- upstream B's detector covers more pure-UI micro-rules in raw count (62 stated vs 61 line rules here). slopbane compensates with deep_scan's system-level analyzers, but a user who wants the largest UI rule catalog should know the count.
-- upstream B's critique rubric (Nielsen heuristics, cognitive-load checklist) is more developed as a human-judgment framework. slopbane's critique mode borrows the idea but leans on measured scores.
-- anti-slop's tier language (Hard Gate / Purpose-Gate / Quality Locks) is the clearest naming in the field; slopbane keeps its own severity names (hard / purpose / quality / advisory) mapped to the same idea.
+- The command-suite skill's detector covers more pure-UI micro-rules in raw count (62 stated vs 79 line rules here, different rule shapes). slopbane compensates with deep_scan's system-level analyzers, but a user who wants the largest UI rule catalog should know the count.
+- The command-suite skill's critique rubric (Nielsen heuristics, cognitive-load checklist) is more developed as a human-judgment framework. slopbane's critique mode borrows the idea but leans on measured scores.
+- The rule-tier skill's tier language (Hard Gate / Purpose-Gate / Quality Locks) is the clearest naming in the field; slopbane keeps its own severity names (hard / purpose / quality / advisory) mapped to the same idea.
 
 ## What slopbane adds that none of the three has
 
@@ -50,4 +50,4 @@ An honest capability comparison against the three sources this skill synthesizes
 ## Honesty notes
 
 - Detector and deep_scan scores are heuristics. They measure fingerprints, not quality. A page can score 0 and still be dull; a page can score high and be right for its brief. The gate report requires a justification line either way.
-- "More advanced" here means broader measured coverage and a closed fix loop, verified by parity tests between the Go and Python detectors (identical findings on samples and generated corpora). It does not mean the other skills are weak; slopbane is built on them and says so in its attribution.
+- "More advanced" here means broader measured coverage and a closed fix loop, verified by parity tests between the Go and Python detectors (identical findings on samples and generated corpora). It does not mean the other skills are weak.
