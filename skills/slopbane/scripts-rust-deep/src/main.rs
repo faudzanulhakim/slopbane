@@ -1,0 +1,930 @@
+// slopbane-deep: Rust port of scripts/deep_scan.py.
+//
+// Ports tokens, structure, copy and the JS/TS code analysis with the
+// same subscores, findings text and JSON shape. The Python-AST code
+// analysis and the PNG screenshot analysis stay in deep_scan.py
+// (Python files contribute no code subscore here; --shot is rejected).
+//
+// Usage: slopbane-deep <path...> [--json] [--fail-over N] [--score-only]
+// Exit codes: 0 pass, 2 over threshold, 1 usage error.
+
+use regex::Regex;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::Path;
+use std::process::exit;
+use std::sync::OnceLock;
+
+const SKIP_DIRS: &[&str] = &[
+    ".git", "node_modules", ".next", "dist", "build", "__pycache__",
+    ".slopbane", ".untemplated", ".anti-slop", "vendor", ".venv",
+];
+const TEXT_EXTS: &[&str] = &[
+    ".html", ".htm", ".css", ".scss", ".js", ".jsx", ".ts", ".tsx",
+    ".vue", ".svelte", ".py", ".md", ".txt",
+];
+const CODE_EXTS: &[&str] = &[".js", ".jsx", ".ts", ".tsx", ".vue", ".svelte", ".py"];
+
+const TW_COLORS: &[&str] = &[
+    "amber", "blue", "cyan", "emerald", "fuchsia", "gray", "green", "indigo",
+    "lime", "neutral", "orange", "pink", "purple", "red", "rose", "sky",
+    "slate", "stone", "teal", "violet", "yellow", "zinc",
+];
+
+const BUZZWORDS: &[&str] = &[
+    "seamless", "seamlessly", "leverage", "leveraging", "unlock", "elevate",
+    "empower", "empowering", "revolutionize", "revolutionary", "cutting-edge",
+    "state-of-the-art", "next-generation", "game-changer", "game-changing",
+    "robust", "scalable", "intuitive", "streamline", "streamlined",
+    "effortless", "effortlessly", "supercharge", "turbocharge", "delightful",
+    "world-class", "best-in-class", "industry-leading", "innovative",
+    "innovation", "transform", "transformative", "harness", "synergy",
+    "holistic", "comprehensive", "powerful", "simply", "just", "easily",
+    "beautiful", "stunning", "amazing", "incredible", "ultimate", "perfect",
+    "solution", "solutions", "platform", "ecosystem", "journey", "experience",
+];
+
+const AI_OPENERS: &[&str] = &[
+    "in today's fast-paced", "in today's digital", "in a world where",
+    "whether you're", "whether you are", "say goodbye to", "say hello to",
+    "unlock the power", "unlock the full potential", "take your",
+    "to the next level", "look no further", "we've got you covered",
+    "has never been easier", "at your fingertips", "designed with you in mind",
+    "built for teams", "built for modern", "the future of", "reimagine",
+    "reimagining", "welcome to the future", "everything you need",
+    "all in one place", "one platform", "stop wasting", "tired of",
+];
+
+const GENERIC_NAMES: &[&str] = &[
+    "data", "item", "items", "temp", "tmp", "result", "results", "value",
+    "values", "obj", "object", "thing", "stuff", "info", "content", "text",
+    "name", "title", "description", "helper", "helpers", "util", "utils",
+    "manager", "handler", "service", "processor", "wrapper", "component",
+    "element", "container", "foo", "bar", "test", "sample",
+    "example", "demo", "placeholder", "mydata", "my_data", "res", "req",
+    "props", "state", "config", "options", "params", "args", "input",
+    "output", "response", "request", "user", "users", "list", "array",
+];
+
+fn rx(pat: &str) -> Regex {
+    Regex::new(pat).expect("valid regex")
+}
+
+macro_rules! cached {
+    ($name:ident, $pat:expr) => {
+        fn $name() -> &'static Regex {
+            static R: OnceLock<Regex> = OnceLock::new();
+            R.get_or_init(|| rx($pat))
+        }
+    };
+}
+
+cached!(hex_rx, r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b");
+cached!(rgb_rx, r"\brgba?\(([^)]+)\)");
+cached!(spacing_rx, r"(?:padding|margin|gap|top|left|right|bottom|inset|width|height|min-width|max-width|min-height|max-height)\s*:\s*([0-9.]+)(px|rem|em)\b");
+cached!(radius_rx, r"border-radius\s*:\s*([^;}{]+)");
+cached!(shadow_rx, r"box-shadow\s*:\s*([^;}{]+)");
+cached!(font_rx, r"font-family\s*:\s*([^;}{]+)");
+cached!(fontsize_rx, r"font-size\s*:\s*([0-9.]+)(px|rem|em)\b");
+cached!(tw_spacing_rx, r"\b(?:p|m|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|gap|space-x|space-y|w|h|min-w|max-w|min-h|max-h)-(\d+(?:\.\d+)?)\b");
+cached!(tw_radius_rx, r"\brounded(?:-(?:sm|md|lg|xl|2xl|3xl|full|none))?\b");
+cached!(tw_shadow_rx, r"\bshadow(?:-(?:sm|md|lg|xl|2xl|inner|none))?\b");
+cached!(card_class_rx, r#"(?i)class="([^"]*\bcard\b[^"]*)""#);
+cached!(tag_rx, r"</?([a-zA-Z][a-zA-Z0-9-]*)");
+cached!(word_rx, r"[A-Za-z][A-Za-z'-]*");
+cached!(number_rx, r"\b\d[\d,.]*\b");
+cached!(proper_rx, r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b");
+cached!(section_rx, r"(?is)<section[^>]*>(.*?)</section>");
+cached!(triad_rx, r"\b\w+,\s+\w+,\s+and\s+\w+\b");
+cached!(sentence_split_rx, r"[.!?]+");
+cached!(grad_purple_rx, r"gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)");
+cached!(grad_blue_rx, r"gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)");
+cached!(class_attr_rx, r#"class="([^"]{12,})""#);
+cached!(pad_val_rx, r"(?i)section[^{]*\{[^}]*padding\s*:\s*(\d+(?:\.\d+)?)(px|rem)");
+cached!(sec_bg_rx, r"(?i)section[^{]*\{[^}]*background(?:-color)?\s*:\s*([^;}]+)");
+cached!(sec_pad_rx, r"(?i)section[^{]*\{[^}]*padding\s*:\s*([^;}]+)");
+cached!(stamped_rx, r#"(?is)class="[^"]*(label|eyebrow|kicker|badge|cue)[^"]*"[\s\S]{0,120}?<h2"#);
+cached!(panel_rx, r#"(?i)class="([^"]*(?:panel|card|tile|widget)[^"]*)""#);
+cached!(border_rx, r"(?i)border\s*:\s*1px");
+cached!(container_rx, r"(?i)<(?:div|section|article|li)\b");
+cached!(chart_line_rx, r#"(?i)<polyline|<path[^>]*\bd="M"#);
+cached!(chart_bar_rx, r#"(?i)<rect[^>]*(?:width|height)=""#);
+cached!(chart_donut_rx, r"(?i)<circle[^>]*stroke-dasharray");
+cached!(size_rx, r"(?i)font-size\s*:\s*([0-9.]+(?:px|rem|em))");
+cached!(emoji_rx, r"[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]");
+cached!(ui_chunk_rx, r"(?is)<(?:nav|button|a|h[1-4])\b[^>]*>(.*?)</(?:nav|button|a|h[1-4])>");
+cached!(stroke_rx, r#"(?i)stroke-width\s*[:=]\s*"?([0-9.]+)"#);
+cached!(heading_rx, r"(?i)<h[1-4][^>]*>([^<]+)</h[1-4]>");
+cached!(script_strip_rx, r"(?is)<script.*?</script>");
+cached!(style_strip_rx, r"(?is)<style.*?</style>");
+cached!(tag_strip_rx, r"<[^>]+>");
+cached!(ws_rx, r"\s+");
+cached!(ident_rx, r"\b(?:const|let|var|function)\s+([A-Za-z_$][\w$]*)");
+cached!(any_rx, r":\s*any\b|<any>|\bany\[\]");
+cached!(idx_key_rx, r"key=\{\s*(?:index|i|idx)\s*\}");
+cached!(inline_style_rx, r"style=\{\{");
+
+fn tw_color_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        rx(&format!(
+            r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-({})-(\d{{2,3}})\b",
+            TW_COLORS.join("|")
+        ))
+    })
+}
+
+fn clamp(x: f64) -> i64 {
+    // Python round() is round-half-even; match it for score parity.
+    (x.round_ties_even() as i64).clamp(0, 100)
+}
+
+// Ordered counter: preserves first-seen order like Python's Counter.
+struct OCounter {
+    order: Vec<String>,
+    map: HashMap<String, usize>,
+}
+impl OCounter {
+    fn new() -> Self {
+        OCounter { order: Vec::new(), map: HashMap::new() }
+    }
+    fn add(&mut self, key: &str) {
+        if !self.map.contains_key(key) {
+            self.order.push(key.to_string());
+        }
+        *self.map.entry(key.to_string()).or_insert(0) += 1;
+    }
+    fn len(&self) -> usize {
+        self.map.len()
+    }
+    fn get(&self, key: &str) -> usize {
+        self.map.get(key).copied().unwrap_or(0)
+    }
+    fn most_common(&self) -> Option<(String, usize)> {
+        let mut best: Option<(String, usize)> = None;
+        for k in &self.order {
+            let c = self.map[k];
+            if best.as_ref().map(|(_, bc)| c > *bc).unwrap_or(true) {
+                best = Some((k.clone(), c));
+            }
+        }
+        best
+    }
+}
+
+fn sha1_hex(data: &[u8]) -> String {
+    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
+    let bit_len = (data.len() as u64) * 8;
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e) = (h[0], h[1], h[2], h[3], h[4]);
+        for i in 0..80 {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | ((!b) & d), 0x5A827999u32),
+                20..=39 => (b ^ c ^ d, 0x6ED9EBA1),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDC),
+                _ => (b ^ c ^ d, 0xCA62C1D6),
+            };
+            let tmp = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(w[i]);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = tmp;
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+fn ext_of(path: &str) -> String {
+    Path::new(path)
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy().to_lowercase()))
+        .unwrap_or_default()
+}
+
+fn base_of(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string())
+}
+
+fn iter_files(paths: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for p in paths {
+        let path = Path::new(p);
+        if path.is_file() {
+            out.push(p.clone());
+        } else if path.is_dir() {
+            walk(path, &mut out);
+        }
+    }
+    out
+}
+
+fn walk(dir: &Path, out: &mut Vec<String>) {
+    let mut entries: Vec<_> = match std::fs::read_dir(dir) {
+        Ok(rd) => rd.flatten().collect(),
+        Err(_) => return,
+    };
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().into_owned();
+        if p.is_dir() {
+            if !SKIP_DIRS.contains(&name.as_str()) {
+                walk(&p, out);
+            }
+        } else if p.is_file() {
+            out.push(p.to_string_lossy().into_owned());
+        }
+    }
+}
+
+// Tokens
+fn analyze_tokens(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::Value) {
+    let mut findings = Vec::new();
+    let mut colors = OCounter::new();
+    let mut tw_total = 0usize;
+    let mut spacing_vals: Vec<f64> = Vec::new();
+    let mut radii = OCounter::new();
+    let mut shadows = OCounter::new();
+    let mut fonts = OCounter::new();
+    let mut sizes: Vec<f64> = Vec::new();
+    for (_, text) in texts {
+        for m in hex_rx().find_iter(text) {
+            colors.add(&m.as_str().to_lowercase());
+        }
+        for cap in rgb_rx().captures_iter(text) {
+            colors.add(&format!("rgb({})", cap[1].trim()));
+        }
+        for cap in tw_color_rx().captures_iter(text) {
+            tw_total += 1;
+            colors.add(&format!("tw:{}-{}", &cap[1], &cap[2]));
+        }
+        for cap in spacing_rx().captures_iter(text) {
+            let mut v: f64 = cap[1].parse().unwrap_or(0.0);
+            if &cap[2] == "rem" || &cap[2] == "em" {
+                v *= 16.0;
+            }
+            spacing_vals.push(v);
+        }
+        for cap in tw_spacing_rx().captures_iter(text) {
+            spacing_vals.push(cap[1].parse::<f64>().unwrap_or(0.0) * 4.0);
+        }
+        for cap in radius_rx().captures_iter(text) {
+            radii.add(cap[1].trim());
+        }
+        for m in tw_radius_rx().find_iter(text) {
+            radii.add(m.as_str());
+        }
+        for cap in shadow_rx().captures_iter(text) {
+            shadows.add(cap[1].trim());
+        }
+        for m in tw_shadow_rx().find_iter(text) {
+            shadows.add(m.as_str());
+        }
+        for cap in font_rx().captures_iter(text) {
+            let fam = cap[1]
+                .split(',')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .trim_matches(|c| c == '\'' || c == '"')
+                .to_lowercase();
+            if !fam.is_empty() {
+                fonts.add(&fam);
+            }
+        }
+        for cap in fontsize_rx().captures_iter(text) {
+            let mut v: f64 = cap[1].parse().unwrap_or(0.0);
+            if &cap[2] == "rem" || &cap[2] == "em" {
+                v *= 16.0;
+            }
+            sizes.push(v);
+        }
+    }
+    let mut score = 0i64;
+    let uniq_colors = colors.len();
+    if uniq_colors > 24 {
+        score += 30;
+        findings.push(format!("token sprawl: {uniq_colors} unique colors (a disciplined palette stays under ~12)"));
+    } else if uniq_colors > 14 {
+        score += 18;
+        findings.push(format!("palette is loose: {uniq_colors} unique colors"));
+    }
+    if tw_total >= 8 {
+        score += 25;
+        findings.push(format!("default Tailwind palette dominates: {tw_total} stock color utilities, no brand palette in sight"));
+    }
+    if !spacing_vals.is_empty() {
+        let on_scale = spacing_vals
+            .iter()
+            .filter(|v| *v % 4.0 == 0.0 || [2.0, 6.0, 10.0, 14.0].contains(v))
+            .count();
+        let off = 100 - (100.0 * on_scale as f64 / spacing_vals.len() as f64).round_ties_even() as i64;
+        if off > 35 {
+            score += 18;
+            findings.push(format!("spacing off-scale: {off}% of {} spacing values are not on a 4/8pt scale", spacing_vals.len()));
+        } else if off > 20 {
+            score += 8;
+            findings.push(format!("spacing drifts off-scale: {off}% of values"));
+        }
+    }
+    if radii.len() > 5 {
+        score += 10;
+        findings.push(format!("radius sprawl: {} distinct border radii", radii.len()));
+    }
+    if shadows.len() > 5 {
+        score += 10;
+        findings.push(format!("shadow sprawl: {} distinct shadows", shadows.len()));
+    }
+    let big_radius: usize = ["rounded-2xl", "rounded-3xl", "rounded-full"].iter().map(|r| radii.get(r)).sum();
+    let big_shadow: usize = ["shadow-lg", "shadow-xl", "shadow-2xl"].iter().map(|s| shadows.get(s)).sum();
+    if big_radius >= 6 && big_shadow >= 4 {
+        score += 12;
+        findings.push(format!("the generated card reflex: {big_radius} big-radius surfaces with {big_shadow} large soft shadows"));
+    }
+    let real_fonts: Vec<&String> = fonts
+        .order
+        .iter()
+        .filter(|f| !["inherit", "initial", "unset"].contains(&f.as_str()))
+        .collect();
+    if real_fonts.len() > 3 {
+        score += 10;
+        let mut names: Vec<&str> = real_fonts.iter().map(|s| s.as_str()).collect();
+        names.sort();
+        findings.push(format!("font sprawl: {} families ({})", real_fonts.len(), names[..5.min(names.len())].join(", ")));
+    }
+    let mut sorted_fonts: Vec<&str> = real_fonts.iter().map(|s| s.as_str()).collect();
+    sorted_fonts.sort();
+    let font_names = sorted_fonts.join(" ");
+    let stock_pairs = [
+        ("archivo", "ibm plex mono"), ("space grotesk", "inter"),
+        ("poppins", "inter"), ("plus jakarta sans", "inter"),
+        ("playfair display", "inter"), ("montserrat", "open sans"),
+        ("sora", "inter"), ("manrope", "inter"),
+    ];
+    for (fa, fb) in stock_pairs {
+        if font_names.contains(fa) && font_names.contains(fb) {
+            score += 12;
+            findings.push(format!("stock font pairing: {fa} + {fb} (the default AI 'technical' duo, not a chosen type system)"));
+            break;
+        }
+    }
+    let all_text_low = texts.iter().map(|(_, t)| t.to_lowercase()).collect::<Vec<_>>().join(" ");
+    let cream = ["#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"].iter().any(|h| all_text_low.contains(h));
+    let ink = ["#1a1a18", "#111111", "#171717", "#1a1a1a", "#000000"].iter().any(|h| all_text_low.contains(h));
+    let red = ["#c1271b", "#dc2626", "#e11d48", "#ff3b30", "#d92b2b"].iter().any(|h| all_text_low.contains(h));
+    if cream && ink && red {
+        score += 15;
+        findings.push("familiar palette: paper cream + ink black + single red (the stock anti-slop look, itself a template now)".to_string());
+    } else {
+        if grad_purple_rx().is_match(&all_text_low) && grad_blue_rx().is_match(&all_text_low) {
+            score += 15;
+            findings.push("familiar palette: purple-to-blue gradient (the stock SaaS look)".to_string());
+        }
+    }
+    let uniq_sizes: BTreeSet<String> = sizes.iter().map(|v| v.to_string()).collect();
+    if !sizes.is_empty() && uniq_sizes.len() > 10 {
+        score += 8;
+        findings.push(format!("type scale sprawl: {} distinct font sizes", uniq_sizes.len()));
+    }
+    let meta = serde_json::json!({
+        "unique_colors": uniq_colors,
+        "tailwind_color_uses": tw_total,
+        "spacing_values": spacing_vals.len(),
+        "radii": radii.len(),
+        "shadows": shadows.len(),
+        "font_families": real_fonts.len(),
+        "font_sizes": uniq_sizes.len(),
+    });
+    (clamp(score as f64), findings, meta)
+}
+
+// Structure
+const TEMPLATE_SKELETONS: &[(&str, &[&str])] = &[
+    ("saas-landing", &["hero", "logos", "features", "testimonials", "pricing", "faq", "cta"]),
+    ("agency", &["hero", "services", "work", "about", "testimonials", "cta"]),
+    ("portfolio", &["hero", "work", "about", "services", "contact"]),
+    ("product", &["hero", "features", "how", "testimonials", "pricing", "cta"]),
+];
+
+fn section_kinds(text: &str) -> Vec<String> {
+    let mut kinds = Vec::new();
+    let low = text.to_lowercase();
+    for cap in section_rx().captures_iter(&low) {
+        let body = &cap[1];
+        let kind = if body.contains("pricing") || body.contains("per month") || body.contains("/mo") {
+            "pricing"
+        } else if body.contains("testimonial") || body.contains("what our") || body.contains("customers say") {
+            "testimonials"
+        } else if body.contains("frequently asked") || body.contains("faq") {
+            "faq"
+        } else if body.contains("feature") {
+            "features"
+        } else if body.contains("how it works") || body.contains("how-it-works") {
+            "how"
+        } else if body.contains("trusted by") || body.contains("logos") {
+            "logos"
+        } else if body.contains("get started") || body.contains("start free") || body.contains("ready to") {
+            "cta"
+        } else if body.contains("our work") || body.contains("portfolio") || body.contains("projects") {
+            "work"
+        } else if body.contains("about") {
+            "about"
+        } else if body.contains("service") {
+            "services"
+        } else if body.contains("contact") {
+            "contact"
+        } else {
+            "section"
+        };
+        kinds.push(kind.to_string());
+    }
+    if !kinds.is_empty() {
+        kinds.insert(0, "hero".to_string());
+    }
+    kinds
+}
+
+fn skeleton_match(kinds: &[String]) -> (f64, Option<&'static str>) {
+    let mut best = (0.0f64, None);
+    for (name, skel) in TEMPLATE_SKELETONS {
+        if kinds.is_empty() {
+            break;
+        }
+        let common = skel.iter().filter(|k| kinds.iter().any(|x| x == *k)).count();
+        let in_skel: Vec<&String> = kinds.iter().filter(|k| skel.contains(&k.as_str())).collect();
+        let mut sorted = in_skel.clone();
+        sorted.sort_by_key(|k| skel.iter().position(|s| s == &k.as_str()).unwrap_or(0));
+        let order_ok = in_skel == sorted;
+        let mut ratio = common as f64 / skel.len() as f64;
+        if order_ok {
+            ratio = (ratio + 0.15).min(1.0);
+        }
+        if ratio > best.0 {
+            best = (ratio, Some(*name));
+        }
+    }
+    best
+}
+
+fn analyze_structure(texts: &[(String, String)]) -> (i64, Vec<String>) {
+    let mut findings = Vec::new();
+    let mut score = 0i64;
+    for (path, text) in texts {
+        let ext = ext_of(path);
+        if ![".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"].contains(&ext.as_str()) {
+            continue;
+        }
+        let base = base_of(path);
+        let kinds = section_kinds(text);
+        let (ratio, name) = skeleton_match(&kinds);
+        if ratio >= 0.7 {
+            score += 30;
+            findings.push(format!("{base}: section order matches the {} template skeleton ({}%): {}", name.unwrap_or(""), (ratio * 100.0) as i64, kinds.join(" -> ")));
+        } else if ratio >= 0.5 {
+            score += 15;
+            findings.push(format!("{base}: section order leans on the {} skeleton ({}%)", name.unwrap_or(""), (ratio * 100.0) as i64));
+        }
+        let cards = card_class_rx().find_iter(text).count();
+        if cards >= 6 {
+            score += 15;
+            findings.push(format!("{base}: {cards} card blocks - the grid-of-cards reflex"));
+        }
+        let mut class_attrs = OCounter::new();
+        for cap in class_attr_rx().captures_iter(text) {
+            class_attrs.add(cap[1].trim());
+        }
+        let repeated: Vec<(&String, usize)> = class_attrs
+            .order
+            .iter()
+            .filter(|c| class_attrs.get(c) >= 4)
+            .map(|c| (c, class_attrs.get(c)))
+            .collect();
+        if let Some((top_c, top_n)) = repeated.iter().max_by_key(|(_, n)| *n) {
+            score += 15;
+            let shown: String = top_c.chars().take(60).collect();
+            findings.push(format!("{base}: identical class string repeated {top_n}x (\"{shown}...\") - stamped-out blocks, not composed ones"));
+        }
+        let low = text.to_lowercase();
+        if low.contains("text-center") && (low.contains("justify-center") || low.contains("items-center")) && low.contains("<h1") {
+            score += 10;
+            findings.push(format!("{base}: centered hero (centered headline + centered buttons) - the default generated hero"));
+        }
+        let tags: Vec<String> = tag_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
+        if !tags.is_empty() {
+            let divs = tags.iter().filter(|t| t.to_lowercase() == "div").count();
+            let ratio_div = divs as f64 / tags.len() as f64;
+            if ratio_div > 0.45 && tags.len() > 40 {
+                score += 10;
+                findings.push(format!("{base}: div soup ({}% of tags are div, no semantic landmarks)", (ratio_div * 100.0) as i64));
+            }
+        }
+        // Gallery spacing: huge uniform section padding, sparse content.
+        let mut pad_vals: Vec<f64> = pad_val_rx()
+            .captures_iter(text)
+            .map(|c| {
+                let v: f64 = c[1].parse().unwrap_or(0.0);
+                if c[2].to_lowercase() == "rem" { v * 16.0 } else { v }
+            })
+            .collect();
+        if pad_vals.len() >= 3 {
+            pad_vals.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let median_pad = pad_vals[pad_vals.len() / 2];
+            if median_pad >= 100.0 {
+                score += 6;
+                findings.push(format!("{base}: gallery spacing (median section padding {}px) - marketing air on a working surface", median_pad as i64));
+            }
+        }
+        // Flat background: many sections, one background color.
+        let sec_bgs: Vec<String> = sec_bg_rx().captures_iter(text).map(|c| c[1].trim().to_lowercase()).collect();
+        if sec_bgs.len() >= 5 && sec_bgs.iter().collect::<HashSet<_>>().len() == 1 {
+            score += 6;
+            findings.push(format!("{base}: flat background ({} sections share one background) - no surface rhythm", sec_bgs.len()));
+        }
+        let sec_pads: Vec<String> = sec_pad_rx().captures_iter(text).map(|c| c[1].trim().to_string()).collect();
+        if sec_pads.len() >= 3 {
+            let mut pad_counts = OCounter::new();
+            for p in &sec_pads {
+                pad_counts.add(p);
+            }
+            if let Some((top_pad, top_pad_n)) = pad_counts.most_common() {
+                if top_pad_n >= 3 && top_pad_n as f64 / sec_pads.len() as f64 >= 0.7 {
+                    score += 10;
+                    findings.push(format!("{base}: uniform section rhythm ({top_pad_n} sections share padding '{top_pad}') - stacked template blocks, no density contrast"));
+                }
+            }
+        }
+        let stamped = stamped_rx().find_iter(text).count();
+        if stamped >= 4 {
+            score += 12;
+            findings.push(format!("{base}: stamped section headers ({stamped}x small label + h2 pattern) - one header template repeated, not composed per section"));
+        }
+        let panel_classes: Vec<String> = panel_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
+        if panel_classes.len() >= 8 {
+            let mut pc = OCounter::new();
+            for p in &panel_classes {
+                pc.add(p);
+            }
+            if let Some((_, top_n)) = pc.most_common() {
+                if top_n as f64 / panel_classes.len() as f64 >= 0.8 {
+                    score += 10;
+                    findings.push(format!("{base}: uniform panel grid ({top_n} of {} panels share one class) - tile sizes ignore importance, the AI dashboard template", panel_classes.len()));
+                }
+            }
+        }
+        let borders = border_rx().find_iter(text).count();
+        let containers = container_rx().find_iter(text).count();
+        if borders >= 10 && containers > 0 && borders as f64 / containers.max(1) as f64 > 0.35 {
+            score += 8;
+            findings.push(format!("{base}: box-everything ({borders} 1px borders over {containers} containers) - separators and whitespace should group first"));
+        }
+        let chart_kinds = [
+            ("line", chart_line_rx().find_iter(text).count()),
+            ("bar", chart_bar_rx().find_iter(text).count()),
+            ("donut", chart_donut_rx().find_iter(text).count()),
+        ];
+        let total_charts: usize = chart_kinds.iter().map(|(_, n)| n).sum();
+        if total_charts >= 4 {
+            let (top_kind, top_n) = chart_kinds.iter().max_by_key(|(_, n)| *n).unwrap();
+            if *top_n as f64 / total_charts as f64 >= 0.85 {
+                score += 8;
+                findings.push(format!("{base}: chart monoculture ({top_n} of {total_charts} chart marks are '{top_kind}') - pick the encoding per data shape"));
+            }
+        }
+        let sizes: HashSet<String> = size_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
+        if sizes.len() >= 9 {
+            score += 6;
+            findings.push(format!("{base}: type scale sprawl ({} distinct font sizes) - one ladder of at most 7 steps", sizes.len()));
+        }
+        let emoji_icons: usize = ui_chunk_rx()
+            .captures_iter(text)
+            .map(|c| emoji_rx().find_iter(&c[1]).count())
+            .sum();
+        if emoji_icons >= 2 {
+            score += 8;
+            findings.push(format!("{base}: emoji as icons ({emoji_icons} in nav/buttons/headings) - draw one SVG icon family instead"));
+        }
+        let strokes: Vec<String> = stroke_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
+        let uniq_strokes: BTreeSet<&String> = strokes.iter().collect();
+        if strokes.len() >= 4 && uniq_strokes.len() >= 3 {
+            score += 6;
+            let joined = uniq_strokes.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ");
+            findings.push(format!("{base}: mixed icon stroke widths ({joined}) - one set, one stroke weight"));
+        }
+        let generic_labels = ["overview", "details", "status keseluruhan", "welcome", "information", "summary", "dashboard", "general"];
+        let heading_text = heading_rx()
+            .captures_iter(text)
+            .map(|c| c[1].to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        let hits: Vec<&str> = generic_labels
+            .iter()
+            .filter(|g| rx(&format!(r"\b{}\b", regex::escape(g))).is_match(&heading_text))
+            .copied()
+            .collect();
+        if hits.len() >= 2 {
+            score += 8;
+            findings.push(format!("{base}: generic UI labels in headings ({}) - name the entity and measurement instead", hits.join(", ")));
+        }
+        let joined_tags = tags.iter().take(400).map(|t| t.to_lowercase()).collect::<Vec<_>>().join(" ");
+        let skel_hash = &sha1_hex(joined_tags.as_bytes())[..10];
+        findings.push(format!("{base}: skeleton fingerprint {skel_hash} ({} tags, {} sections)", tags.len(), kinds.len()));
+    }
+    (clamp(score as f64), findings)
+}
+
+// Copy
+fn visible_text(html: &str) -> String {
+    let t = script_strip_rx().replace_all(html, " ");
+    let t = style_strip_rx().replace_all(&t, " ");
+    let t = tag_strip_rx().replace_all(&t, " ");
+    ws_rx().replace_all(&t, " ").trim().to_string()
+}
+
+fn proper_count(body: &str) -> usize {
+    // Python: (?<![.!?]\s)\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b
+    // Rust regex has no lookbehind; filter on the two preceding chars.
+    let bytes = body.as_bytes();
+    let mut n = 0;
+    for m in proper_rx().find_iter(body) {
+        let s = m.start();
+        if s >= 2 {
+            let p = bytes[s - 2] as char;
+            let sp = bytes[s - 1] as char;
+            if (p == '.' || p == '!' || p == '?') && sp.is_whitespace() {
+                continue;
+            }
+        }
+        n += 1;
+    }
+    n
+}
+
+fn analyze_copy(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::Value) {
+    let mut findings = Vec::new();
+    let mut score = 0i64;
+    let mut total_words = 0usize;
+    let mut buzz = 0usize;
+    let mut numbers = 0usize;
+    let mut propers = 0usize;
+    let mut openers: Vec<String> = Vec::new();
+    let mut triads = 0usize;
+    let mut sentences: Vec<String> = Vec::new();
+    let buzz_set: HashSet<&str> = BUZZWORDS.iter().copied().collect();
+    for (path, text) in texts {
+        let ext = ext_of(path);
+        if ![".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md", ".txt"].contains(&ext.as_str()) {
+            continue;
+        }
+        let body = if text.contains('<') { visible_text(text) } else { text.clone() };
+        let words: Vec<&str> = word_rx().find_iter(&body).map(|m| m.as_str()).collect();
+        total_words += words.len();
+        buzz += words.iter().filter(|w| buzz_set.contains(w.to_lowercase().as_str())).count();
+        numbers += number_rx().find_iter(&body).count();
+        propers += proper_count(&body);
+        let low = body.to_lowercase();
+        for op in AI_OPENERS {
+            if low.contains(op) {
+                openers.push(op.to_string());
+            }
+        }
+        triads += triad_rx().find_iter(&body).count();
+        for s in sentence_split_rx().split(&body) {
+            let s = s.trim();
+            if s.chars().count() > 12 {
+                sentences.push(s.to_string());
+            }
+        }
+    }
+    if total_words < 40 {
+        return (0, findings, serde_json::json!({"words": total_words}));
+    }
+    let buzz_density = buzz as f64 / total_words as f64;
+    if buzz_density > 0.03 {
+        score += 30;
+        findings.push(format!("buzzword density {:.1}% ({buzz} buzzwords in {total_words} words) - marketing fog, no claims", buzz_density * 100.0));
+    } else if buzz_density > 0.015 {
+        score += 15;
+        findings.push(format!("buzzword density {:.1}% is high", buzz_density * 100.0));
+    }
+    let specificity = (numbers + propers) as f64 / total_words as f64;
+    if specificity < 0.01 {
+        score += 25;
+        findings.push(format!("specificity near zero: {numbers} numbers and {propers} proper nouns in {total_words} words - copy that could describe anything"));
+    } else if specificity < 0.02 {
+        score += 10;
+        findings.push("specificity is thin: few numbers or named things".to_string());
+    }
+    if !openers.is_empty() {
+        let uniq: BTreeSet<&String> = openers.iter().collect();
+        score += (6 * uniq.len() as i64).min(20);
+        let shown: Vec<&str> = uniq.iter().take(4).map(|s| s.as_str()).collect();
+        findings.push(format!("AI sentence openers: {}", shown.join(", ")));
+    }
+    if triads >= 4 {
+        score += 10;
+        findings.push(format!("{triads} adjective triads (fast, simple, and powerful) - the generated cadence"));
+    }
+    if sentences.len() >= 6 {
+        let lens: Vec<f64> = sentences.iter().map(|s| s.split_whitespace().count() as f64).collect();
+        let mean = lens.iter().sum::<f64>() / lens.len() as f64;
+        let var = lens.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / lens.len() as f64;
+        let sd = var.sqrt();
+        if sd < 3.5 {
+            score += 10;
+            findings.push(format!("sentence lengths barely vary (sd {sd:.1} words) - metronome cadence"));
+        }
+    }
+    let uniq_openers: BTreeSet<&String> = openers.iter().collect();
+    let meta = serde_json::json!({
+        "words": total_words,
+        "buzzword_density": (buzz_density * 10000.0).round() / 10000.0,
+        "specificity": (specificity * 10000.0).round() / 10000.0,
+        "ai_openers": uniq_openers.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
+    });
+    (clamp(score as f64), findings, meta)
+}
+
+// Code (JS/TS only; Python AST analysis stays in deep_scan.py)
+fn js_analysis(path: &str, text: &str) -> (i64, Vec<String>) {
+    let mut findings = Vec::new();
+    let mut score = 0i64;
+    let base = base_of(path);
+    let idents: Vec<String> = ident_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
+    if !idents.is_empty() {
+        let generic_set: HashSet<&str> = GENERIC_NAMES.iter().copied().collect();
+        let generic = idents.iter().filter(|n| generic_set.contains(n.to_lowercase().as_str())).count();
+        let ratio = generic as f64 / idents.len() as f64;
+        if ratio > 0.3 {
+            score += 18;
+            findings.push(format!("{base}: {}% generic identifiers ({generic}/{})", (ratio * 100.0) as i64, idents.len()));
+        }
+    }
+    let lines: Vec<String> = text
+        .lines()
+        .filter(|ln| ln.trim().chars().count() > 12)
+        .map(|ln| ws_rx().replace_all(ln.trim(), " ").into_owned())
+        .collect();
+    let mut blocks = OCounter::new();
+    if lines.len() > 5 {
+        for i in 0..lines.len() - 5 {
+            blocks.add(&sha1_hex(lines[i..i + 6].join("\n").as_bytes()));
+        }
+    }
+    let dupes: usize = blocks.order.iter().map(|k| blocks.get(k)).filter(|c| *c > 1).map(|c| c - 1).sum();
+    if dupes > 0 {
+        score += (5 * dupes as i64).min(18);
+        findings.push(format!("{base}: {dupes} repeated 6-line blocks - copy-paste components"));
+    }
+    let any_count = any_rx().find_iter(text).count();
+    if any_count >= 5 {
+        score += 10;
+        findings.push(format!("{base}: {any_count} any escapes - types given up on"));
+    }
+    let idx_keys = idx_key_rx().find_iter(text).count();
+    if idx_keys > 0 {
+        score += (3 * idx_keys as i64).min(10);
+        findings.push(format!("{base}: {idx_keys} index-as-key in lists"));
+    }
+    let inline_styles = inline_style_rx().find_iter(text).count();
+    if inline_styles >= 6 {
+        score += 8;
+        findings.push(format!("{base}: {inline_styles} inline style objects - no design system"));
+    }
+    (clamp(score as f64), findings)
+}
+
+fn analyze_code(texts: &[(String, String)]) -> (i64, Vec<String>) {
+    let mut findings = Vec::new();
+    let mut scores: Vec<i64> = Vec::new();
+    for (path, text) in texts {
+        let ext = ext_of(path);
+        if ext == ".py" {
+            continue; // Python AST analysis stays in deep_scan.py
+        }
+        if !CODE_EXTS.contains(&ext.as_str()) {
+            continue;
+        }
+        let (s, f) = js_analysis(path, text);
+        if s != 0 || !f.is_empty() {
+            scores.push(s);
+            findings.extend(f);
+        }
+    }
+    let avg = if scores.is_empty() {
+        0
+    } else {
+        clamp(scores.iter().sum::<i64>() as f64 / scores.len() as f64)
+    };
+    (avg, findings)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut paths: Vec<String> = Vec::new();
+    let mut as_json = false;
+    let mut score_only = false;
+    let mut fail_over: i64 = 40;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => as_json = true,
+            "--score-only" => score_only = true,
+            "--fail-over" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<i64>().ok()) {
+                    Some(v) => fail_over = v,
+                    None => {
+                        eprintln!("error: --fail-over needs an integer");
+                        exit(1);
+                    }
+                }
+            }
+            "--shot" => {
+                eprintln!("error: --shot (PNG analysis) stays in deep_scan.py; use the Python build for screenshots");
+                exit(1);
+            }
+            other => {
+                if !other.starts_with("--") {
+                    paths.push(other.to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+    if paths.is_empty() {
+        eprintln!("usage: slopbane-deep <path...> [--json] [--fail-over N] [--score-only]");
+        exit(1);
+    }
+    let files: Vec<String> = iter_files(&paths)
+        .into_iter()
+        .filter(|p| TEXT_EXTS.contains(&ext_of(p).as_str()))
+        .collect();
+    if files.is_empty() {
+        eprintln!("error: no scannable files");
+        exit(1);
+    }
+    let texts: Vec<(String, String)> = files
+        .iter()
+        .map(|p| (p.clone(), std::fs::read_to_string(p).unwrap_or_default()))
+        .collect();
+
+    let (tok_score, tok_f, tok_meta) = analyze_tokens(&texts);
+    let (str_score, str_f) = analyze_structure(&texts);
+    let (copy_score, copy_f, copy_meta) = analyze_copy(&texts);
+    let (code_score, code_f) = analyze_code(&texts);
+
+    let vibe = clamp(
+        tok_score as f64 * 0.3 + str_score as f64 * 0.25 + copy_score as f64 * 0.25 + code_score as f64 * 0.2,
+    );
+
+    if score_only {
+        println!("{vibe}");
+    } else if as_json {
+        let result = serde_json::json!({
+            "vibe_score": vibe,
+            "subscores": {"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score},
+            "files_scanned": files.len(),
+            "tokens_meta": tok_meta,
+            "copy_meta": copy_meta,
+            "shot_meta": {},
+            "findings": {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": []},
+        });
+        println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    } else {
+        println!("deep scan: {} files", files.len());
+        println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score})");
+        for (name, list) in [("tokens", &tok_f), ("structure", &str_f), ("copy", &copy_f), ("code", &code_f)] {
+            for f in list {
+                println!("  [{name}] {f}");
+            }
+        }
+    }
+    exit(if vibe > fail_over { 2 } else { 0 });
+}

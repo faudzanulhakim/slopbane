@@ -1051,3 +1051,61 @@ fn build_sarif(results: &[FileResult]) -> String {
     });
     serde_json::to_string_pretty(&doc).unwrap()
 }
+
+// WASM surface (wasm32-unknown-unknown): scan one in-memory file and
+// return the same JSON shape as the CLI --json output. Build with
+// scripts-rust/build-wasm.sh; load with scripts-rust/wasm/slopbane.js.
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+
+    #[no_mangle]
+    pub extern "C" fn slopbane_alloc(len: usize) -> *mut u8 {
+        let mut buf = Vec::<u8>::with_capacity(len);
+        let ptr = buf.as_mut_ptr();
+        std::mem::forget(buf);
+        ptr
+    }
+
+    #[no_mangle]
+    pub extern "C" fn slopbane_free(ptr: *mut u8, len: usize) {
+        if !ptr.is_null() && len > 0 {
+            unsafe {
+                let _ = Vec::from_raw_parts(ptr, 0, len);
+            }
+        }
+    }
+
+    // Returns a buffer: u32 LE JSON length, then JSON bytes.
+    // Free it with slopbane_free(ptr, 4 + json_len).
+    #[no_mangle]
+    pub extern "C" fn slopbane_scan(
+        name_ptr: *const u8,
+        name_len: usize,
+        text_ptr: *const u8,
+        text_len: usize,
+    ) -> *mut u8 {
+        let name = unsafe {
+            String::from_utf8_lossy(std::slice::from_raw_parts(name_ptr, name_len)).into_owned()
+        };
+        let data = unsafe { std::slice::from_raw_parts(text_ptr, text_len) };
+        let res = scan_file(&name, data);
+        let mut raw: i64 = 0;
+        for f in &res.findings {
+            raw += severity_weight(&f.severity);
+        }
+        let out = serde_json::json!({
+            "score": raw.min(100),
+            "files": 1,
+            "findings": res.findings.len(),
+            "results": [res],
+        });
+        let json = serde_json::to_string(&out).unwrap_or_else(|_| "{}".to_string());
+        let mut buf = Vec::<u8>::with_capacity(4 + json.len());
+        buf.extend_from_slice(&(json.len() as u32).to_le_bytes());
+        buf.extend_from_slice(json.as_bytes());
+        let ptr = buf.as_mut_ptr();
+        std::mem::forget(buf);
+        ptr
+    }
+}

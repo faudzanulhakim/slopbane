@@ -13,6 +13,7 @@ Usage: python3 scripts/selftest.py [--skill-dir <path>]
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -256,6 +257,48 @@ def main():
         run([py, os.path.join(scripts, "mode.py"), "init", proj])
         r = run([py, os.path.join(scripts, "mode.py"), "report", proj])
         check("mode report", r.returncode == 0 and "gate report" in r.stdout)
+
+    # 9. Rust deep port parity (subscores on the vibe sample)
+    deep_bin = os.path.join(skill, "scripts-rust-deep", "bin", "slopbane-deep")
+    if os.path.isfile(deep_bin):
+        sample = os.path.join(examples, "vibe-sample.html")
+        rp = run([py, os.path.join(scripts, "deep_scan.py"), "--json", sample])
+        rr = run([deep_bin, "--json", sample])
+        try:
+            pj, rj = json.loads(rp.stdout), json.loads(rr.stdout)
+            check("rust deep parity (vibe-sample)",
+                  pj["vibe_score"] == rj["vibe_score"] and pj["subscores"] == rj["subscores"],
+                  f"py {pj['vibe_score']} {pj['subscores']} vs rs {rj['vibe_score']} {rj['subscores']}")
+        except Exception as e:
+            check("rust deep parity (vibe-sample)", False, str(e))
+
+    # 10. WASM detector parity via node (when node is available)
+    wasm_file = os.path.abspath(os.path.join(skill, "scripts-rust", "wasm", "slopbane.wasm"))
+    node = shutil.which("node")
+    if node and os.path.isfile(wasm_file):
+        sample = os.path.abspath(os.path.join(examples, "slop-sample.html"))
+        loader = os.path.abspath(os.path.join(skill, "scripts-rust", "wasm", "slopbane.js"))
+        script = (
+            f'import {{ loadSlopbane }} from "file://{loader}";\n'
+            'import { readFileSync } from "fs";\n'
+            f'const sb = await loadSlopbane(readFileSync("{wasm_file}"));\n'
+            f'const r = sb.scan("slop-sample.html", readFileSync("{sample}", "utf8"));\n'
+            'console.log(JSON.stringify({score: r.score, findings: r.findings}));\n'
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as tf:
+            tf.write(script)
+            tf_path = tf.name
+        r = run([node, tf_path])
+        os.unlink(tf_path)
+        rn = run([os.path.join(skill, "scripts-rust", "bin", "slopbane"), "--json", sample])
+        try:
+            wj = json.loads(r.stdout)
+            nj = json.loads(rn.stdout)
+            check("wasm detector parity (slop-sample)",
+                  wj["score"] == nj["score"] and wj["findings"] == nj["findings"],
+                  f"wasm {wj} vs native score {nj['score']} findings {nj['findings']}")
+        except Exception as e:
+            check("wasm detector parity (slop-sample)", False, str(e) + r.stderr[:120])
 
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
