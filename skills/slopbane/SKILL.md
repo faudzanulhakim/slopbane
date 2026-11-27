@@ -65,6 +65,7 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - `references/category-references.md` recognize the surface kind and research 3-5 category references before the direction round; category grammar leads on Operate/Read surfaces
 - `references/palette.md` color fitted to the project world: role-based palette generation, WCAG contrast discipline, familiar-palette rejection
 - `references/modern-polish.md` the layer between correct and current: spacing scale, layered surfaces, type scale, chart craft, specific microcopy, the dated look
+- `references/build-spec.md` spec-first building: shell map, 24-column grid positions, density dial, token table, copy deck, chart per data shape, required states
 - `references/benchmark.md` honest capability comparison against anti-slop, upstream B and upstream C
 - `scripts-go/bin/slopbane` fast detector (Go, stdlib only, source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`): same 61 rules, parallel scan, `--json`, `--sarif`, `--list-rules`, `--baseline`, `--fail-over`, `--cache`, `--jobs`, exit 0 clean, 2 findings, 1 error. Prebuilt binaries for linux/amd64, windows/amd64, darwin arm64 and amd64.
 - `scripts/slopbane.py` the same detector in Python 3 stdlib, for machines without a matching binary

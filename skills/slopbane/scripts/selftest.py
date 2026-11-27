@@ -178,6 +178,11 @@ def main():
         r = run([py, os.path.join(scripts, "deep_scan.py"), probe])
         check("deep_scan uniform grid + generic labels",
               "uniform panel grid" in r.stdout and "generic UI labels" in r.stdout)
+        probe2 = os.path.join(td, "probe2.html")
+        lines = "".join(f'<svg><polyline points="0,{i} 10,{i+2}"/></svg>' for i in range(6))
+        open(probe2, "w").write(f"<html><body>{lines}</body></html>")
+        r = run([py, os.path.join(scripts, "deep_scan.py"), probe2])
+        check("deep_scan chart monoculture", "chart monoculture" in r.stdout)
 
     # 7. project_audit runs
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])

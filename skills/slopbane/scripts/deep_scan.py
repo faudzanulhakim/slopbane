@@ -361,6 +361,18 @@ def analyze_structure(texts):
         if borders >= 10 and containers and borders / max(containers, 1) > 0.35:
             score += 8
             findings.append(f"{os.path.basename(path)}: box-everything ({borders} 1px borders over {containers} containers) - separators and whitespace should group first")
+        # Chart monoculture: several charts, all the same encoding.
+        chart_kinds = {
+            "line": len(re.findall(r"<polyline|<path[^>]*\bd=\"M", text, re.I)),
+            "bar": len(re.findall(r"<rect[^>]*(?:width|height)=\"", text, re.I)),
+            "donut": len(re.findall(r"<circle[^>]*stroke-dasharray", text, re.I)),
+        }
+        total_charts = sum(chart_kinds.values())
+        if total_charts >= 4:
+            top_kind, top_n = max(chart_kinds.items(), key=lambda kv: kv[1])
+            if top_n / total_charts >= 0.85:
+                score += 8
+                findings.append(f"{os.path.basename(path)}: chart monoculture ({top_n} of {total_charts} chart marks are '{top_kind}') - pick the encoding per data shape")
         # Generic UI labels in headings/labels.
         generic_labels = ["overview", "details", "status keseluruhan", "welcome",
                           "information", "summary", "dashboard", "general"]
