@@ -272,6 +272,12 @@ RULES = [
     ("neon-color", "ui", "purpose", UI_EXT,
      r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda)\b",
      "neon color, the fastest visual tell of generated UI; saturation is not identity"),
+    ("emoji-bullet", "copy", "advisory", COPY_EXT,
+     r"(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)",
+     "emoji used as a list bullet, decoration where structure belongs"),
+    ("arrow-link", "copy", "advisory", COPY_EXT,
+     r">[^<]{2,40}\s*(→|➜|⟶)\s*</a>",
+     "arrow parked after link text, the generated link costume; the words should carry it"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}

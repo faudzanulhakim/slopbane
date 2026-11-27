@@ -317,6 +317,26 @@ def main():
         check("prose+neon rules probe (python)",
               {"throat-clearing", "binary-contrast", "neon-color"} <= prose_ids,
               ",".join(sorted(prose_ids)))
+        hand_probe = os.path.join(td, "hand.html")
+        with open(hand_probe, "w") as f:
+            f.write("<html><body><ul><li>🚀 Fast</li></ul>"
+                    "<a href=\"/x\">Learn more →</a></body></html>")
+        r = run(det + ["--json", hand_probe])
+        try:
+            hand_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+        except (ValueError, KeyError, TypeError):
+            hand_ids = set()
+        check("emoji-bullet + arrow-link probe (python)",
+              {"emoji-bullet", "arrow-link"} <= hand_ids,
+              ",".join(sorted(hand_ids)))
+        r = run([sys.executable, os.path.join(skill, "scripts", "character_sheet.py"),
+                 "--project", "Probe", "--kind", "software", "--json"])
+        try:
+            sheet = json.loads(r.stdout)
+            sheet_ok = all(k in sheet for k in ("temperament", "material", "motion_temperament", "signature_move", "forbidden_moves"))
+        except (ValueError, KeyError, TypeError):
+            sheet_ok = False
+        check("character_sheet generates a full sheet", sheet_ok, r.stdout[:120])
         check("fingerprint rules probe (python)",
               {"scaffold-title", "scaffold-favicon", "missing-og-image", "serif-accent-word",
                "gradient-avatar", "secret-in-client", "numbered-name", "empty-test"} <= fp_ids,

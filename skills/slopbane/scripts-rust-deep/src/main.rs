@@ -90,6 +90,7 @@ cached!(tw_radius_rx, r"\brounded(?:-(?:sm|md|lg|xl|2xl|3xl|full|none))?\b");
 cached!(tw_shadow_rx, r"\bshadow(?:-(?:sm|md|lg|xl|2xl|inner|none))?\b");
 cached!(card_class_rx, r#"(?i)class="([^"]*\bcard\b[^"]*)""#);
 cached!(tag_rx, r"</?([a-zA-Z][a-zA-Z0-9-]*)");
+cached!(section_pad_rx, r#"<section[^>]*class="[^"]*?\b(py-\d+|p-\d+|pt-\d+)\b"#);
 cached!(word_rx, r"[A-Za-z][A-Za-z'-]*");
 cached!(number_rx, r"\b\d[\d,.]*\b");
 cached!(proper_rx, r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b");
@@ -357,6 +358,11 @@ fn analyze_tokens(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::
         score += 10;
         findings.push(format!("radius sprawl: {} distinct border radii", radii.len()));
     }
+    let total_radii: usize = radii.map.values().sum();
+    if total_radii >= 10 && radii.len() == 1 {
+        score += 8;
+        findings.push(format!("radius monoculture: one radius value on {total_radii} surfaces - a system has a family (controls, panels, media), not one stamp"));
+    }
     if shadows.len() > 5 {
         score += 10;
         findings.push(format!("shadow sprawl: {} distinct shadows", shadows.len()));
@@ -546,6 +552,11 @@ fn analyze_structure(texts: &[(String, String)]) -> (i64, Vec<String>) {
         if low.contains("text-center") && (low.contains("justify-center") || low.contains("items-center")) && low.contains("<h1") {
             score += 10;
             findings.push(format!("{base}: centered hero (centered headline + centered buttons) - the default generated hero"));
+        }
+        let section_pads: Vec<String> = section_pad_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
+        if section_pads.len() >= 4 && section_pads.iter().all(|p| p == &section_pads[0]) {
+            score += 10;
+            findings.push(format!("{base}: metronome sections - {} sections share one padding value ({}); hand-made pages breathe by content", section_pads.len(), section_pads[0]));
         }
         let tags: Vec<String> = tag_rx().captures_iter(text).map(|c| c[1].to_string()).collect();
         if !tags.is_empty() {

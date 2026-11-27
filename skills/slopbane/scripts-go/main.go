@@ -161,6 +161,8 @@ var rules = []*Rule{
 	{"throat-clearing", "copy", "purpose", copyExt, `Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about`, "throat-clearing opener announcing the point instead of making it, cut to the point", nil, nil},
 	{"binary-contrast", "copy", "advisory", copyExt, `isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s `, "binary contrast formula (not X, it's Y), state Y directly", nil, nil},
 	{"neon-color", "ui", "purpose", uiExt, `#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda)\b`, "neon color, the fastest visual tell of generated UI; saturation is not identity", nil, nil},
+	{"emoji-bullet", "copy", "advisory", copyExt, `(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)`, "emoji used as a list bullet, decoration where structure belongs", nil, nil},
+	{"arrow-link", "copy", "advisory", copyExt, `>[^<]{2,40}\s*(→|➜|⟶)\s*</a>`, "arrow parked after link text, the generated link costume; the words should carry it", nil, nil},
 }
 
 
@@ -271,6 +273,8 @@ var prefilterByID = map[string][]string{
 	"throat-clearing":    {"here's", "heres", "truth is", "let me be clear", "it turns out", "sink in", "full stop", "make no mistake", "can we talk"},
 	"binary-contrast":    {"isn't", "isnt", "not ", "it's not", "its not"},
 	"neon-color":         {"#00ff", "#39ff", "#7fff", "#ff00", "#ff10", "#ffff00", "#ff07", "#ccff", "#00e5", "#ffea", "#76ff", "#18ff", "#ff40", "#e040", "#7c4d", "#64ff"},
+	"emoji-bullet":       {"✅", "🚀", "💡", "🔥", "⭐", "👉", "📌", "🎯", "💪", "✨", "🔹", "✔️", "➡️"},
+	"arrow-link":         {"→", "➜", "⟶"},
 }
 
 func linePassesPrefilter(r *Rule, lower string) bool {

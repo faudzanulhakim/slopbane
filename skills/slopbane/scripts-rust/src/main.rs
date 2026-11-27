@@ -177,6 +177,8 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "throat-clearing", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about", message: "throat-clearing opener announcing the point instead of making it, cut to the point", check: None },
             Rule { id: "binary-contrast", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ", message: "binary contrast formula (not X, it's Y), state Y directly", check: None },
             Rule { id: "neon-color", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda)\b", message: "neon color, the fastest visual tell of generated UI; saturation is not identity", check: None },
+            Rule { id: "emoji-bullet", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)", message: "emoji used as a list bullet, decoration where structure belongs", check: None },
+            Rule { id: "arrow-link", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r">[^<]{2,40}\s*(→|➜|⟶)\s*</a>", message: "arrow parked after link text, the generated link costume; the words should carry it", check: None },
         ]
     })
 }
@@ -294,6 +296,8 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "throat-clearing" => &["here's", "heres", "truth is", "let me be clear", "it turns out", "sink in", "full stop", "make no mistake", "can we talk"],
         "binary-contrast" => &["isn't", "isnt", "not ", "it's not", "its not"],
         "neon-color" => &["#00ff", "#39ff", "#7fff", "#ff00", "#ff10", "#ffff00", "#ff07", "#ccff", "#00e5", "#ffea", "#76ff", "#18ff", "#ff40", "#e040", "#7c4d", "#64ff"],
+        "emoji-bullet" => &["✅", "🚀", "💡", "🔥", "⭐", "👉", "📌", "🎯", "💪", "✨", "🔹", "✔️", "➡️"],
+        "arrow-link" => &["→", "➜", "⟶"],
         _ => &[],
     }
 }

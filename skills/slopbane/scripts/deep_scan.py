@@ -200,6 +200,10 @@ def analyze_tokens(texts):
     if len(radii) > 5:
         score += 10
         findings.append(f"radius sprawl: {len(radii)} distinct border radii")
+    total_radii = sum(radii.values())
+    if total_radii >= 10 and len(radii) == 1:
+        score += 8
+        findings.append(f"radius monoculture: one radius value on {total_radii} surfaces - a system has a family (controls, panels, media), not one stamp")
     if len(shadows) > 5:
         score += 10
         findings.append(f"shadow sprawl: {len(shadows)} distinct shadows")
@@ -346,6 +350,10 @@ def analyze_structure(texts):
         if "text-center" in low and ("justify-center" in low or "items-center" in low) and "<h1" in low:
             score += 10
             findings.append(f"{os.path.basename(path)}: centered hero (centered headline + centered buttons) - the default generated hero")
+        section_pads = re.findall(r"<section[^>]*class=\"[^\"]*?\b(py-\d+|p-\d+|pt-\d+)\b", text)
+        if len(section_pads) >= 4 and len(set(section_pads)) == 1:
+            score += 10
+            findings.append(f"{os.path.basename(path)}: metronome sections - {len(section_pads)} sections share one padding value ({section_pads[0]}); hand-made pages breathe by content")
         tags = TAG_RX.findall(text)
         if tags:
             divs = sum(1 for t in tags if t.lower() == "div")

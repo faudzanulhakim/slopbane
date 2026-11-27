@@ -63,7 +63,7 @@ Look at the rendered result once, at the sizes it ships at, and check together: 
 
 ## Detector in CI
 
-- Prefer the Go binary (`scripts-go/bin/slopbane`) in CI and pre-commit hooks. It runs the same 82 rules as `scripts/slopbane.py` with identical findings, scans files in parallel, and with `--cache <file>` skips unchanged files on rescans.
+- Prefer the Go binary (`scripts-go/bin/slopbane`) in CI and pre-commit hooks. It runs the same 84 rules as `scripts/slopbane.py` with identical findings, scans files in parallel, and with `--cache <file>` skips unchanged files on rescans.
 - Pair it with `scripts/deep_scan.py <project> --fail-over 40` in CI for the system-level fingerprints the line rules cannot see: token discipline, skeleton match, copy genericness, code AST, screenshot palette. The `zero` mode loop in `references/fixes.md` is the procedure when either gate fails.
 - Use `--sarif` output for GitHub code scanning or any SARIF consumer, `--baseline <file>` on legacy projects so only new findings gate, and `--fail-over <score>` as the CI threshold.
 - Rebuild binaries from source with `scripts-go/build.sh` (Go 1.23+, no dependencies).

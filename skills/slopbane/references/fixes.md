@@ -141,3 +141,11 @@ State the second half only. "It isn't the deploy. It's the cache" becomes "The c
 ### neon-color
 
 Replace the neon hex with a color that has a job: derive from the world palette (palette.py), keep saturation for one small signal at most. Neon reads as generated before any layout does.
+
+### emoji-bullet
+
+Use real list structure and let typography mark the items. An emoji bullet is decoration doing structure's job.
+
+### arrow-link
+
+Remove the arrow; make the link text say where it goes. "Read the pricing" beats "Learn more →" twice over.
