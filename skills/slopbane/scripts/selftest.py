@@ -339,6 +339,13 @@ def main():
         check("character_sheet generates a full sheet", sheet_ok, r.stdout[:120])
         r = run([sys.executable, os.path.join(skill, "scripts", "icon_fetch.py"), "--help"])
         check("icon_fetch CLI loads", r.returncode == 0 and "slugs" in r.stdout, r.stdout[:80])
+        gate_proj = os.path.join(td, "gateproj")
+        os.makedirs(gate_proj)
+        r = run([sys.executable, os.path.join(skill, "scripts", "gate_install.py"), gate_proj, "--baseline"])
+        gate_ok = (os.path.isfile(os.path.join(gate_proj, ".github", "workflows", "slopbane.yml"))
+                   and os.path.isfile(os.path.join(gate_proj, ".githooks", "pre-commit"))
+                   and os.path.isfile(os.path.join(gate_proj, ".slopbane-baseline.json")))
+        check("gate_install writes workflow + hook + baseline", gate_ok, r.stdout[:120])
         check("fingerprint rules probe (python)",
               {"scaffold-title", "scaffold-favicon", "missing-og-image", "serif-accent-word",
                "gradient-avatar", "secret-in-client", "numbered-name", "empty-test"} <= fp_ids,

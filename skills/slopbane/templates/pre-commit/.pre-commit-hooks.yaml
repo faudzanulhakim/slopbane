@@ -1,0 +1,26 @@
+# For the pre-commit framework (https://pre-commit.com).
+# In your project .pre-commit-config.yaml:
+#
+#   repos:
+#     - repo: https://github.com/faudzanulhakim/slopbane
+#       rev: v1.0.0
+#       hooks:
+#         - id: slopbane
+#         - id: slopbane-deep   # optional, slower
+#
+# Or copy templates/githooks/pre-commit into .git/hooks/ for no framework.
+- id: slopbane
+  name: slopbane detector
+  description: 84 anti-slop rules on staged files; exit 2 blocks the commit.
+  entry: python3 skills/slopbane/scripts/slopbane.py
+  language: system
+  types_or: [html, javascript, jsx, ts, tsx, css, markdown, python]
+  pass_filenames: true
+
+- id: slopbane-deep
+  name: slopbane deep scan
+  description: System-level fingerprints; fails over the vibe threshold.
+  entry: python3 skills/slopbane/scripts/deep_scan.py --fail-over 40
+  language: system
+  pass_filenames: false
+  always_run: true
