@@ -3,7 +3,7 @@
 <!-- slopbane-disable aphoristic-cadence: this file catalogs the banned words and cadences by name -->
 # Copy slop: words that sound generated, and the fix
 
-Sources synthesized here: anti-slop copywriting rules and pattern list, upstream B clarify and craft-floor copy checks. Detector ids in backticks map to `scripts/slopbane.py`. Page copy stays in the page language. Reports and questions stay in the user language.
+Copywriting rules and pattern list, plus clarify and craft-floor copy checks. Detector ids in backticks map to `scripts/slopbane.py`. Page copy stays in the page language. Reports and questions stay in the user language.
 
 ## Hard rules
 

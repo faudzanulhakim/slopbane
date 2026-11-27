@@ -1,6 +1,6 @@
 # Code slop: making source read like a person on this team wrote it
 
-Upstream anti-slop covers comments only. That is necessary and not enough: generated code also betrays itself in shape, naming, structure and defaults. This file extends the same purpose test to the code itself. Detector ids in backticks map to `scripts/slopbane.py`.
+Comment-only checks are necessary and not enough: generated code also betrays itself in shape, naming, structure and defaults. This file extends the same purpose test to the code itself. Detector ids in backticks map to `scripts/slopbane.py`.
 
 ## Principle
 

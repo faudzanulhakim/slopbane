@@ -4,7 +4,6 @@ description: "Use when building, redesigning, auditing or polishing any interfac
 version: "1.0.0"
 license: MIT
 metadata:
-  synthesized-from: "upstream project A (MIT), upstream project B (Apache-2.0), upstream project C (MIT)"
 ---
 
 # slopbane

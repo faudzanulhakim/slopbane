@@ -1,6 +1,6 @@
 # UI slop: tells, why they read as generated, what to do instead
 
-Sources synthesized here: anti-slop core rules R-01 to R-40 and its UI, human and mobile sub-skills, upstream B craft-floor and detector rule names, upstream C borrowed-parts audit. Detector ids in backticks map to `scripts/slopbane.py`. Run the detector, then judge purpose: a finding means justify it in one line or change it.
+Core UI rules and craft-floor checks, plus the borrowed-parts audit. Detector ids in backticks map to `scripts/slopbane.py`. Run the detector, then judge purpose: a finding means justify it in one line or change it.
 
 ## Three tiers
 
@@ -54,6 +54,6 @@ Sources synthesized here: anti-slop core rules R-01 to R-40 and its UI, human an
 - Fixed-width children get min-width 0 and wrap. Overflow hidden that clips content is hiding a failure.
 - Check 360px, 768px and desktop, plus landscape phone for Operate surfaces.
 
-## Borrowed-parts audit (from upstream C)
+## Borrowed-parts audit
 
 List every part that could belong to any product: stock icon set, gradient hero, empty empty-state, copy-paste stat cards, generic illustration, template footer. For each, record what replaces it with something from this product world, or why it stays. Walk the list again after the rebuild.

@@ -1,6 +1,6 @@
 # Gates: the delivery contract
 
-Sources synthesized here: anti-slop Delivery Gate and tiers, upstream B critique and audit scoring, upstream C gates A to G and report format. A deliverable without this report is unfinished.
+Delivery Gate and tiers, critique and audit scoring, gates A to G and the report format. A deliverable without this report is unfinished.
 
 ## Modes
 

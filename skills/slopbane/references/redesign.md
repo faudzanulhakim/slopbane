@@ -1,6 +1,6 @@
 # Redesign: unslopping a project that already exists
 
-Sources synthesized here: upstream B refinement versus redesign semantics and new-work world replacement, upstream C eight-step unslop workflow and borrowed-parts audit, anti-slop After mode. Use this file when the project already ships and the job is to change how it looks and reads without breaking what it does.
+Refinement versus redesign semantics, world replacement, the eight-step unslop workflow, borrowed-parts audit, and After mode. Use this file when the project already ships and the job is to change how it looks and reads without breaking what it does.
 
 ## First decision: preserve or replace
 

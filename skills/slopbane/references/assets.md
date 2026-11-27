@@ -1,6 +1,6 @@
 # Assets: pictures drawn for this product, not borrowed parts
 
-Source synthesized here: upstream C provider registry, asset plan, cost ledger and style approval. Generalized so no single vendor is required.
+Covers the provider registry, asset plan, cost ledger and style approval, generalized so no single vendor is required.
 
 ## Why assets decide originality
 

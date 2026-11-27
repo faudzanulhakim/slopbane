@@ -1,6 +1,6 @@
 # Visual verify: looking at the render before the gate
 
-Sources synthesized here: upstream B critique rubric (Nielsen scoring, cognitive-load checklist), anti-slop delivery gate, and field lessons from this skill's own test runs, where a page scanned 0 findings and still read as a template. This file is an original synthesis, not a copy of any of them.
+Critique rubric (Nielsen scoring, cognitive-load checklist), the delivery gate, and field lessons from this skill's own test runs, where a page scanned 0 findings and still read as a template. This file is an original synthesis.
 
 ## Why this step exists
 

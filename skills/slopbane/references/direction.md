@@ -1,6 +1,6 @@
 # Direction: deciding what it should look and read like
 
-Sources synthesized here: anti-slop (Design Read, three dials, R-37), upstream B (Modes, concept-seed, PRODUCT.md and DESIGN.md), upstream C (insight, content ask-gate, three or four directions). This file is an original synthesis, not a copy of any of them.
+Design Read, three dials, visitor modes, concept-seed anti-convergence, PRODUCT.md and DESIGN.md, insight step, content ask-gate. This file is an original synthesis.
 
 ## The core problem
 
@@ -63,7 +63,7 @@ Removing slop is the floor. Add these deliberately:
 - Whitespace as structure: more space above a heading than below it, tight groups, generous separation.
 - One deliberate accent, used sparingly at the key moment. Zero accents is sterile, an accent everywhere is slop.
 - One identity motif: a pattern, gesture or typographic voice specific to this product, repeated.
-- Pictures carry the character, chrome stays quiet (from upstream C): navigation, buttons and cards use calm neutrals and one accent, custom imagery gets the color and attention.
+- Pictures carry the character, chrome stays quiet: navigation, buttons and cards use calm neutrals and one accent, custom imagery gets the color and attention.
 - Theme the browser surfaces nobody draws: text selection, caret, scrollbar, focus ring, underline offset, tabular numerals. Cheapest signal that a page was built rather than assembled.
 
 ## Conflict protocol
