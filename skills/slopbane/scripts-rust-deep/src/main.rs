@@ -737,6 +737,29 @@ fn analyze_copy(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::Va
     if total_words < 40 {
         return (0, findings, serde_json::json!({"words": total_words}));
     }
+    const ADVERBS: &[&str] = &[
+        "really", "just", "simply", "actually", "basically", "literally", "truly",
+        "seamlessly", "effortlessly", "incredibly", "amazingly", "perfectly",
+        "completely", "totally", "absolutely", "definitely", "certainly",
+        "clearly", "obviously", "naturally", "essentially", "ultimately",
+        "finally", "easily", "quickly", "instantly", "automatically",
+    ];
+    let adverbs: usize = texts
+        .iter()
+        .filter(|(path, _)| {
+            let p = path.to_lowercase();
+            [".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md", ".txt"].iter().any(|e| p.ends_with(e))
+        })
+        .map(|(_, text)| {
+            let body = if text.contains('<') { visible_text(text) } else { text.clone() };
+            word_rx().find_iter(&body).filter(|m| ADVERBS.contains(&m.as_str().to_lowercase().as_str())).count()
+        })
+        .sum();
+    let adv_ratio = adverbs as f64 / total_words as f64;
+    if adv_ratio > 0.02 {
+        score += 10;
+        findings.push(format!("adverb density {:.1}% ({adverbs} softeners/intensifiers): prose padded with -ly words instead of facts", adv_ratio * 100.0));
+    }
     let buzz_density = buzz as f64 / total_words as f64;
     if buzz_density > 0.03 {
         score += 30;

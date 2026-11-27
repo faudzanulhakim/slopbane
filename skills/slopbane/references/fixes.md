@@ -129,3 +129,15 @@ Either commit to a serif display face for the whole headline (with a written rea
 ### gradient-avatar
 
 Use real photos of real people, or no testimonials. Gradient initials are invented people with generated faces.
+
+### throat-clearing
+
+Delete the announcement, keep the point. "Here's the thing: the cache is stale" becomes "The cache is stale." The opener adds no fact.
+
+### binary-contrast
+
+State the second half only. "It isn't the deploy. It's the cache" becomes "The cache is the problem." The negation is manufactured drama.
+
+### neon-color
+
+Replace the neon hex with a color that has a job: derive from the world palette (palette.py), keep saturation for one small signal at most. Neon reads as generated before any layout does.

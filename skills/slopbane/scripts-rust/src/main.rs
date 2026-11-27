@@ -174,6 +174,9 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "numbered-name", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"\b(data|result|results|item|items|value|temp|handler|handleClick|newFunction|myFunction)\d+\b|result_final|final_result|data_final", message: "numbered generic name, the name carries no intent", check: None },
             Rule { id: "serif-accent-word", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"italic[^"]{0,40}font-serif|font-serif[^"]{0,40}italic|Instrument Serif[^<]{0,80}italic"#, message: "one italic serif accent word in a sans page, the current generated hero move", check: None },
             Rule { id: "gradient-avatar", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"(avatar|initials)[^>]{0,100}bg-gradient|bg-gradient[^>]{0,100}(avatar|initials)", message: "gradient-letter testimonial avatar, invented people with generated faces", check: None },
+            Rule { id: "throat-clearing", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about", message: "throat-clearing opener announcing the point instead of making it, cut to the point", check: None },
+            Rule { id: "binary-contrast", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ", message: "binary contrast formula (not X, it's Y), state Y directly", check: None },
+            Rule { id: "neon-color", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda)\b", message: "neon color, the fastest visual tell of generated UI; saturation is not identity", check: None },
         ]
     })
 }
@@ -288,6 +291,9 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "numbered-name" => &["data", "result", "item", "value", "temp", "handler", "handleclick", "newfunction", "myfunction"],
         "serif-accent-word" => &["italic", "instrument serif"],
         "gradient-avatar" => &["avatar", "initials"],
+        "throat-clearing" => &["here's", "heres", "truth is", "let me be clear", "it turns out", "sink in", "full stop", "make no mistake", "can we talk"],
+        "binary-contrast" => &["isn't", "isnt", "not ", "it's not", "its not"],
+        "neon-color" => &["#00ff", "#39ff", "#7fff", "#ff00", "#ff10", "#ffff00", "#ff07", "#ccff", "#00e5", "#ffea", "#76ff", "#18ff", "#ff40", "#e040", "#7c4d", "#64ff"],
         _ => &[],
     }
 }

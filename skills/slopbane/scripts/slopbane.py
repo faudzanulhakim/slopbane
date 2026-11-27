@@ -263,6 +263,15 @@ RULES = [
     ("gradient-avatar", "ui", "advisory", UI_EXT,
      r"(avatar|initials)[^>]{0,100}bg-gradient|bg-gradient[^>]{0,100}(avatar|initials)",
      "gradient-letter testimonial avatar, invented people with generated faces"),
+    ("throat-clearing", "copy", "purpose", COPY_EXT,
+     r"Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about",
+     "throat-clearing opener announcing the point instead of making it, cut to the point"),
+    ("binary-contrast", "copy", "advisory", COPY_EXT,
+     r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ",
+     "binary contrast formula (not X, it's Y), state Y directly"),
+    ("neon-color", "ui", "purpose", UI_EXT,
+     r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda)\b",
+     "neon color, the fastest visual tell of generated UI; saturation is not identity"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}

@@ -75,6 +75,13 @@ BUZZWORDS = {
     "beautiful", "stunning", "amazing", "incredible", "ultimate", "perfect",
     "solution", "solutions", "platform", "ecosystem", "journey", "experience",
 }
+ADVERBS = {
+    "really", "just", "simply", "actually", "basically", "literally", "truly",
+    "seamlessly", "effortlessly", "incredibly", "amazingly", "perfectly",
+    "completely", "totally", "absolutely", "definitely", "certainly",
+    "clearly", "obviously", "naturally", "essentially", "ultimately",
+    "finally", "simply", "easily", "quickly", "instantly", "automatically",
+}
 AI_OPENERS = [
     "in today's fast-paced", "in today's digital", "in a world where",
     "whether you're", "whether you are", "say goodbye to", "say hello to",
@@ -466,6 +473,14 @@ def analyze_copy(texts):
         sentences += [s.strip() for s in re.split(r"[.!?]+", body) if len(s.strip()) > 12]
     if total_words < 40:
         return 0, findings, {"words": total_words}
+    adverbs = sum(1 for path, text in texts
+                  if path.lower().endswith((".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md", ".txt"))
+                  for w in WORD_RX.findall(visible_text(text) if "<" in text else text)
+                  if w.lower() in ADVERBS)
+    adv_ratio = adverbs / total_words
+    if adv_ratio > 0.02:
+        score += 10
+        findings.append(f"adverb density {adv_ratio:.1%} ({adverbs} softeners/intensifiers): prose padded with -ly words instead of facts")
     buzz_density = buzz / total_words
     if buzz_density > 0.03:
         score += 30

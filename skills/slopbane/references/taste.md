@@ -31,6 +31,22 @@ sentence each:
    face. If the fonts could belong to any product, the page has no
    voice yet.
 
+## House rules (win over everything else in this file)
+
+1. **No caption or description under any image, render or visual.** Licence credits go in one footer line.
+2. **Every visual renders, never an empty ground,** at desktop, laptop, tablet and phone widths. Verify in a real browser at all four before the gate.
+3. **Equal left and right content edges.** Ragged margins read as unfinished.
+4. **Hover micro-animations, specified:** a linked card lifts 2px, a photo zooms 1.02-1.03 inside its frame, buttons step on hover and press on click, underlines draw. No tilt, no carousels, no timed tabs.
+5. **Real photographs lead** for place, product and service pages: the product, the people, the rooms, the work. Licensed stand-ins of the same kind when the client has none; a product render only when the brief asks for 3D.
+6. **Real brand icons in their own colours** when a page names a tool: never a drawn look-alike, never a letter in a circle where a real mark exists. A fictional client's own mark is designed, never borrowed.
+7. **Effects are kind-gated.** Shader effects, scenes, dark grounds and loops only where the trade has a technical subject (software, gaming, tech, fintech, hardware). A cafe, bakery, guesthouse or shop gets photographs, flat colour and type. Classify the kind first (software / gaming / tech / product / service / place) and let it decide what is allowed.
+8. **Contact hygiene:** street and district only, no house number, postcode or coordinates; no register or VAT numbers; no phone in a real format; contacts on `.example`.
+9. **Neon and gradient are slop signals, not style.** Saturated neon hexes and decorative gradients announce generated UI faster than any layout tell (detector: `neon-color`, `ai-gradient`). Identity comes from decisions, not saturation.
+
+## Dealt moments
+
+Every Persuade page carries one memorable moment (two on a long page, never three): the one place where the page does something a visitor remembers, in a section of its own. Moments are **dealt, never chosen by taste**: assigned from the kind's list by the seed, recorded in session state with history so consecutive projects do not repeat. Photo- and type-led moments for place/product/service; the wider list (scenes, counters, pinned chapters) only for tech kinds. A moment counts against the page's effect budget; besides it, the page has only the hero entrance and the hover layer.
+
 ## Taste moves that work
 
 - **Commit to one extreme, then discipline it.** Very large type

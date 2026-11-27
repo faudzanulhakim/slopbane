@@ -304,6 +304,19 @@ def main():
             fp_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
         except (ValueError, KeyError, TypeError):
             fp_ids = set()
+        prose_probe = os.path.join(td, "prose.html")
+        with open(prose_probe, "w") as f:
+            f.write("<html><head><style>.a{color:#00ff41}</style></head><body>"
+                    "<p>Here's the thing: the deploy isn't the problem. It's the cache.</p>"
+                    "</body></html>")
+        r = run(det + ["--json", prose_probe])
+        try:
+            prose_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+        except (ValueError, KeyError, TypeError):
+            prose_ids = set()
+        check("prose+neon rules probe (python)",
+              {"throat-clearing", "binary-contrast", "neon-color"} <= prose_ids,
+              ",".join(sorted(prose_ids)))
         check("fingerprint rules probe (python)",
               {"scaffold-title", "scaffold-favicon", "missing-og-image", "serif-accent-word",
                "gradient-avatar", "secret-in-client", "numbered-name", "empty-test"} <= fp_ids,
