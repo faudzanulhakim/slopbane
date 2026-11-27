@@ -1,0 +1,13 @@
+{
+  "name": "slopbane",
+  "description": "The slopbane skill/plugin. Anti-template AI for UI, source code, and copy.",
+  "owner": { "name": "Ucup" },
+  "plugins": [
+    {
+      "name": "slopbane",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Anti-template AI for UI, source code, and copy. Direction round, purpose gates, deterministic detector, redesign workflow, delivery gate report."
+    }
+  ]
+}

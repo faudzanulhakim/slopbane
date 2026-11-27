@@ -1,0 +1,15 @@
+{
+  "name": "slopbane",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Anti-template AI for UI, source code, and copy. Agent skill with a deterministic detector and a redesign workflow.",
+  "license": "MIT",
+  "keywords": ["pi-package", "ai-slop", "anti-slop", "agent-skills"],
+  "pi": { "skills": ["./skills"] },
+  "cline": {
+    "plugins": [
+      { "paths": ["./.cline-plugin/plugin.js"], "capabilities": ["skills"] }
+    ]
+  }
+}

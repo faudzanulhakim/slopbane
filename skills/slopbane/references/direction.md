@@ -1,0 +1,71 @@
+# Direction: deciding what it should look and read like
+
+Sources synthesized here: anti-slop (Design Read, three dials, R-37), upstream B (Modes, concept-seed, PRODUCT.md and DESIGN.md), upstream C (insight, content ask-gate, three or four directions). This file is an original synthesis, not a copy of any of them.
+
+## The core problem
+
+A filter alone leaves a void. Remove gradients, pills and buzzwords and the model fills the space with the safest average of its training data: flat white, thin grey borders, Inter, centered hero, three cards. That sterile default is also slop. Direction must be added on purpose, before any code.
+
+## Step 1: Write the Design Read (one line, mandatory)
+
+Before building, state:
+
+`Reading this as: <surface kind> for <audience>, in a <visual language>, dial ENERGY <1-3> / RHYTHM <1-3> / MOTION <1-3>, mode <Persuade|Operate|Read|Experience>.`
+
+- ENERGY answers how hard the design says hello. 1 is calm and institutional, 2 is confident product, 3 is bold and expressive.
+- RHYTHM answers how much sections differ from each other. 1 is a uniform grid on purpose, 3 is asymmetric and mixed.
+- MOTION answers how much movement and why. 1 is hover and focus only, 2 is transitions and scroll reveals, 3 is choreography.
+- Mode names what visitor success looks like. Persuade: decide and act (landing, pricing). Operate: finish a task (dashboard, settings, tools). Read: understand (docs, articles). Experience: be inside the work (portfolio, gallery).
+
+If the brief pins a look, honor it. A pinned brief beats every warning in this skill. Redirecting a clear brief toward your own taste is failure.
+
+## Step 2: Find the insight (one line each)
+
+- Who uses it, in what real scene (place, light, device, hurry or calm).
+- What objects fill their day. Those objects become the imagery and icons.
+- The one mechanism that makes this product different from the category.
+
+Pick light or dark from the use scene, never from the category. A tool used at night in a warehouse and a tool used at noon in an office do not get the same theme by habit.
+
+## Step 3: Anti-convergence round (when no direction exists)
+
+Models converge on the category default. Break that before writing code:
+
+1. Name the page this category always ships, and its predictable opposite. Both are the rut. Neither may be a candidate.
+2. List seven concrete visual systems from the audience world: artifacts, places, rituals, publications, notation systems, identity programs, data graphics, interfaces they read daily. Each gets one line on why it resonates and one line on how it looks (ground, main colors, type voices, one signature). Span at least three material families. Near duplicates count once.
+3. Turn the strongest material into three or four complete directions. Each direction states: name, palette (2 to 3 core colors plus 1 accent), type pairing with a reason, composition of the first viewport, signature detail, motion level, and honest risk.
+4. Present the directions. The user picks. If the user says just do it, pick one, say which and why in one line, and record the pick in the report.
+5. Write the pick into DESIGN.md (visual system) and PRODUCT.md (audience, job, constraints, real content sources). Later work reads those files instead of re-deciding.
+
+A direction the user pins whole, in their own words, skips the round. A reference product sets the craft bar, not the world. Never clone a popular product overall look unless the user explicitly asks.
+
+Adapt the round to the project in front of you: seed `concept_seed.py` with the project name, audience and stack, read the existing tokens and fonts from `project_audit.py` as constraints, and draw palette and type candidates from the objects in the audience world recorded in PRODUCT.md. Reject any candidate that matches a stock font pairing or a familiar palette from `references/vibe-tells.md` before presenting it; those are templates now, however disciplined they look.
+
+Recognize the surface kind first and research its category before the round (see `references/category-references.md`): name the surface (landing, dashboard, commerce, docs, tool) in the Design Read, collect 3 to 5 real references for Operate and Read surfaces, and record the extracted grammar (layout skeleton, density, status semantics, component anatomy) in DESIGN.md. For Operate surfaces the category grammar leads and the seed supplies surface language only; reject any direction that breaks the five-second rule. For Persuade surfaces anti-convergence still leads, with one category scan to prevent accidental clones.
+
+## Step 4: Content ask-gate (never invent to fill a gap)
+
+Trigger it when the user does not know what a section should hold or what to call it, or when you cannot infer the content from the product itself.
+
+1. Ask for the user reference first: URL, screenshot, Figma link, or a few lines of text. Read it before recommending anything. The user reference beats any pattern library when they disagree.
+2. With no reference, recommend from real design-system components (component.gallery is a free read-only source). Name the component in English, explain it in the user language, give one or two alternatives.
+3. Always offer choose your own and write it yourself (cap 3,000 characters per section).
+4. After the pick, collect the real content for it: real features, real prices, real names, real data. Known content is built, not asked about.
+
+Never invent statistics, testimonials, customers, prices, capabilities or proof. A stand-in is labeled as a stand-in in the report and in code (`data-assumed` or an honest placeholder such as `[REAL DATA]`), never disguised as final.
+
+## Step 5: Liveliness levers (positive requirements)
+
+Removing slop is the floor. Add these deliberately:
+
+- One focal point per screen. Exactly one element is clearly most important, the rest defer.
+- Hierarchical contrast on purpose: size, weight and color steps you can name.
+- Whitespace as structure: more space above a heading than below it, tight groups, generous separation.
+- One deliberate accent, used sparingly at the key moment. Zero accents is sterile, an accent everywhere is slop.
+- One identity motif: a pattern, gesture or typographic voice specific to this product, repeated.
+- Pictures carry the character, chrome stays quiet (from upstream C): navigation, buttons and cards use calm neutrals and one accent, custom imagery gets the color and attention.
+- Theme the browser surfaces nobody draws: text selection, caret, scrollbar, focus ring, underline offset, tabular numerals. Cheapest signal that a page was built rather than assembled.
+
+## Conflict protocol
+
+When DESIGN.md, a brand guide or a user writing sample asks for a named slop pattern, do not silently follow it and do not silently override it. Name the element, name the rule, ask keep or drop, record the answer in one line. A bold palette or unusual typeface is identity, not slop, and never needs this question.

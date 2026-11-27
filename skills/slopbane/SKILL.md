@@ -1,0 +1,75 @@
+---
+name: slopbane
+description: "Use when building, redesigning, auditing or polishing any interface, source code or product copy so it does not read as an AI template: websites, landing pages, dashboards, components, forms, empty states, existing projects that need a new UI, and the code behind them. Settles direction first (Design Read, dials, anti-convergence round with concept_seed.py, PRODUCT.md and DESIGN.md), inventories existing projects with project_audit.py, applies hard, purpose and quality gates to UI, code shape and copy, draws product-specific assets under a confirmed plan, verifies with a deterministic detector script and a rendered click-through, and closes with a PASS/FAIL gate report. Installable across Claude Code, Codex, Antigravity, Muse, OpenCode, Hermes and other agents via scripts/install.py or the repo plugin manifests. Not for backend-only tasks with no user-facing surface or code-quality concern."
+version: "1.0.0"
+license: MIT
+metadata:
+  synthesized-from: "upstream project A (MIT), upstream project B (Apache-2.0), upstream project C (MIT)"
+---
+
+# slopbane
+
+Generated work betrays itself three ways: the interface uses the category default, the code uses the statistical average shape, and the copy uses the average sentence. This skill treats all three with one mechanism: settle direction first, hold every choice to a purpose test, verify with a deterministic detector and a real render, and report through a gate.
+
+It is a filter plus a direction engine. The filter rejects technique without purpose. The direction engine stops the sterile default that a filter alone leaves behind.
+
+## Setup (once per session)
+
+1. Start or resume the session. The skill runs five phases, START to STOP, each holding modes with choice points (full catalog in `references/modes.md`). Run `python3 scripts/mode.py init <project>` once, then move with `mode.py set`, present numbered options at each choice point, and record every pick with `mode.py choose` before acting. `gas`, `lanjut` or `terserah` means take the recommended option and record it as delegated. Announce `slopbane active: <phase>/<mode>.` once. Session styles inside BUILD: `during` (build with the rules, close with the gate) and `after` (numbered audit first, edit only approved numbers).
+2. Read `references/direction.md`. Recognize the surface kind (landing, dashboard, commerce, docs, tool) and research its category references per `references/category-references.md` before the direction round: for Operate and Read surfaces collect 3-5 real references and record the extracted grammar in DESIGN.md; category grammar leads layout, density and status semantics there, anti-convergence leads on Persuade surfaces. Write the Design Read. Load or create `PRODUCT.md` and `DESIGN.md` in the project (templates in `templates/`). When no direction exists, run `python3 scripts/concept_seed.py --mode <mode> --seed "<project>" --surface <surface>` and follow its procedure. A direction the user pins whole beats the roll.
+3. For an existing project, read `references/redesign.md` and run `python3 scripts/project_audit.py <project>` before any edit. State preserve or replace in one line, screenshot before, and write `REDESIGN-PLAN.md` from the template.
+4. Before any UI edit read `references/ui-slop.md`. Before any code edit read `references/code-slop.md`. Before copy read `references/copy-slop.md`. Before assets read `references/assets.md`.
+5. After edits run the detector: prefer the fast Go binary `scripts-go/bin/slopbane <changed paths>` (on Windows `slopbane.exe`), else `python3 scripts/slopbane.py <changed paths>` (paths relative to this skill folder). Both run the same 61 rules with identical findings and exit codes. Exit 2 means findings need a fix or a one-line justification. Then run `python3 scripts/deep_scan.py <project>` for the system-level fingerprints (tokens, skeleton, copy genericness, code AST, screenshot palette with `--shot`), and in `zero` mode loop both scanners with the recipes in `references/fixes.md` until 0 blocking findings and the deep vibe score is at or under 40 (max 5 rounds, suppression never counts as a fix). On legacy projects use `--baseline <file>` so only new findings gate the slice, `--fail-over <score>` for a CI threshold, `--cache <file>` for incremental rescans, and `--sarif` for GitHub code scanning.
+6. Run the visual verify from `references/visual-verify.md` before any gate PASS: screenshot every shipped surface at desktop and phone width, score the render with the Judge rubric (typography, hierarchy, rhythm, placement, palette, artifacts, affordances, mobile composition), and fix or justify every P0 and P1 in writing. A clean detector score never substitutes for looking at the render.
+7. Close with the report format in `references/gates.md`.
+
+One-prompt default: when the user asks for a finished result in one prompt, run the whole flow without stopping between phases (intake from the prompt plus `project_audit.py` facts, direction round seeded with the project name, audience and stack, build, verify including the visual verify, gate). Treat the explicit one-prompt request as delegation for the direction pick and record it as delegated; spend approval and preserve-or-replace on a live project still need the user. Draw palette and type candidates from the objects in the audience world recorded in PRODUCT.md, and reject any candidate matching a stock font pairing or familiar palette from `references/vibe-tells.md` before building.
+
+## Modes (name one, or describe the outcome)
+
+Session control: `menu` (modes of the current phase), `status`, `resume`, `stop`. Full catalog with choice points in `references/modes.md`. State lives in `<project>/.slopbane/session.json` via `scripts/mode.py`. Every mode has a character in `references/characters.md` (name, voice, signature move, refusals, entry and exit lines): speak in character while the mode is active, say the entry line once per mode switch in the user language, honor the refusals as hard stops, and never let character override the gates or a pinned brief. Character is behavior, not costume: no mascots, no emoji, no catchphrases.
+
+START: `start` The Doorman (new / redesign / audit / resume choice), `intake` The Interviewer (PRODUCT.md facts, content ask-gate).
+
+DIRECTION: `direction` The Cartographer (Design Read, dial presets), `seed` The Gambler (concept_seed round: assigned, challengers, reroll, register, pin own), `assets-plan` The Treasurer (approve total, reduce, free fallback, none).
+
+BUILD: `build` The Builder, `redesign` The Surgeon (preserve or replace, per-slice apply/skip/rollback), `unslop` The Archaeologist, `code` The Smith, `copy` The Editor, `bolder` The Amplifier, `quieter` The Muter, `distill` The Reducer, `layout` The Architect, `typeset` The Typesetter, `colorize` The Colorist, `animate` The Choreographer, `delight` The Jeweler, `overdrive` The Maximalist, `polish` The Finisher, `harden` The Stress Tester, and `fix [numbers]` (approved audit numbers only, then re-run detector and gate).
+
+VERIFY: `audit` The Inspector (numbered findings, no edits), `critique` The Judge (cognitive load, Nielsen, P0 to P3), `detector` The Scanner, `deep` The Analyst (deep_scan.py subscores: tokens, structure, copy, code, shot), `zero` The Purist (fix loop to 0 blocking findings and deep score under threshold, recipes in `references/fixes.md`), `clickthrough` The Walker, `a11y` The Advocate.
+
+STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop choice), `handoff` The Archivist, `stop` The Closer. Session control speaks as The Navigator.
+
+## Non-negotiables
+
+- A pinned brief beats every warning here. Redirecting a clear brief toward your taste is failure.
+- Never invent stats, testimonials, prices, capabilities or proof. Label stand-ins.
+- Never spend on assets outside a confirmed total or a user-stated cap. Never connect a provider or add a dependency without asking.
+- Never claim a check that did not run. A gate that could not run is reported as not run.
+- Comments-only passes never touch executable code.
+- Reports, questions and plans go in the user language. Page copy stays in the page language. Rule ids, file names and gate tokens stay verbatim.
+
+## References
+
+- `references/modes.md` five phases START to STOP, mode catalog, choice protocol, session state
+- `references/characters.md` one character per mode: voice, signature move, refusals, entry and exit lines
+- `references/direction.md` Design Read, dials, anti-convergence round, content ask-gate, liveliness levers
+- `references/redesign.md` existing projects: preserve versus replace, inventory, migration slices, regression, rollback
+- `references/ui-slop.md` UI tells by tier, mobile reflow, borrowed-parts audit
+- `references/code-slop.md` comments, naming, structure, error honesty, swap test
+- `references/copy-slop.md` buzzwords, CTAs, sentence tells, voice
+- `references/assets.md` provider registry P1 to P6, asset plan, cost ledger, style family
+- `references/gates.md` modes, six gates, critique scoring, report format
+- `references/agents.md` install matrix and plugin doors for Claude Code, Codex, Antigravity, Muse, OpenCode, Hermes and others
+- `references/fixes.md` per-rule fix recipes for all 61 rules plus deep_scan subscores, and the zero loop procedure
+- `references/vibe-tells.md` vibe-coding fingerprint catalog per stack (Tailwind, shadcn, lucide, copy, React/TS, any language)
+- `references/visual-verify.md` mandatory render check before gate PASS: screenshot procedure, Judge rubric, familiar-look catalog
+- `references/category-references.md` recognize the surface kind and research 3-5 category references before the direction round; category grammar leads on Operate/Read surfaces
+- `references/benchmark.md` honest capability comparison against anti-slop, upstream B and upstream C
+- `scripts-go/bin/slopbane` fast detector (Go, stdlib only, source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`): same 61 rules, parallel scan, `--json`, `--sarif`, `--list-rules`, `--baseline`, `--fail-over`, `--cache`, `--jobs`, exit 0 clean, 2 findings, 1 error. Prebuilt binaries for linux/amd64, windows/amd64, darwin arm64 and amd64.
+- `scripts/slopbane.py` the same detector in Python 3 stdlib, for machines without a matching binary
+- `scripts/selftest.py` install verification: binary, Go/Python parity, known scores, deep_scan discrimination, mode lifecycle, seed determinism (12 checks)
+- `scripts/deep_scan.py` system-level scan: design-token discipline, page-skeleton fingerprint vs canonical templates, copy genericness index, Python AST + JS/TS code analysis, screenshot palette via `--shot` (stdlib PNG decode). Prints a vibe score with subscores; `--json`, `--fail-over`, `--score-only`
+- `scripts/mode.py` session state: init, menu, set, choose, next, status, stop, resume (prints the mode character and entry line)
+- `scripts/concept_seed.py` anti-convergence direction assignment, 24-world catalog, `--reroll`, `--register safer|bolder`
+- `scripts/project_audit.py` existing-project inventory: stack, pages, components, fonts, colors, detector score per file
+- `scripts/install.py` multi-agent folder installer, `--agent`, `--scope project|global`, `--dry-run`, `--remove`

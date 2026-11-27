@@ -1,0 +1,17 @@
+{
+  "name": "slopbane",
+  "version": "1.0.0",
+  "description": "Anti-template AI for UI, source code, and copy. Direction round, purpose gates, deterministic detector, redesign workflow, delivery gate report.",
+  "author": { "name": "Ucup" },
+  "license": "MIT",
+  "keywords": ["ai-slop", "anti-slop", "design-rules", "code-quality", "redesign", "agent-skills", "ui", "accessibility"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "slopbane",
+    "shortDescription": "Anti-template AI for UI, code, and copy.",
+    "longDescription": "Stops generic AI output in interfaces, source code, and copy. Settles direction first, holds every choice to a purpose test, verifies with a deterministic detector script and a rendered click-through, redesigns existing projects slice by slice, and closes with a PASS/FAIL gate report.",
+    "developerName": "Ucup",
+    "category": "Productivity",
+    "brandColor": "#000000"
+  }
+}

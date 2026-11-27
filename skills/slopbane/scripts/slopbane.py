@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+# slopbane-disable mock-in-prod: this file defines the detection patterns, it ships no mock data
+"""slopbane.py - deterministic anti-slop scanner (stdlib only, no network).
+
+Scans UI, code and copy for AI-template tells. It flags patterns, it does
+not judge purpose: a finding means "justify this or change it", the same
+contract as the skill that ships this script.
+
+Usage:
+  python3 slopbane.py <file-or-dir> [...]     scan, human report
+  python3 slopbane.py --json <path>           machine readable
+  python3 slopbane.py --list-rules            print the rule catalog
+  python3 slopbane.py --score-only <path>     print only the score
+  python3 slopbane.py --baseline base.json <path>
+      First run writes the baseline and exits 0. Later runs report and
+      gate only on findings that are new against the baseline, so a
+      redesign slice is not blocked by pre-existing findings elsewhere.
+  python3 slopbane.py --fail-over 40 <path>
+      Exit 2 when the score exceeds the threshold, even with no
+      hard or purpose findings. For CI gates on legacy projects.
+
+Exit codes: 0 = no blocking findings, 2 = blocking findings, 1 = scan error.
+Suppress one rule in a file with a comment: slopbane-disable <rule-id>: <reason> (legacy slop-disable and untemplated-disable still work)
+"""
+
+import json
+import os
+import re
+import sys
+from collections import Counter
+
+UI_EXT = {".html", ".htm", ".css", ".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"}
+CODE_EXT = UI_EXT | {".py", ".go", ".rs", ".php", ".rb", ".java", ".kt", ".swift"}
+COPY_EXT = {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md"}
+SKIP_DIRS = {"node_modules", ".git", "dist", "build", ".next", "__pycache__", "vendor"}
+
+# Each rule: id, category, severity, scope set, regex (or None for file-level), message
+RULES = [
+    # UI surface
+    ("ai-gradient", "ui", "purpose", UI_EXT,
+     r"(linear|radial|conic)-gradient\([^)]*(purple|violet|fuchsia|#8b5cf6|#a855f7|#6366f1|#3b82f6)[^)]*(blue|cyan|pink|#3b82f6|#06b6d4|#ec4899)",
+     "blue-purple family gradient as primary treatment"),
+    ("gradient-text", "ui", "purpose", UI_EXT,
+     r"background-clip\s*:\s*text|bg-clip-text",
+     "gradient text, emphasis should come from weight or size"),
+    ("glass-overuse", "ui", "purpose", UI_EXT, None,
+     "backdrop blur on more than 2 surfaces"),
+    ("glow-shadow", "ui", "purpose", UI_EXT,
+     r"box-shadow\s*:[^;]*(0\s+0\s+\d+px|glow)|shadow-\[0_0_",
+     "zero-offset glow shadow"),
+    ("pill-everything", "ui", "quality", UI_EXT, None,
+     "pill radius (9999px / rounded-full) on many unrelated elements"),
+    ("side-tab", "ui", "purpose", UI_EXT,
+     r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]",
+     "colored side stripe on a card or row"),
+    ("eyebrow-chip", "ui", "purpose", UI_EXT,
+     r"(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1",
+     "pill or kicker parked above the headline"),
+    ("numbered-sections", "ui", "advisory", COPY_EXT,
+     r">\s*0[123]\s*/|>\s*0[123]\s*</",
+     "decorative 01 / 02 / 03 section numbers"),
+    ("hero-metric", "ui", "advisory", COPY_EXT,
+     r"(10K\+|99\.9%|500M\+|120\+|\d+K\+\s*(users|customers))",
+     "hero metric or stat without a source in the file"),
+    ("identical-cards", "ui", "purpose", UI_EXT, None,
+     "same card class repeated 4+ times with icon, heading, text shape"),
+    ("nested-cards", "ui", "purpose", UI_EXT, None,
+     "card inside a card (same container class nested)"),
+    ("sparkle-icon", "ui", "purpose", UI_EXT,
+     r"(Sparkles|Wand2|Magic|Bot|Cpu|Zap|Star|Diamond|Rocket|Orb)\b.{0,30}(icon|Icon|size)|<(Sparkles|Wand2|Bot|Zap|Rocket)\b",
+     "generic AI glyph used as a feature icon"),
+    ("emoji-icon", "ui", "purpose", UI_EXT,
+     r"[\U0001F300-\U0001FAFF✨🚀⚡🔒✅]",
+     "emoji standing in for an icon or decoration"),
+    ("bounce-easing", "ui", "advisory", UI_EXT,
+     r"cubic-bezier\([^)]*1\.[5-9]|bounce|elastic|animate-bounce",
+     "bounce or overshoot easing"),
+    ("fade-up-everywhere", "ui", "advisory", UI_EXT, None,
+     "same fade-up entrance repeated on many blocks"),
+    ("marquee", "ui", "advisory", UI_EXT,
+     r"marquee|animate-\[marquee",
+     "infinite marquee strip"),
+    ("pulsing-dot", "ui", "advisory", UI_EXT,
+     r"animate-ping|pulsing-dot",
+     "pulsing status dot decoration"),
+    ("mono-costume", "ui", "advisory", UI_EXT,
+     r"font-mono[^>]{0,80}(heading|title|h1|h2)|<h[12][^>]*font-mono",
+     "monospace used as a technical costume on headings"),
+    ("overused-font", "ui", "advisory", UI_EXT,
+     r"font-family\s*:[^;]*(Inter|Geist|Space Grotesk)\b(?!.*(fallback|brand))",
+     "default AI font stack with no brand reason in file"),
+    ("tiny-text", "ui", "quality", UI_EXT,
+     r"font-size\s*:\s*(1[01]|[0-9])px|text-\[(1[01]|[0-9])px\]",
+     "text under 12px"),
+    ("wide-tracking-caps", "ui", "advisory", UI_EXT,
+     r"letter-spacing\s*:\s*0\.[2-9]em|tracking-\[0\.[2-9]em\]",
+     "extreme letter spacing on labels"),
+    ("grid-background", "ui", "advisory", UI_EXT,
+     r"background-image\s*:[^;]*(linear-gradient\([^)]*1px[^)]*\)\s*,?\s*){2}|bg-grid|dot-grid",
+     "grid or dot pattern background"),
+    ("dead-control", "ui", "hard", UI_EXT,
+     r'href\s*=\s*["\']#["\']|href\s*=\s*["\']javascript:void|onClick\s*=\s*\{\s*\(\s*\)\s*=>\s*\{\s*\}\s*\}|onclick\s*=\s*["\']\s*["\']',
+     "link or button that does nothing"),
+    ("clickable-div", "ui", "hard", UI_EXT,
+     r"<(div|span)[^>]*onClick",
+     "clickable div or span instead of a button or link"),
+    ("img-no-alt", "a11y", "hard", UI_EXT,
+     r"<img(?![^>]*\balt\s*=)[^>]*>",
+     "image without alt"),
+    ("img-no-size", "ui", "quality", UI_EXT,
+     r"<img(?![^>]*(width|height|aspect-ratio))[^>]*>",
+     "image without width, height or aspect ratio"),
+    ("outline-none", "a11y", "hard", UI_EXT,
+     r"outline\s*:\s*(none|0)\b(?!.*focus)",
+     "focus outline removed"),
+    ("gray-on-color", "a11y", "advisory", UI_EXT,
+     r"text-(gray|slate|zinc)-[34]00[^>]{0,120}bg-(blue|purple|indigo|violet|pink|red|green)",
+     "gray text on a colored surface"),
+    ("tailwind-defaults", "ui", "purpose", UI_EXT, None,
+     "default Tailwind palette utilities dominate, no brand palette"),
+    ("shadcn-defaults", "ui", "advisory", UI_EXT,
+     r"--(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring)\s*:\s*[\d.]+ [\d.]+%|bg-background|text-foreground|border-border|bg-card|text-muted-foreground",
+     "stock shadcn design tokens shipped unchanged"),
+    ("lucide-stock", "ui", "advisory", UI_EXT, None,
+     "stock lucide icon set used as the visual identity"),
+    ("gradient-border", "ui", "advisory", UI_EXT,
+     r"p-\[1px\][^\"']*bg-gradient|bg-gradient[^\"']*p-\[1px\]",
+     "gradient border trick on cards or buttons"),
+    ("stock-photo", "ui", "purpose", UI_EXT,
+     r"images\.unsplash\.com|picsum\.photos|placehold\.co|via\.placeholder|source\.unsplash",
+     "stock photo service URL shipped as product imagery"),
+    ("centered-hero", "ui", "advisory", UI_EXT, None,
+     "centered hero with centered buttons, the default generated hero"),
+    ("stock-font-pair", "ui", "advisory", UI_EXT, None,
+     "stock AI font pairing shipped as the type system"),
+    ("familiar-palette", "ui", "advisory", UI_EXT, None,
+     "familiar stock palette combo (paper/ink/red or SaaS purple-blue gradient)"),
+    # Copy
+    ("em-dash", "copy", "hard", COPY_EXT,
+     "—",
+     "em dash in copy"),
+    ("buzzword", "copy", "purpose", COPY_EXT,
+     r"\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b",
+     "marketing buzzword with no specific claim"),
+    ("generic-cta", "copy", "purpose", COPY_EXT,
+     r">\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<",
+     "generic call to action"),
+    ("fake-proof", "copy", "hard", COPY_EXT,
+     r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b",
+     "compliance or performance claim, verify evidence"),
+    ("lorem", "copy", "hard", COPY_EXT | CODE_EXT,
+     r"lorem ipsum|dolor sit amet",
+     "lorem ipsum placeholder shipped as content"),
+    ("aphoristic-cadence", "copy", "advisory", COPY_EXT,
+     r"\b(Not just|More than just|It'?s not about|This is where|Welcome to the future)\b",
+     "aphoristic AI sentence cadence"),
+    ("ai-opener", "copy", "advisory", COPY_EXT,
+     r"(In today's fast-paced|Whether you're|Say goodbye to|Unlock the power|Look no further|Welcome to the future of|Everything you need to|Designed with you in mind|Built for (modern )?teams|to the next level)",
+     "AI sentence opener, interchangeable with any product"),
+    ("triad-copy", "copy", "advisory", COPY_EXT, None,
+     "adjective triads repeated, the generated cadence"),
+    # Code shape
+    ("banner-comment", "code", "purpose", CODE_EXT,
+     r"(//|#|/\*)\s*(={3,}|-{3,}|#{3,}|/\*{3,})",
+     "decorative banner comment"),
+    ("step-narration", "code", "advisory", CODE_EXT,
+     r"(//|#)\s*(Step \d+|First,|Next,|Finally,|Then,)",
+     "step by step workflow narration in comments"),
+    ("empty-label-comment", "code", "advisory", CODE_EXT,
+     r"(//|#)\s*(Main logic|Core logic|Business logic|Helper function|Entry point|Error handling)\s*$",
+     "empty label comment"),
+    ("vague-todo", "code", "advisory", CODE_EXT,
+     r"(TODO|FIXME)\s*:?\s*(improve|fix|optimize|refactor|later|more)?\s*$",
+     "vague TODO with no task"),
+    ("console-log", "code", "quality", CODE_EXT,
+     r"console\.(log|debug)\(|print\(.*(debug|test|here)",
+     "debug output left in code"),
+    ("empty-catch", "code", "hard", CODE_EXT,
+     r"catch\s*(\([^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$",
+     "empty catch or except that swallows errors"),
+    ("any-type", "code", "quality", {".ts", ".tsx"},
+     r":\s*any\b|as any\b",
+     "any type escape hatch"),
+    ("generic-name", "code", "advisory", CODE_EXT, None,
+     "generic identifiers (data, item, temp, helper, utils, manager) dominate"),
+    ("mock-in-prod", "code", "purpose", CODE_EXT,
+     r"\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcoded)\b",
+     "mock or placeholder data wired as if real"),
+    ("patch-script", "code", "hard", {".py", ".js", ".ts"},
+     r"\.replace\(\s*['\"][^'\"]*['\"]\s*,\s*['\"]|str\.replace\(",
+     "possible file or CSS patching by string replacement, verify intent"),
+    ("duplicate-block", "code", "quality", CODE_EXT, None,
+     "same 6-line block repeated, copy paste instead of reuse"),
+    ("long-file", "code", "advisory", CODE_EXT, None,
+     "file over 600 lines, check for a template monolith"),
+    ("comment-density", "code", "advisory", CODE_EXT, None,
+     "comment on nearly every line, narration instead of notes"),
+    ("index-key", "code", "quality", {".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"},
+     r"key=\{\s*(index|i|idx)\s*\}",
+     "array index used as list key"),
+    ("useeffect-fetch", "code", "advisory", {".jsx", ".tsx", ".js", ".ts"}, None,
+     "fetch inside useEffect with no abort or cleanup"),
+    ("div-soup", "code", "advisory", UI_EXT, None,
+     "div soup, layout built from divs instead of semantic elements"),
+    ("inline-style", "code", "advisory", {".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"}, None,
+     "inline style objects sprawl, no design system"),
+]
+
+SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
+
+
+def iter_files(paths):
+    for p in paths:
+        if os.path.isfile(p):
+            yield p
+        elif os.path.isdir(p):
+            for root, dirs, files in os.walk(p):
+                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                for f in sorted(files):
+                    yield os.path.join(root, f)
+        else:
+            raise FileNotFoundError(p)
+
+
+def disabled_rules(text):
+    out = set()
+    for m in re.finditer(r"(?:slop-disable|untemplated-disable|slopbane-disable)\s+([a-z0-9-]+)", text):
+        out.add(m.group(1))
+    return out
+
+
+def scan_file(path):
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError as e:
+        return {"path": path, "error": str(e), "findings": []}
+    lines = text.splitlines()
+    off = disabled_rules(text)
+    findings = []
+
+    def add(rule, line_no, snippet):
+        rid, cat, sev = rule[0], rule[1], rule[2]
+        if rid in off:
+            return
+        findings.append({
+            "rule": rid, "category": cat, "severity": sev,
+            "line": line_no, "message": rule[5],
+            "snippet": snippet.strip()[:160],
+        })
+
+    for rule in RULES:
+        rid, cat, sev, scopes, pattern, msg = rule
+        if ext not in scopes:
+            continue
+        if pattern is None:
+            continue
+        rx = re.compile(pattern, re.IGNORECASE)
+        for i, line in enumerate(lines, 1):
+            if rx.search(line):
+                add(rule, i, line)
+
+    # File-level heuristics
+    by_id = {r[0]: r for r in RULES}
+    if ext in UI_EXT:
+        blur = len(re.findall(r"backdrop-(blur|filter)|backdrop-filter\s*:\s*blur", text, re.I))
+        if blur > 2:
+            add(by_id["glass-overuse"], 1, f"{blur} backdrop blur surfaces")
+        pills = len(re.findall(r"rounded-full|border-radius\s*:\s*(9999px|50%)", text))
+        if pills >= 6:
+            add(by_id["pill-everything"], 1, f"{pills} pill radius uses")
+        card_classes = re.findall(r'class(Name)?\s*=\s*["\']([^"\']*(?:card|Card)[^"\']*)["\']', text)
+        counts = Counter(c[1] for c in card_classes)
+        for cls, n in counts.most_common(3):
+            if n >= 4:
+                add(by_id["identical-cards"], 1, f"class '{cls[:60]}' x{n}")
+        if re.search(r"(card[^\n]{0,200}){2,}", text) and text.count("card") >= 8:
+            # crude nesting signal, flagged once
+            if re.search(r"<\w+[^>]*card[^>]*>\s*<\w+[^>]*card", text, re.I):
+                add(by_id["nested-cards"], 1, "card element directly inside a card element")
+        fades = len(re.findall(r"fade[-_ ]?up|FadeUp|data-aos", text, re.I))
+        if fades >= 5:
+            add(by_id["fade-up-everywhere"], 1, f"{fades} fade-up entrances")
+        tw_colors = len(re.findall(
+            r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-"
+            r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",
+            text))
+        if tw_colors >= 8:
+            add(by_id["tailwind-defaults"], 1, f"{tw_colors} default Tailwind color utilities")
+        lucide = set(re.findall(
+            r"\b(Sparkles|Zap|Shield|Rocket|Star|Check|ArrowRight|Play|Heart|Globe|Lock|Users|BarChart3?|Settings|Search|Menu|ChevronRight|Clock|Award|Target|TrendingUp|Layers|Database|Cloud|Bell|Calendar|Mail|Phone|MapPin|CreditCard|ShoppingCart|Truck|RefreshCw|Headphones|ThumbsUp|BadgeCheck|Wand2|Bot|Cpu)\b",
+            text))
+        if len(lucide) >= 4:
+            add(by_id["lucide-stock"], 1, f"{len(lucide)} stock lucide icons: {', '.join(sorted(lucide)[:6])}")
+        low = text.lower()
+        if "text-center" in low and "justify-center" in low and "<h1" in low:
+            add(by_id["centered-hero"], 1, "text-center + justify-center + h1")
+        stock_pairs = [
+            ("archivo", "ibm plex mono"), ("space grotesk", "inter"),
+            ("poppins", "inter"), ("plus jakarta sans", "inter"),
+            ("playfair display", "inter"), ("montserrat", "open sans"),
+            ("sora", "inter"), ("manrope", "inter"),
+        ]
+        for fa, fb in stock_pairs:
+            if fa in low and fb in low:
+                add(by_id["stock-font-pair"], 1, f"stock pairing: {fa} + {fb}")
+                break
+        cream = any(h in low for h in ("#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"))
+        ink = any(h in low for h in ("#1a1a18", "#111111", "#171717", "#1a1a1a", "#000000"))
+        red = any(h in low for h in ("#c1271b", "#dc2626", "#e11d48", "#ff3b30", "#d92b2b"))
+        saas_grad = bool(re.search(r"gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)", low)) and \
+            bool(re.search(r"gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)", low))
+        if cream and ink and red:
+            add(by_id["familiar-palette"], 1, "paper cream + ink black + single red: the stock anti-slop look")
+        elif saas_grad:
+            add(by_id["familiar-palette"], 1, "purple-to-blue gradient: the stock SaaS look")
+        tags = re.findall(r"</?([a-zA-Z][a-zA-Z0-9-]*)", text)
+        if len(tags) > 40:
+            divs = sum(1 for t in tags if t.lower() == "div")
+            if divs / len(tags) > 0.45:
+                add(by_id["div-soup"], 1, f"{divs}/{len(tags)} tags are div")
+    if ext in COPY_EXT:
+        triads = len(re.findall(r"\b\w+,\s+\w+,\s+and\s+\w+\b", text))
+        if triads >= 3:
+            add(by_id["triad-copy"], 1, f"{triads} adjective triads")
+    if ext in {".jsx", ".tsx", ".js", ".ts"}:
+        if "useEffect" in text and "fetch(" in text and "AbortController" not in text:
+            add(by_id["useeffect-fetch"], 1, "useEffect + fetch( with no AbortController")
+    if ext in {".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"}:
+        inline_styles = len(re.findall(r"style=\{\{", text))
+        if inline_styles >= 6:
+            add(by_id["inline-style"], 1, f"{inline_styles} inline style objects")
+    if ext in CODE_EXT:
+        generic = len(re.findall(r"\b(data|item|temp|tmp|helper|utils|manager|handler|result|value|obj)\b", text))
+        words = max(len(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", text)), 1)
+        if generic >= 25 and generic / words > 0.06:
+            add(by_id["generic-name"], 1, f"{generic} generic identifiers")
+        norm = [re.sub(r"\s+", " ", ln.strip()) for ln in lines]
+        norm = [ln for ln in norm if len(ln) > 3 and not ln.startswith(("//", "#", "*", "import", "from"))]
+        seen = {}
+        dup = 0
+        for i in range(len(norm) - 5):
+            block = tuple(norm[i:i + 6])
+            if block in seen:
+                dup += 1
+            seen[block] = i
+        if dup >= 1:
+            add(by_id["duplicate-block"], 1, f"{dup} repeated 6-line blocks")
+        if len(lines) > 600:
+            add(by_id["long-file"], 1, f"{len(lines)} lines")
+        code_lines = [ln for ln in lines if ln.strip()]
+        comment_lines = [ln for ln in code_lines if ln.strip().startswith(("//", "#", "*", "/*"))]
+        if len(code_lines) > 40 and len(comment_lines) / len(code_lines) > 0.45:
+            add(by_id["comment-density"], 1, f"{len(comment_lines)}/{len(code_lines)} comment lines")
+
+    # De-duplicate identical rule+line, cap repeats per rule at 5
+    seen_keys = set()
+    capped = []
+    per_rule = Counter()
+    for f in findings:
+        key = (f["rule"], f["line"], f["snippet"])
+        if key in seen_keys or per_rule[f["rule"]] >= 5:
+            continue
+        seen_keys.add(key)
+        per_rule[f["rule"]] += 1
+        capped.append(f)
+    return {"path": path, "findings": capped}
+
+
+def main(argv):
+    if "--list-rules" in argv:
+        for r in RULES:
+            print(f"{r[0]}\t{r[1]}\t{r[2]}\t{r[5]}")
+        print(f"\n{len(RULES)} rules.")
+        return 0
+    as_json = "--json" in argv
+    score_only = "--score-only" in argv
+    baseline_path = None
+    fail_over = None
+    paths = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--baseline" and i + 1 < len(argv):
+            baseline_path = argv[i + 1]
+            i += 2
+        elif a == "--fail-over" and i + 1 < len(argv):
+            try:
+                fail_over = int(argv[i + 1])
+            except ValueError:
+                print("error: --fail-over needs an integer", file=sys.stderr)
+                return 1
+            i += 2
+        elif a.startswith("--"):
+            i += 1
+        else:
+            paths.append(a)
+            i += 1
+    if not paths:
+        print(__doc__)
+        return 1
+    try:
+        files = list(iter_files(paths))
+    except FileNotFoundError as e:
+        print(f"error: not found: {e}", file=sys.stderr)
+        return 1
+    results = [scan_file(f) for f in files]
+
+    def finding_key(path, f):
+        return f"{path}|{f['rule']}|{f['line']}|{f['snippet']}"
+
+    new_only = False
+    if baseline_path:
+        current_keys = {finding_key(r["path"], f) for r in results for f in r["findings"]}
+        if not os.path.exists(baseline_path):
+            with open(baseline_path, "w", encoding="utf-8") as fh:
+                json.dump({"keys": sorted(current_keys)}, fh, indent=2)
+            print(f"baseline written: {baseline_path} ({len(current_keys)} findings recorded)")
+            return 0
+        try:
+            base = set(json.load(open(baseline_path, encoding="utf-8")).get("keys", []))
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"error: cannot read baseline: {e}", file=sys.stderr)
+            return 1
+        for r in results:
+            r["findings"] = [f for f in r["findings"] if finding_key(r["path"], f) not in base]
+        new_only = True
+
+    all_findings = [f for r in results for f in r["findings"]]
+    raw = sum(SEVERITY_WEIGHT[f["severity"]] for f in all_findings)
+    score = min(100, raw)  # 0 clean, 100 saturated slop
+    blocking = [f for f in all_findings if f["severity"] in ("hard", "purpose")]
+    if fail_over is not None and score > fail_over:
+        blocking = blocking or all_findings or [{"severity": "quality"}]
+    if as_json:
+        print(json.dumps({"score": score, "files": len(results),
+                          "findings": len(all_findings), "results": results}, indent=2))
+    elif score_only:
+        print(score)
+    else:
+        for r in results:
+            if r.get("error"):
+                print(f"{r['path']}: ERROR {r['error']}")
+                continue
+            if not r["findings"]:
+                continue
+            print(f"\n{r['path']}")
+            for f in sorted(r["findings"], key=lambda x: x["line"]):
+                print(f"  L{f['line']} [{f['severity']}] {f['rule']}: {f['message']}")
+                print(f"      {f['snippet']}")
+        by_sev = Counter(f["severity"] for f in all_findings)
+        scope_note = " new against baseline," if new_only else ""
+        print(f"\nSlop score: {score}/100 across {len(results)} files,{scope_note} "
+              f"{len(all_findings)} findings "
+              f"(hard {by_sev.get('hard',0)}, purpose {by_sev.get('purpose',0)}, "
+              f"quality {by_sev.get('quality',0)}, advisory {by_sev.get('advisory',0)})")
+        print("A finding is not a verdict. Justify it in one line or change it.")
+    return 2 if blocking else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

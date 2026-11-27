@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""selftest.py - verify a slopbane install end to end (stdlib only).
+
+Checks: detector binary present and versioned, Go/Python finding parity on
+the shipped examples, deep_scan discrimination (vibe sample high, fixed
+sample low, clean sample zero), mode.py session lifecycle in a temp dir,
+concept_seed determinism, project_audit runs. Prints PASS/FAIL per check
+and exits 0 only when every check passes.
+
+Usage: python3 scripts/selftest.py [--skill-dir <path>]
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=120, **kw)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--skill-dir", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    args = ap.parse_args()
+    skill = args.skill_dir
+    scripts = os.path.join(skill, "scripts")
+    examples = os.path.join(skill, "examples")
+    binary = os.path.join(skill, "scripts-go", "bin", "slopbane")
+    if os.name == "nt":
+        binary += ".exe"
+    py = sys.executable
+    results = []
+
+    def check(name, ok, detail=""):
+        results.append(ok)
+        print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
+
+    # 1. binary present + version
+    if os.path.isfile(binary):
+        r = run([binary, "--version"])
+        check("detector binary runs", r.returncode == 0 and "slopbane" in r.stdout, r.stdout.strip())
+    else:
+        check("detector binary runs", False, f"missing {binary} (Python fallback still usable)")
+
+    # 2. parity Go vs Python on examples
+    def findings(cmd):
+        r = run(cmd + ["--json", examples])
+        try:
+            data = json.loads(r.stdout)
+        except (json.JSONDecodeError, ValueError):
+            return None
+        out = set()
+        for fr in data["results"]:
+            for f in fr["findings"]:
+                out.add((os.path.basename(fr["path"]), f["rule"], f["line"]))
+        return out
+
+    py_set = findings([py, os.path.join(scripts, "slopbane.py")])
+    check("python detector runs on examples", py_set is not None)
+    if os.path.isfile(binary) and py_set is not None:
+        go_set = findings([binary])
+        check("go/python parity on examples", go_set == py_set,
+              f"go {len(go_set) if go_set else 0} vs py {len(py_set)} findings")
+
+    # 3. known scores
+    def score(cmd, path):
+        r = run(cmd + ["--score-only", path])
+        try:
+            return int(r.stdout.strip())
+        except ValueError:
+            return -1
+
+    det = [py, os.path.join(scripts, "slopbane.py")]
+    check("slop-sample scores 100", score(det, os.path.join(examples, "slop-sample.html")) == 100)
+    check("clean-sample scores 0", score(det, os.path.join(examples, "clean-sample.html")) == 0)
+    check("vibe-fixed scores 0", score(det, os.path.join(examples, "vibe-fixed.html")) == 0)
+
+    # 4. deep_scan discrimination
+    deep = [py, os.path.join(scripts, "deep_scan.py")]
+    v = score(deep, os.path.join(examples, "vibe-sample.html"))
+    f = score(deep, os.path.join(examples, "vibe-fixed.html"))
+    c = score(deep, os.path.join(examples, "clean-sample.html"))
+    check("deep_scan: vibe sample over threshold", v > 40, f"vibe {v}")
+    check("deep_scan: fixed sample under threshold", 0 <= f <= 40, f"fixed {f}")
+    check("deep_scan: clean sample zero", c == 0, f"clean {c}")
+
+    # 4b. stock pairing + familiar palette detection (detector and deep_scan)
+    with tempfile.TemporaryDirectory() as td:
+        probe = os.path.join(td, "probe.html")
+        with open(probe, "w", encoding="utf-8") as fh:
+            fh.write("<style>body{background:#f7f5ef;color:#1a1a18;"
+                     "font-family:'Archivo',sans-serif}"
+                     ".m{font-family:'IBM Plex Mono',monospace}"
+                     ".b{background:#c1271b}</style><p>x</p>")
+        r = run(det + [probe])
+        check("detector flags stock-font-pair + familiar-palette",
+              "stock-font-pair" in r.stdout and "familiar-palette" in r.stdout)
+        r = run(deep + [probe])
+        check("deep_scan flags stock pairing + familiar palette",
+              "stock font pairing" in r.stdout and "familiar palette" in r.stdout)
+
+    # 5. mode.py lifecycle
+    with tempfile.TemporaryDirectory() as td:
+        proj = os.path.join(td, "proj")
+        os.makedirs(proj)
+        mode = [py, os.path.join(scripts, "mode.py")]
+        ok = run(mode + ["init", proj]).returncode == 0
+        ok = ok and run(mode + ["set", proj, "--mode", "zero"]).returncode == 0
+        ok = ok and run(mode + ["choose", proj, "--point", "gate-ship", "--pick", "1", "--label", "ship"]).returncode == 0
+        r = run(mode + ["status", proj, "--json"])
+        try:
+            state = json.loads(r.stdout)
+            ok = ok and state["mode"] == "zero" and len(state["choices"]) == 1
+        except (json.JSONDecodeError, ValueError, KeyError):
+            ok = False
+        ok = ok and run(mode + ["stop", proj]).returncode == 0
+        ok = ok and run(mode + ["resume", proj]).returncode == 0
+        check("mode.py lifecycle (init/set/choose/status/stop/resume)", ok)
+
+    # 6. concept_seed determinism
+    seed = [py, os.path.join(scripts, "concept_seed.py"), "--mode", "Persuade", "--seed", "selftest", "--json"]
+    a, b = run(seed).stdout, run(seed).stdout
+    check("concept_seed deterministic", a == b and a.strip() != "")
+    r = run([py, os.path.join(scripts, "concept_seed.py"), "--mode", "Operate",
+             "--seed", "selftest", "--surface", "dashboard", "--json"])
+    try:
+        ok = json.loads(r.stdout).get("surface") == "dashboard"
+    except (json.JSONDecodeError, ValueError):
+        ok = False
+    check("concept_seed --surface dashboard", ok)
+
+    # 7. project_audit runs
+    r = run([py, os.path.join(scripts, "project_audit.py"), examples])
+    check("project_audit runs", r.returncode == 0 and "Project audit" in r.stdout)
+
+    print(f"\n{sum(results)}/{len(results)} checks passed")
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

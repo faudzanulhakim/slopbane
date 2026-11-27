@@ -1,0 +1,11 @@
+{
+  "name": "slopbane",
+  "displayName": "slopbane",
+  "version": "1.0.0",
+  "description": "Anti-template AI for UI, source code, and copy. Direction round, purpose gates, deterministic detector, redesign workflow, delivery gate report.",
+  "author": { "name": "Ucup" },
+  "license": "MIT",
+  "keywords": ["qoder-plugin", "ai-slop", "anti-slop", "design-rules", "code-quality", "redesign", "agent-skills", "ui"],
+  "category": "Product Design",
+  "skills": "./skills/"
+}

@@ -1,0 +1,89 @@
+# Fix recipes: how every finding gets to zero
+
+A finding is not done when it is understood. It is done when the code changed or a one line justification exists in the gate report. This file gives the concrete repair for every detector rule and every deep_scan subscore, so the `zero` mode loop always has a next action. Work rule by rule, rerun the detector after each batch, and never suppress a rule to reach zero.
+
+## UI surface
+
+- **ai-gradient**: replace the blue-purple gradient with the brand color as a flat surface, or a gradient built from two brand hues with a reason (depth, state, image blend). If the gradient carries no information, delete it.
+- **gradient-text**: set the text in a solid ink color; create emphasis with weight, size or a single accent word in the brand color.
+- **glass-overuse**: keep backdrop blur on at most two surfaces that genuinely float over content (a sticky bar, a modal scrim). Everything else gets a solid surface from the palette.
+- **glow-shadow**: replace zero-offset glow with a directional shadow that matches one light source, or a border. Glow is only for an actual light-emitting element.
+- **pill-everything**: give each element the radius its role needs: buttons from the button token, cards from the card token, inputs from the input token. Full pill is for tags and toggles only.
+- **side-tab**: remove the colored stripe. If the row needs state, use a full-surface tint, an icon, or a label.
+- **eyebrow-chip**: delete the pill above the headline or fold its text into the headline. A kicker earns its place only when it carries category information the headline cannot.
+- **numbered-sections**: remove decorative numbers, or make the numbers real (steps the reader must follow in order).
+- **hero-metric**: source the number in the file (a comment with the source, or the real data file), replace it with a verifiable fact, or delete the stat block.
+- **identical-cards**: vary the composition: different card sizes, one featured card, a list instead of a grid, or content-shaped layouts per item. If the items are truly peers, differentiate by content weight, not by stamping the same box.
+- **nested-cards**: flatten. The inner card becomes a section with spacing and a divider, not another bordered box.
+- **sparkle-icon**: replace the generic glyph with an icon that depicts the actual feature, a small diagram, or no icon at all.
+- **emoji-icon**: replace emoji with a real icon from the project icon set, or with text. Emoji in product UI reads as placeholder.
+- **bounce-easing**: use a standard ease-out curve. Bounce is for playful consumer moments only, never for tools.
+- **fade-up-everywhere**: keep entrance motion on the one element that benefits, or remove it. Repeated fade-up is wallpaper.
+- **marquee**: stop the strip or make it user-controlled. A marquee of logos is an admission the logos do not matter.
+- **pulsing-dot**: remove the pulse. A status dot may be static; motion must mean a live state change.
+- **mono-costume**: set headings in the display face. Monospace is for code, data and tabular numbers.
+- **overused-font**: pick the brand face from DESIGN.md, or write the one line reason this stack is the brand choice. Defaulting to Inter with no reason is the tell.
+- **tiny-text**: raise to at least 12px, and check the hierarchy: tiny text usually means the layout has too much in it.
+- **wide-tracking-caps**: reduce tracking to the label token (usually 0.05 to 0.1em). Extreme tracking is decoration pretending to be structure.
+- **grid-background**: remove the pattern, or derive it from the product (a real chart grid, a map, a blueprint the product actually uses).
+- **dead-control**: wire the control to its action, or remove it. A link to `#` is a lie in the interface.
+- **clickable-div**: use a `button` for actions and an `a` for navigation. Keyboard and screen reader support come free.
+- **img-no-alt**: write alt text that carries the information of the image, or `alt=""` when purely decorative.
+- **img-no-size**: add width and height or an aspect-ratio so the layout does not shift.
+- **outline-none**: restore a visible focus indicator, styled from the palette (a ring token), never removed.
+- **gray-on-color**: put text in the on-color token for that surface, or move the text off the colored surface.
+- **tailwind-defaults**: define the brand palette as tokens (CSS variables or a Tailwind theme extension) and replace stock color utilities with token classes. Grays and blues from the default scale are the single loudest generated-UI fingerprint.
+- **shadcn-defaults**: restyle the tokens: change the radius scale, the primary hue, the font, and at least the surface colors so the result is not the stock theme. Keeping shadcn components is fine; shipping their default skin is the tell.
+- **lucide-stock**: replace the stock icon parade with icons that depict this product's objects, custom marks, or typographic markers. Four or more of Sparkles/Zap/Shield/Rocket/Star in one surface means the icons are decoration.
+- **gradient-border**: use a real border in a palette color, or a shadow. The 1px gradient wrapper is a generated-UI signature.
+- **stock-photo**: replace stock-service URLs with product-specific imagery (real screenshots, commissioned photos, generated assets from the confirmed asset plan). Stock URLs also break and leak.
+- **centered-hero**: compose the hero for this product: left-aligned with a real artifact on the right, a full-bleed image with anchored text, a demo embedded in the hero. Centered headline plus two centered buttons is the default every generator emits.
+- **stock-font-pair**: replace one side of the pairing with a face chosen for this product's world (a schedule face for a schedule, a ledger face for a ledger), and create real scale contrast between display and body type. Swapping one stock grotesque for another is not a fix.
+- **familiar-palette**: re-derive the palette from objects in the audience world (the bench, the ledger, the label, the board), name each color's job, and keep the accent to one moment per screen. Paper cream + ink + single red and purple-blue gradients are templates now, however disciplined the tokens look.
+
+## Copy
+
+- **em-dash**: replace with a period, comma, colon or parentheses, whichever the sentence actually needs.
+- **buzzword**: replace each buzzword with the specific claim it was hiding (a number, a mechanism, a named outcome), or delete the word.
+- **generic-cta**: name the action and its object: "Import your ledger", "See the March report". A CTA that fits any product fits no product.
+- **fake-proof**: produce the evidence (certificate, benchmark, source) or remove the claim. Compliance and speed claims without proof are fabrication.
+- **lorem**: write the real copy, or label the stand-in in code and in the report. Lorem in a shipped surface is unfinished work wearing a costume.
+- **aphoristic-cadence**: rewrite as a plain statement of what the thing does. That construction is a cadence, not an argument.
+- **ai-opener**: delete the opener sentence and start with the product's actual fact. The opener exists to fill space before the point.
+- **triad-copy**: keep the one adjective that is true and provable, delete the other two, or replace the triad with a concrete detail.
+
+## Code shape
+
+- **banner-comment**: delete the banner. A file that needs a banner needs a better name or a split.
+- **step-narration**: delete narration comments; keep only comments that explain why, a constraint, or a non-obvious behavior.
+- **empty-label-comment**: delete the label, or replace it with the actual constraint the next reader needs.
+- **vague-todo**: write the task (what, where, done when) or delete the TODO. A TODO with no task is a shrug committed to the repo.
+- **console-log**: remove debug output, or route it through the project's logger at debug level.
+- **empty-catch**: handle the error (recover, report, or rethrow with context). An empty catch hides the exact failures the user will hit.
+- **any-type**: type the value properly. If the shape is genuinely unknown, use `unknown` and narrow it.
+- **generic-name**: rename from the domain (the invoice, the ledger entry, the retry budget). Generic names mean the code does not know what it is about.
+- **mock-in-prod**: wire the real data source, or gate the mock behind an explicit dev flag and label it in the report.
+- **patch-script**: replace string patching with a real edit (a parser, a template, a config value). String replacement on files breaks silently.
+- **duplicate-block**: extract the shared logic into one function or component and call it from both places.
+- **long-file**: split by responsibility. A 600+ line file is usually several modules wearing one name.
+- **comment-density**: delete narration; the code should read without a comment per line. Keep the why-comments.
+- **index-key**: key list items by a stable id from the data. Index keys break state when the list reorders.
+- **useeffect-fetch**: add an AbortController (or the framework's data layer) so the fetch cancels on unmount and does not race itself.
+- **div-soup**: use semantic elements: header, nav, main, section, article, ul/li, button. Divs are for grouping when no element fits, not for everything.
+- **inline-style**: move repeated styles into classes or tokens. Inline objects are for genuinely dynamic values only.
+
+## Deep scan subscores
+
+- **tokens high**: the palette, spacing or type has no system. Extract tokens from DESIGN.md into variables, replace stock utilities and one-off values, and rerun deep_scan until unique colors drop under ~12 and spacing sits on the scale.
+- **structure high**: the page skeleton matches a template. Recompose from the content: order sections by the reader's job, break the card grid, and change the hero composition. Rerun and watch the skeleton match percentage fall.
+- **copy high**: rewrite with specifics: numbers with sources, named customers or mechanisms, sentences of varied length. Cut buzzwords until density is under 1.5%.
+- **code high**: rename from the domain, delete dead defs, extract duplicated bodies, type the anys. Rerun deep_scan; the AST findings name the exact functions.
+- **shot high**: the render is washed out or noisy. Commit to a dominant surface color and a real accent; check the screenshot palette again after the change.
+
+## The zero loop
+
+1. Run the line detector and deep_scan. Record both scores.
+2. Fix findings in severity order (hard, purpose, quality, advisory), batching by rule using the recipes above.
+3. Rerun both scanners. A round is done when the scores move; if a round does not move them, the fix was cosmetic, revisit the recipe.
+4. Stop at detector 0 blocking findings and deep vibe score at or under the gate threshold (default 40, or the project threshold in DESIGN.md), or after 5 rounds with the remaining findings justified one by one in the gate report.
+5. Never reach zero by suppression comments, baseline edits or deleting the check. Suppression is for a justified exception with a written reason, and it is reported.

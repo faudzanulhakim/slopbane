@@ -1,0 +1,225 @@
+<!doctype html>
+<!-- vibe-fixed.html: the zero-loop output for vibe-sample.html. Same fictional
+     product, rebuilt per references/fixes.md. All names, numbers and quotes
+     below are sample content for the demo, not real claims. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexaFlow: workflow runs that report themselves</title>
+<style>
+  :root {
+    --ink: #17211c;
+    --paper: #f6f1e7;
+    --accent: #c4502b;
+    --pine: #2e5e4e;
+    --line: #d8d0bf;
+    --muted: #5c665f;
+    --radius: 6px;
+    --shadow: 0 1px 2px rgba(23, 33, 28, 0.08), 0 8px 24px rgba(23, 33, 28, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Source Serif 4", Georgia, serif;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  h1, h2, h3 { font-family: "Fraunces", Georgia, serif; line-height: 1.12; margin: 0; }
+  h1 { font-size: 44px; font-weight: 600; }
+  h2 { font-size: 30px; font-weight: 600; }
+  h3 { font-size: 20px; font-weight: 600; }
+  p { margin: 0; }
+  a { color: var(--pine); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .narrow { max-width: 640px; }
+  header.site { border-bottom: 1px solid var(--line); }
+  header.site .wrap { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; padding-bottom: 16px; }
+  .brand { font-family: "Fraunces", Georgia, serif; font-size: 22px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  nav.main a { margin-left: 24px; color: var(--ink); text-decoration: none; font-size: 16px; }
+  nav.main a:hover { text-decoration: underline; }
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: var(--radius);
+    text-decoration: none;
+    font-size: 16px;
+    border: 1px solid var(--accent);
+  }
+  .btn.secondary { background: transparent; color: var(--ink); border-color: var(--ink); }
+  section.hero { padding: 64px 0 48px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: start; }
+  .hero p.lede { font-size: 20px; color: var(--muted); margin-top: 16px; }
+  .hero .actions { margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .run-card {
+    background: #fffdf8;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 14px;
+  }
+  .run-card table { width: 100%; border-collapse: collapse; }
+  .run-card th, .run-card td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .run-card tr:last-child td { border-bottom: none; }
+  .status-ok { color: var(--pine); font-weight: 700; }
+  .status-wait { color: var(--accent); font-weight: 700; }
+  section.block { padding: 48px 0; border-top: 1px solid var(--line); }
+  ol.steps { padding-left: 20px; margin: 24px 0 0; }
+  ol.steps li { margin-bottom: 16px; }
+  ol.steps li::marker { color: var(--accent); font-weight: 700; }
+  .feature-list { margin-top: 24px; border-top: 1px solid var(--line); }
+  .feature-list article { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  blockquote { margin: 24px 0 0; padding: 20px; background: #fffdf8; border: 1px solid var(--line); border-radius: var(--radius); }
+  blockquote p { font-size: 20px; }
+  blockquote footer { margin-top: 12px; color: var(--muted); font-size: 15px; }
+  table.pricing { width: 100%; border-collapse: collapse; margin-top: 24px; background: #fffdf8; }
+  table.pricing th, table.pricing td { border: 1px solid var(--line); padding: 12px 16px; text-align: left; }
+  table.pricing th { background: var(--paper); }
+  details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin-top: 8px; color: var(--muted); }
+  footer.site { border-top: 1px solid var(--line); padding: 32px 0; color: var(--muted); font-size: 15px; }
+  @media (max-width: 800px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .feature-list article { grid-template-columns: 1fr; gap: 8px; }
+    h1 { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="#top">NexaFlow</a>
+    <nav class="main" aria-label="Main">
+      <a href="#how">How a run works</a>
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">Questions</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Your Monday status meeting, cancelled by the runs themselves.</h1>
+        <p class="lede">NexaFlow executes your recurring workflows and posts a written summary of each run to Slack at 07:00. When a step fails, the summary names the step, the input that broke it, and the last run that passed.</p>
+        <div class="actions">
+          <a class="btn" href="#pricing">Create a workspace</a>
+          <a class="btn secondary" href="#how">Read how a run works</a>
+        </div>
+      </div>
+      <div class="run-card" role="img" aria-label="Sample run summary table with three workflow runs and their status">
+        <table>
+          <thead>
+            <tr><th>Run</th><th>Started</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>invoice-sync</td><td>06:58</td><td class="status-ok">posted to #finance</td></tr>
+            <tr><td>lead-enrichment</td><td>07:00</td><td class="status-ok">412 rows updated</td></tr>
+            <tr><td>churn-report</td><td>07:02</td><td class="status-wait">waiting on warehouse</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <div class="wrap narrow">
+      <h2>How a run works</h2>
+      <ol class="steps">
+        <li><strong>You write the steps once.</strong> A run is a list of steps with named inputs and outputs, stored as a file in your repo. No drag-and-drop canvas, no hidden state.</li>
+        <li><strong>NexaFlow executes on schedule.</strong> Cron syntax, timezone per workspace, retries with backoff. Every execution keeps its inputs for 30 days so a failure can be replayed exactly.</li>
+        <li><strong>The summary lands where the team reads.</strong> Slack, email, or a webhook. A green run posts one line. A failed run posts the failing step and a link to the replay.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" id="features">
+    <div class="wrap">
+      <h2>What it does, concretely</h2>
+      <div class="feature-list">
+        <article>
+          <h3>Replayable failures</h3>
+          <p>Every run stores its step inputs for 30 days. When step 4 breaks on a malformed CSV row, you replay the same inputs after fixing the parser instead of guessing what happened.</p>
+        </article>
+        <article>
+          <h3>Diffs between runs</h3>
+          <p>Two runs of the same workflow can be compared field by field. The churn report that changed overnight shows which input column moved and by how much.</p>
+        </article>
+        <article>
+          <h3>Approvals in the thread</h3>
+          <p>A step can pause for a human decision. The summary message carries Approve and Reject buttons, and the decision is recorded with the name of the person who clicked.</p>
+        </article>
+        <article>
+          <h3>Your warehouse stays yours</h3>
+          <p>NexaFlow reads from Postgres, BigQuery, or plain CSV over SFTP. Credentials are encrypted per workspace and never leave the region you pick at signup.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap narrow">
+      <h2>One team, measured</h2>
+      <blockquote>
+        <p>We deleted the Monday status meeting in March. The runs post at 07:00, and the only thing we discuss now is the one red line, when there is one.</p>
+        <footer>Sample quote for this demo: Priya Nair, operations lead at a 40-person logistics firm.</footer>
+      </blockquote>
+    </div>
+  </section>
+
+  <section class="block" id="pricing">
+    <div class="wrap">
+      <h2>Pricing by runs, not seats</h2>
+      <table class="pricing">
+        <thead>
+          <tr><th>Plan</th><th>Runs per month</th><th>Price</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Starter</td><td>500</td><td>$0</td><td>2 workflows, 7-day input retention</td></tr>
+          <tr><td>Team</td><td>10,000</td><td>$49</td><td>Unlimited workflows, 30-day retention, approvals</td></tr>
+          <tr><td>Scale</td><td>100,000</td><td>$249</td><td>Region pinning, SSO, audit log export</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top: 16px;">A run that fails before its first step does not count against the quota.</p>
+    </div>
+  </section>
+
+  <section class="block" id="faq">
+    <div class="wrap narrow">
+      <h2>Questions people actually ask</h2>
+      <details>
+        <summary>What happens when a run fails at 03:00?</summary>
+        <p>It retries twice with backoff. If it still fails, the summary posts at the scheduled time with the failing step named, and the on-call rotation gets a page only if you configured one.</p>
+      </details>
+      <details>
+        <summary>Can I keep my workflows in git?</summary>
+        <p>Yes. Workflows are files. NexaFlow syncs from a GitHub repo and runs the version on the branch you pin. Rollback is a git revert.</p>
+      </details>
+      <details>
+        <summary>How is this different from a cron job and a script?</summary>
+        <p>Replayable inputs, per-step outputs, and the summary. A cron script that fails tells you it failed. A NexaFlow run tells you which input broke which step, and lets you replay it.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p>NexaFlow is a fictional product in a slopbane demo file. The page exists to show the zero-loop output: detector 0 blocking findings, deep vibe score under threshold.</p>
+  </div>
+</footer>
+</body>
+</html>

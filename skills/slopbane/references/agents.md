@@ -1,0 +1,59 @@
+# Agents: where each coding agent reads this skill
+
+Two install routes exist. Pick one route per agent, never both, or the same skill name lands in two folders one agent reads.
+
+## Route 1: folder install (scripts/install.py)
+
+`python3 scripts/install.py --agent <list|all> --scope project|global` copies the skill folder into the directory each agent reads and writes a one-line pointer into the agent instruction file at project scope. `--dry-run` previews, `--remove` uninstalls, `--force` replaces.
+
+Project scope folders (global scope uses the same folder name under home, exceptions noted):
+
+- Claude Code: `.claude/skills/`, pointer `CLAUDE.md`
+- Codex: `.codex/skills/`, pointer `AGENTS.md`. Global documented location is `~/.agents/skills/`, the installer uses that at global scope.
+- Antigravity: `.agents/skills/`, pointer `AGENTS.md`. Global is `~/.gemini/config/skills/`.
+- OpenCode: `.opencode/skills/`, pointer `AGENTS.md`. Global documented is `~/.config/opencode/skills/`.
+- Cursor: `.cursor/skills/`, pointer `AGENTS.md`
+- Cline: `.cline/skills/`, pointer `AGENTS.md`
+- Amp: `.agents/skills/`, pointer `AGENTS.md`. Global documented is `~/.config/agents/skills/`.
+- Gemini CLI: `.gemini/skills/`, pointer `GEMINI.md`
+- Hermes: `.hermes/skills/`, pointer `AGENTS.md`. Project skills need `hermes skills trust` once in the project.
+- GitHub Copilot: `.agents/skills/`, pointer `AGENTS.md`
+- Kimi Code: `.agents/skills/`, pointer `AGENTS.md`
+- DeepSeek Harness: `.agents/skills/`, pointer `AGENTS.md`
+- Muse Code: `.agents/skills/`, pointer `AGENTS.md`. Project skills sit behind a workspace trust prompt on first run.
+- Kilo Code: `.agents/skills/`, pointer `AGENTS.md`
+- Qoder: `.qoder/skills/`, pointer `AGENTS.md`
+- Pi: `.pi/skills/`, pointer `AGENTS.md`. Global is `~/.pi/agent/skills/`. Project loads sit behind a trust prompt.
+- Qwen Code: `.qwen/skills/`, pointer `QWEN.md`. Global uses the shared `~/.agents/skills/`.
+
+Shared folders install once: `.agents/skills/` covers Antigravity, Amp, Copilot, Kimi, DeepSeek, Muse, Kilo at project scope. Collision warning: OpenCode, Cline, Amp, Copilot and Muse also read `.claude/skills/` beside their own folder, Muse also reads `.codex/skills/`, Hermes, Pi and Qwen also read `.agents/skills/`. The installer names the collision when a selection creates it. Fix by removing the copy that agent does not need.
+
+Skills load at session start. After installing or updating, start a new agent session.
+
+## Route 2: native plugin doors (repo manifests)
+
+This repository ships plugin manifests so agents with plugin systems load the skill straight from the repo, nothing copied:
+
+- Claude Code: `.claude-plugin/plugin.json` plus `marketplace.json`. Install with `/plugin marketplace add <repo>` then `/plugin install slopbane@slopbane`.
+- Codex: `.codex-plugin/plugin.json`. Install with `codex plugin marketplace add <repo>` then `codex plugin add slopbane@slopbane`.
+- Antigravity: root `plugin.json`. Install with `agy plugin install <repo>`. The plugin lives in `~/.gemini/config/plugins/`.
+- Cursor: `.cursor-plugin/plugin.json` plus `marketplace.json`. Add the marketplace, then install from Customize.
+- Kimi Code: `.kimi-plugin/plugin.json`. Install with `/plugins install <repo>`.
+- Qoder: `.qoder-plugin/plugin.json`. Import the local folder in Settings, Plugins.
+- Cline CLI: `.cline-plugin/plugin.js` plus the `cline` field in `package.json`. Install with `cline plugin install <repo>`.
+- Oh My Pi: `.omp-plugin/marketplace.json`, resolves the Claude plugin manifest. `omp plugin marketplace add <repo>`, then `omp plugin install slopbane@slopbane`.
+- Pi package: `pi` field in `package.json`. Install with `pi install git:<repo>`.
+- Muse Code: marketplace flow with `MUSE_EXPERIMENTAL_PLUGINS=1`, `muse plugins marketplace add slopbane <repo>`, `muse plugins install slopbane@slopbane`.
+- Shared marketplace: `.agents/plugins/marketplace.json` for agents reading the shared catalog.
+
+Plugin copies update through their own manager, not through install.py. When the route is unknown, say which route you assume before giving update or removal steps.
+
+## Route 3: single file and chat
+
+`SKILL.md` plus the needed reference files pasted into any chat window works with no packaging. Claude apps accept the skill folder as a zip upload under Customize when code execution is enabled. The detector script needs a shell, so chat-only use loses Gate 3 automation and the report must say `GATE: MANUAL` for that gate.
+
+## Invocation per agent
+
+- Slash-command agents: `/slopbane build <target>`, `/slopbane audit <target>`, `/slopbane redesign <target>`.
+- Codex: `$slopbane` or pick it from `/skills`.
+- Everywhere else: name the skill and the outcome in plain words. The description is written so loaders find it from UI, code or copy work alone.

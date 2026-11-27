@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""concept_seed.py - anti-convergence direction assignment (stdlib only).
+
+Models converge on the category default. This script deals a direction
+from a fixed catalog of visual worlds, deterministically per seed, so a
+run cannot quietly pick the safest average. The assigned direction is
+binding in the dimensions the brief leaves open. A direction the user
+pins whole, in their own words, beats the roll always.
+
+Usage:
+  python3 concept_seed.py --mode Persuade --seed "warung kopi senja"
+  python3 concept_seed.py --mode Operate --seed myapp --reroll 1
+  python3 concept_seed.py --mode Read --seed docs --register safer
+  python3 concept_seed.py --list
+
+Output: assigned world, three challengers, and the weighing procedure.
+The agent fuses each challenger with product truth, gives a verdict
+(wins, competitive, declined), and raises the assigned direction with
+one discipline from each declined challenger before presenting it.
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+
+# Original catalog. Fields: id, name, family, energy (1-3), modes,
+# ground, type voice, signature, risk.
+WORLDS = [
+    ("ledger", "Paper ledger and ruled forms", "print", 1, ["Operate", "Read"],
+     "warm paper white, ink black, one stamp red",
+     "tabular serif for figures, plain grotesque for labels",
+     "ruled lines that carry real data, stamps only for real states",
+     "can read bureaucratic if the product is playful"),
+    ("fieldnotes", "Field notebook and specimen labels", "print", 2, ["Read", "Experience", "Persuade"],
+     "cream stock, pencil graphite, specimen tag ochre",
+     "hand-set small caps labels, readable serif body",
+     "margin notes and taped-in artifacts as the layout system",
+     "handwriting fonts turn costume fast, keep them out"),
+    ("wayfinding", "Transit wayfinding signage", "signage", 1, ["Operate", "Persuade"],
+     "signal white, deep transit blue, safety yellow used once",
+     "one grotesque, huge numerals, strict left alignment",
+     "arrows and line diagrams that actually navigate",
+     "cold if the brand needs warmth"),
+    ("workshop", "Workshop bench and tool marks", "industrial", 2, ["Operate", "Persuade"],
+     "bench grey, oiled wood brown, chalk white",
+     "stencilled display sparingly, mono only for measurements",
+     "measurements, cut lines and tolerances as decoration that informs",
+     "mono everywhere becomes the costume this skill bans"),
+    ("market", "Night market stall signage", "signage", 3, ["Persuade", "Experience"],
+     "deep night indigo, lantern amber, painted red",
+     "condensed painted lettering for headlines, clean sans for prices",
+     "price tags and hanging signs as the card system",
+     "busy at Operate density, keep it to Persuade surfaces"),
+    ("archive", "Photo archive and contact sheets", "photography", 2, ["Experience", "Read"],
+     "darkroom charcoal, print white, grease pencil orange",
+     "caption grotesque, dates and frame numbers as metadata",
+     "contact-sheet grids where every frame is a real image",
+     "needs real photography, stock kills it"),
+    ("blueprint", "Drafting table and title blocks", "technical drawing", 1, ["Operate", "Read"],
+     "drafting blue ground or white with blue linework, one red revision mark",
+     "lettering-style caps for titles, humanist sans for notes",
+     "title blocks, revision triangles and dimension lines that label real things",
+     "grid background rule applies, the drawing must be the content"),
+    ("radio", "Shortwave radio dials and logbooks", "instrument", 2, ["Operate", "Experience"],
+     "bakelite brown-black, dial cream, needle red",
+     "engraved caps, tabular numerals for frequencies and times",
+     "tuning scale as the progress and navigation metaphor",
+     "instrument costume risk on Operate, use the logbook side there"),
+    ("kitchen", "Recipe cards and kitchen tickets", "print", 2, ["Persuade", "Operate"],
+     "ticket white, carbon blue, pencil grey",
+     "typewriter-adjacent face for tickets, warm serif for names",
+     "order tickets and recipe cards as the component system",
+     "typewriter face on body text hurts reading, labels only"),
+    ("harbor", "Harbor charts and tide tables", "cartography", 1, ["Read", "Operate"],
+     "chart buff, sounding blue, magenta only for real warnings",
+     "chart lettering for places, tabular figures for tides",
+     "depth soundings and tide curves drawn from real data",
+     "magenta warning color must stay rare or it lies"),
+    ("theater", "Theater playbills and stage bills", "print", 3, ["Persuade", "Experience"],
+     "playbill cream, blackletter-free bold condensed, curtain red",
+     "one display face at full commitment, quiet sans for details",
+     "billing order as hierarchy, cast lists as feature lists",
+     "display face must be sourced and self-hosted, never a system face"),
+    ("lab", "Lab bench protocols and labels", "technical", 1, ["Operate", "Read"],
+     "bench white, label tape yellow, marker black",
+     "protocol sans, strict numbering only where sequence matters",
+     "tape labels and protocol steps as the UI chrome",
+     "numbered steps rule applies, sequence must carry information"),
+    ("garden", "Seed packets and garden almanacs", "print", 2, ["Persuade", "Read"],
+     "packet cream, leaf green, soil brown",
+     "almanac serif, small caps for seasons and zones",
+     "seed packet fronts as cards, planting calendars as timelines",
+     "botanical illustration must be real or custom, never stock blobs"),
+    ("transit-map", "Metro maps and line diagrams", "cartography", 2, ["Operate", "Persuade"],
+     "map white, line colors owned by the product data",
+     "map grotesque, station-name hierarchy",
+     "the product journey drawn as a line with real stops",
+     "line colors need a data reason, rainbow lines are slop"),
+    ("press", "Letterpress posters and broadsides", "print", 3, ["Persuade", "Experience"],
+     "poster stock, two inks maximum, impression texture from the subject",
+     "wood-type display, one text face",
+     "two-ink discipline and oversized type as the whole system",
+     "texture must come from the subject world, not a grain overlay"),
+    ("observatory", "Star charts and ephemerides", "cartography", 2, ["Read", "Experience"],
+     "night chart navy, chart white, one amber for the observed object",
+     "ephemeris tables, coordinates as metadata",
+     "real plotted data as the hero, never decorative starfields",
+     "decorative space gradients are the category default, banned here"),
+    ("atelier", "Tailor atelier and pattern paper", "craft", 2, ["Persuade", "Experience"],
+     "pattern tissue tan, tailor chalk white, thread colors from the product",
+     "pattern notation caps, elegant serif for names",
+     "pattern pieces, seam allowances and measurements as layout",
+     "dashed lines must mean cut or fold, not decoration"),
+    ("newsroom", "Broadsheet newspaper front pages", "print", 2, ["Read", "Persuade"],
+     "newsprint grey-white, ink black, one spot color",
+     "headline serif with real hierarchy, column rules",
+     "front-page hierarchy: one lead story, columns, folios",
+     "fake news chrome without editorial content reads as costume"),
+    ("cockpit", "Aircraft checklists and placards", "instrument", 1, ["Operate"],
+     "placard white, checklist black, caution amber for real cautions",
+     "placard grotesque, read-and-do numbering",
+     "challenge-response checklist as the task flow",
+     "caution colors only for real caution states"),
+    ("museum", "Museum wall labels and accession numbers", "institutional", 1, ["Experience", "Read"],
+     "gallery white, label grey, accession black",
+     "wall-label sans, object titles in serif italic sparingly",
+     "accession numbers and provenance lines as metadata system",
+     "gallery white is the sterile default unless the labels carry it"),
+    ("radio-station", "Community radio schedules and cue sheets", "broadcast", 2, ["Persuade", "Operate"],
+     "cue sheet white, on-air red used once, pencil timings",
+     "schedule grid type, timings in tabular figures",
+     "program grid and cue marks as the scheduling UI",
+     "on-air red everywhere stops meaning on air"),
+    ("apothecary", "Apothecary labels and dosage cards", "print", 1, ["Operate", "Read"],
+     "label cream, bottle green, dosage black",
+     "label serif for names, strict sans for dosage",
+     "dosage cards and label hierarchy as the information system",
+     "medical claims need real evidence, the world does not license them"),
+    ("dockyard", "Dockyard manifests and crate stencils", "industrial", 2, ["Operate", "Persuade"],
+     "crate timber, stencil black, manifest carbon blue",
+     "stencil display for marks, manifest sans for lists",
+     "stencilled crate marks and manifest tables as components",
+     "stencil on body text is unreadable, marks only"),
+    ("observatory-dome", "Planetarium programs and star wheels", "instrument", 3, ["Experience", "Persuade"],
+     "dome black, program cream, one projected amber",
+     "program serif, rotating wheel diagrams drawn from real data",
+     "the star wheel as the signature interactive",
+     "needs one real interactive, a static dome photo is stock"),
+]
+
+
+def pick(seed_text, mode, reroll, register):
+    pool = [w for w in WORLDS if mode in w[4]]
+    if register == "safer":
+        pool = [w for w in pool if w[3] <= 2] or pool
+    elif register == "bolder":
+        pool = [w for w in pool if w[3] >= 2] or pool
+    digest = hashlib.sha256(f"{seed_text}|{mode}|{reroll}|{register}".encode()).hexdigest()
+    order = sorted(pool, key=lambda w: hashlib.sha256(f"{digest}|{w[0]}".encode()).hexdigest())
+    return order[0], order[1:4]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", default="Persuade", choices=["Persuade", "Operate", "Read", "Experience"])
+    ap.add_argument("--seed", default="project")
+    ap.add_argument("--reroll", type=int, default=0)
+    ap.add_argument("--register", default="plain", choices=["plain", "safer", "bolder"])
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--surface", default="landing",
+                    choices=["landing", "dashboard", "commerce", "docs", "tool"])
+    args = ap.parse_args()
+
+    if args.list:
+        for w in WORLDS:
+            print(f"{w[0]}\t{w[1]}\tenergy {w[3]}\t{','.join(w[4])}")
+        print(f"\n{len(WORLDS)} worlds.")
+        return 0
+
+    assigned, challengers = pick(args.seed, args.mode, args.reroll, args.register)
+
+    def fmt(w):
+        return {"id": w[0], "name": w[1], "family": w[2], "energy": w[3],
+                "ground": w[5], "type": w[6], "signature": w[7], "risk": w[8]}
+
+    surface_note = {
+        "landing": "Persuade surface: anti-convergence leads. One category scan to prevent accidental clones.",
+        "dashboard": "Operate surface: category grammar leads (status row, RED/USE rows, threshold semantics, filters). Research 3-5 real references first (references/category-references.md). The seed supplies surface language only; reject any direction that breaks the five-second rule.",
+        "commerce": "Mixed surface: category grammar for product/cart/checkout flows, character in brand surfaces. Research 3-5 references first.",
+        "docs": "Read surface: category grammar for navigation, search, code blocks; character in type and tone. Research 3-5 references first.",
+        "tool": "Operate surface: category grammar for the core task flow; character in empty states, microcopy, one signature mechanism. Research 3-5 references first.",
+    }[args.surface]
+
+    if args.json:
+        print(json.dumps({"mode": args.mode, "seed": args.seed, "reroll": args.reroll,
+                          "register": args.register, "surface": args.surface,
+                          "surface_note": surface_note, "assigned": fmt(assigned),
+                          "challengers": [fmt(c) for c in challengers]}, indent=2))
+        return 0
+
+    print(f"SURFACE: {args.surface}. {surface_note}\n")
+
+    a = fmt(assigned)
+    print(f"ASSIGNED: {a['name']} ({a['id']}, {a['family']}, energy {a['energy']})")
+    print(f"  Ground: {a['ground']}")
+    print(f"  Type: {a['type']}")
+    print(f"  Signature: {a['signature']}")
+    print(f"  Honest risk: {a['risk']}")
+    print("\nCHALLENGERS (fuse each with product truth before judging):")
+    for c in challengers:
+        f = fmt(c)
+        print(f"  - {f['name']} ({f['id']}): {f['signature']}. Risk: {f['risk']}")
+    print("\nPROCEDURE:")
+    print("  0. Research the category first (references/category-references.md): 3-5 real references, grammar recorded in DESIGN.md. For Operate surfaces the grammar constrains this round.")
+    print("  1. The category default page and its opposite are the rut. Neither is a candidate. (Persuade surfaces; Operate surfaces keep category grammar and vary surface language.)")
+    print("  2. Fuse each challenger: challenger supplies form, product supplies facts, clarity wins.")
+    print("  3. Verdict per challenger on audience identification and product clarity: wins, competitive, declined.")
+    print("  4. From each declined challenger, name one discipline the assigned direction lacks and raise it. A donation is discipline, never clothes.")
+    print("  5. Present the assigned direction with raises as named lines, plus full-card alternates for wins and competitive.")
+    print("  6. A direction the user pins whole beats this roll. Re-roll with --reroll N, --register safer or bolder.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

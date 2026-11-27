@@ -1,0 +1,893 @@
+// slopbane: fast deterministic anti-slop scanner (Go, stdlib only).
+// Same rules, scoring and exit codes as slopbane.py, plus parallel
+// scanning, an incremental content-hash cache, and SARIF output.
+//
+// Usage:
+//   slopbane <file-or-dir> [...]      scan, human report
+//   slopbane --json <path>            machine readable
+//   slopbane --sarif <path>           SARIF 2.1.0 for code scanning
+//   slopbane --list-rules             print the rule catalog
+//   slopbane --score-only <path>      print only the score
+//   slopbane --baseline base.json <path>
+//   slopbane --fail-over 40 <path>
+//   slopbane --jobs 8 <path>          worker count (default: CPUs)
+//   slopbane --cache cache.json <path>  incremental scan cache
+//
+// Exit codes: 0 = no blocking findings, 2 = blocking findings, 1 = scan error.
+// Suppress one rule in a file with a comment: slopbane-disable <rule-id>: <reason> (legacy slop-disable and untemplated-disable still work)
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"hash/fnv"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+const version = "1.0.0"
+const rulesVersion = "47r-v1"
+
+var uiExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}
+var codeExt = map[string]bool{}
+var copyExt = map[string]bool{".html": true, ".htm": true, ".jsx": true, ".tsx": true, ".vue": true, ".svelte": true, ".md": true}
+var skipDirs = map[string]bool{"node_modules": true, ".git": true, "dist": true, "build": true, ".next": true, "__pycache__": true, "vendor": true}
+var severityWeight = map[string]int{"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
+
+func init() {
+	for k := range uiExt {
+		codeExt[k] = true
+	}
+	for _, e := range []string{".py", ".go", ".rs", ".php", ".rb", ".java", ".kt", ".swift"} {
+		codeExt[e] = true
+	}
+}
+
+type Rule struct {
+	ID       string
+	Category string
+	Severity string
+	Scopes   map[string]bool
+	Pattern  string
+	Message  string
+	re       *regexp.Regexp
+	check    func(string) bool // for patterns RE2 cannot express (lookahead)
+}
+
+func rx(p string) *regexp.Regexp { return regexp.MustCompile("(?i)" + p) }
+
+func hasImgNoAttr(line, attr string) bool {
+	if !strings.Contains(strings.ToLower(line), "<img") {
+		return false
+	}
+	return !altRx.MatchString(line)
+}
+
+var rules = []*Rule{
+	{"ai-gradient", "ui", "purpose", uiExt, `(linear|radial|conic)-gradient\([^)]*(purple|violet|fuchsia|#8b5cf6|#a855f7|#6366f1|#3b82f6)[^)]*(blue|cyan|pink|#3b82f6|#06b6d4|#ec4899)`, "blue-purple family gradient as primary treatment", nil, nil},
+	{"gradient-text", "ui", "purpose", uiExt, `background-clip\s*:\s*text|bg-clip-text`, "gradient text, emphasis should come from weight or size", nil, nil},
+	{"glass-overuse", "ui", "purpose", uiExt, "", "backdrop blur on more than 2 surfaces", nil, nil},
+	{"glow-shadow", "ui", "purpose", uiExt, `box-shadow\s*:[^;]*(0\s+0\s+\d+px|glow)|shadow-\[0_0_`, "zero-offset glow shadow", nil, nil},
+	{"pill-everything", "ui", "quality", uiExt, "", "pill radius (9999px / rounded-full) on many unrelated elements", nil, nil},
+	{"side-tab", "ui", "purpose", uiExt, `border-(left|right)\s*:\s*[2-9]px|border-l-[248]`, "colored side stripe on a card or row", nil, nil},
+	{"eyebrow-chip", "ui", "purpose", uiExt, `(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1`, "pill or kicker parked above the headline", nil, nil},
+	{"numbered-sections", "ui", "advisory", copyExt, `>\s*0[123]\s*/|>\s*0[123]\s*</`, "decorative 01 / 02 / 03 section numbers", nil, nil},
+	{"hero-metric", "ui", "advisory", copyExt, `(10K\+|99\.9%|500M\+|120\+|\d+K\+\s*(users|customers))`, "hero metric or stat without a source in the file", nil, nil},
+	{"identical-cards", "ui", "purpose", uiExt, "", "same card class repeated 4+ times with icon, heading, text shape", nil, nil},
+	{"nested-cards", "ui", "purpose", uiExt, "", "card inside a card (same container class nested)", nil, nil},
+	{"sparkle-icon", "ui", "purpose", uiExt, `(Sparkles|Wand2|Magic|Bot|Cpu|Zap|Star|Diamond|Rocket|Orb)\b.{0,30}(icon|Icon|size)|<(Sparkles|Wand2|Bot|Zap|Rocket)\b`, "generic AI glyph used as a feature icon", nil, nil},
+	{"emoji-icon", "ui", "purpose", uiExt, `[\x{1F300}-\x{1FAFF}✨🚀⚡🔒✅]`, "emoji standing in for an icon or decoration", nil, nil},
+	{"bounce-easing", "ui", "advisory", uiExt, `cubic-bezier\([^)]*1\.[5-9]|bounce|elastic|animate-bounce`, "bounce or overshoot easing", nil, nil},
+	{"fade-up-everywhere", "ui", "advisory", uiExt, "", "same fade-up entrance repeated on many blocks", nil, nil},
+	{"marquee", "ui", "advisory", uiExt, `marquee|animate-\[marquee`, "infinite marquee strip", nil, nil},
+	{"pulsing-dot", "ui", "advisory", uiExt, `animate-ping|pulsing-dot`, "pulsing status dot decoration", nil, nil},
+	{"mono-costume", "ui", "advisory", uiExt, `font-mono[^>]{0,80}(heading|title|h1|h2)|<h[12][^>]*font-mono`, "monospace used as a technical costume on headings", nil, nil},
+	{"overused-font", "ui", "advisory", uiExt, "", "default AI font stack with no brand reason in file", nil, func(line string) bool {
+		if !fontRx.MatchString(line) {
+			return false
+		}
+		low := strings.ToLower(line)
+		return !strings.Contains(low, "fallback") && !strings.Contains(low, "brand")
+	}},
+	{"tiny-text", "ui", "quality", uiExt, `font-size\s*:\s*(1[01]|[0-9])px|text-\[(1[01]|[0-9])px\]`, "text under 12px", nil, nil},
+	{"wide-tracking-caps", "ui", "advisory", uiExt, `letter-spacing\s*:\s*0\.[2-9]em|tracking-\[0\.[2-9]em\]`, "extreme letter spacing on labels", nil, nil},
+	{"grid-background", "ui", "advisory", uiExt, `background-image\s*:[^;]*(linear-gradient\([^)]*1px[^)]*\)\s*,?\s*){2}|bg-grid|dot-grid`, "grid or dot pattern background", nil, nil},
+	{"dead-control", "ui", "hard", uiExt, `href\s*=\s*["']#["']|href\s*=\s*["']javascript:void|onClick\s*=\s*\{\s*\(\s*\)\s*=>\s*\{\s*\}\s*\}|onclick\s*=\s*["']\s*["']`, "link or button that does nothing", nil, nil},
+	{"clickable-div", "ui", "hard", uiExt, `<(div|span)[^>]*onClick`, "clickable div or span instead of a button or link", nil, nil},
+	{"img-no-alt", "a11y", "hard", uiExt, "", "image without alt", nil, func(line string) bool { return hasImgNoAttr(line, "alt") }},
+	{"img-no-size", "ui", "quality", uiExt, "", "image without width, height or aspect ratio", nil, func(line string) bool {
+		if !strings.Contains(strings.ToLower(line), "<img") {
+			return false
+		}
+		return !imgSizeRx.MatchString(line)
+	}},
+	{"outline-none", "a11y", "hard", uiExt, "", "focus outline removed", nil, func(line string) bool {
+		if !outlineRx.MatchString(line) {
+			return false
+		}
+		return !strings.Contains(strings.ToLower(line), "focus")
+	}},
+	{"gray-on-color", "a11y", "advisory", uiExt, `text-(gray|slate|zinc)-[34]00[^>]{0,120}bg-(blue|purple|indigo|violet|pink|red|green)`, "gray text on a colored surface", nil, nil},
+	{"tailwind-defaults", "ui", "purpose", uiExt, "", "default Tailwind palette utilities dominate, no brand palette", nil, nil},
+	{"shadcn-defaults", "ui", "advisory", uiExt, `--(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring)\s*:\s*[\d.]+ [\d.]+%|bg-background|text-foreground|border-border|bg-card|text-muted-foreground`, "stock shadcn design tokens shipped unchanged", nil, nil},
+	{"lucide-stock", "ui", "advisory", uiExt, "", "stock lucide icon set used as the visual identity", nil, nil},
+	{"gradient-border", "ui", "advisory", uiExt, `p-\[1px\][^"']*bg-gradient|bg-gradient[^"']*p-\[1px\]`, "gradient border trick on cards or buttons", nil, nil},
+	{"stock-photo", "ui", "purpose", uiExt, `images\.unsplash\.com|picsum\.photos|placehold\.co|via\.placeholder|source\.unsplash`, "stock photo service URL shipped as product imagery", nil, nil},
+	{"centered-hero", "ui", "advisory", uiExt, "", "centered hero with centered buttons, the default generated hero", nil, nil},
+	{"stock-font-pair", "ui", "advisory", uiExt, "", "stock AI font pairing shipped as the type system", nil, nil},
+	{"familiar-palette", "ui", "advisory", uiExt, "", "familiar stock palette combo (paper/ink/red or SaaS purple-blue gradient)", nil, nil},
+	{"em-dash", "copy", "hard", copyExt, `—`, "em dash in copy", nil, nil},
+	{"buzzword", "copy", "purpose", copyExt, `\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b`, "marketing buzzword with no specific claim", nil, nil},
+	{"generic-cta", "copy", "purpose", copyExt, `>\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<`, "generic call to action", nil, nil},
+	{"fake-proof", "copy", "hard", copyExt, `\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b`, "compliance or performance claim, verify evidence", nil, nil},
+	{"lorem", "copy", "hard", merge(copyExt, codeExt), `lorem ipsum|dolor sit amet`, "lorem ipsum placeholder shipped as content", nil, nil},
+	{"aphoristic-cadence", "copy", "advisory", copyExt, `\b(Not just|More than just|It'?s not about|This is where|Welcome to the future)\b`, "aphoristic AI sentence cadence", nil, nil},
+	{"ai-opener", "copy", "advisory", copyExt, `(In today's fast-paced|Whether you're|Say goodbye to|Unlock the power|Look no further|Welcome to the future of|Everything you need to|Designed with you in mind|Built for (modern )?teams|to the next level)`, "AI sentence opener, interchangeable with any product", nil, nil},
+	{"triad-copy", "copy", "advisory", copyExt, "", "adjective triads repeated, the generated cadence", nil, nil},
+	{"banner-comment", "code", "purpose", codeExt, `(//|#|/\*)\s*(={3,}|-{3,}|#{3,}|/\*{3,})`, "decorative banner comment", nil, nil},
+	{"step-narration", "code", "advisory", codeExt, `(//|#)\s*(Step \d+|First,|Next,|Finally,|Then,)`, "step by step workflow narration in comments", nil, nil},
+	{"empty-label-comment", "code", "advisory", codeExt, `(//|#)\s*(Main logic|Core logic|Business logic|Helper function|Entry point|Error handling)\s*$`, "empty label comment", nil, nil},
+	{"vague-todo", "code", "advisory", codeExt, `(TODO|FIXME)\s*:?\s*(improve|fix|optimize|refactor|later|more)?\s*$`, "vague TODO with no task", nil, nil},
+	{"console-log", "code", "quality", codeExt, `console\.(log|debug)\(|print\(.*(debug|test|here)`, "debug output left in code", nil, nil},
+	{"empty-catch", "code", "hard", codeExt, `catch\s*(\([^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$`, "empty catch or except that swallows errors", nil, nil},
+	{"any-type", "code", "quality", map[string]bool{".ts": true, ".tsx": true}, `:\s*any\b|as any\b`, "any type escape hatch", nil, nil},
+	{"generic-name", "code", "advisory", codeExt, "", "generic identifiers (data, item, temp, helper, utils, manager) dominate", nil, nil},
+	{"mock-in-prod", "code", "purpose", codeExt, `\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcoded)\b`, "mock or placeholder data wired as if real", nil, nil},
+	{"patch-script", "code", "hard", map[string]bool{".py": true, ".js": true, ".ts": true}, `\.replace\(\s*['"][^'"]*['"]\s*,\s*['"]|str\.replace\(`, "possible file or CSS patching by string replacement, verify intent", nil, nil},
+	{"duplicate-block", "code", "quality", codeExt, "", "same 6-line block repeated, copy paste instead of reuse", nil, nil},
+	{"long-file", "code", "advisory", codeExt, "", "file over 600 lines, check for a template monolith", nil, nil},
+	{"comment-density", "code", "advisory", codeExt, "", "comment on nearly every line, narration instead of notes", nil, nil},
+	{"index-key", "code", "quality", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}, `key=\{\s*(index|i|idx)\s*\}`, "array index used as list key", nil, nil},
+	{"useeffect-fetch", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true}, "", "fetch inside useEffect with no abort or cleanup", nil, nil},
+	{"div-soup", "code", "advisory", uiExt, "", "div soup, layout built from divs instead of semantic elements", nil, nil},
+	{"inline-style", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}, "", "inline style objects sprawl, no design system", nil, nil},
+}
+
+
+var genericWords = map[string]bool{"data": true, "item": true, "temp": true, "tmp": true, "helper": true, "utils": true, "manager": true, "handler": true, "result": true, "value": true, "obj": true}
+
+func countWords(text string) (generic, words int) {
+	start := -1
+	flush := func(end int) {
+		if start < 0 {
+			return
+		}
+		words++
+		if genericWords[text[start:end]] {
+			generic++
+		}
+		start = -1
+	}
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		isStart := c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+		isPart := isStart || (c >= '0' && c <= '9')
+		if start < 0 {
+			if isStart {
+				start = i
+			}
+		} else if !isPart {
+			flush(i)
+		}
+	}
+	flush(len(text))
+	return generic, words
+}
+
+func merge(a, b map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for k := range a {
+		out[k] = true
+	}
+	for k := range b {
+		out[k] = true
+	}
+	return out
+}
+
+func init() {
+	for _, r := range rules {
+		if r.Pattern != "" {
+			r.re = rx(r.Pattern)
+		}
+	}
+}
+var prefilterByID = map[string][]string{
+	"ai-gradient":        {"gradient"},
+	"gradient-text":      {"background-clip", "bg-clip"},
+	"glow-shadow":        {"box-shadow", "shadow-["},
+	"side-tab":           {"border-"},
+	"eyebrow-chip":       {"eyebrow", "kicker", "rounded-full"},
+	"numbered-sections":  {"0"},
+	"hero-metric":        {"+", "%"},
+	"sparkle-icon":       {"sparkles", "wand", "magic", "bot", "cpu", "zap", "star", "diamond", "rocket", "orb"},
+	"emoji-icon":         {"\x00nonascii"},
+	"bounce-easing":      {"cubic-bezier", "bounce", "elastic"},
+	"marquee":            {"marquee"},
+	"pulsing-dot":        {"animate-ping", "pulsing"},
+	"mono-costume":       {"font-mono"},
+	"overused-font":      {"font-family"},
+	"tiny-text":          {"font-size", "text-["},
+	"wide-tracking-caps": {"letter-spacing", "tracking-["},
+	"grid-background":    {"background-image", "bg-grid", "dot-grid"},
+	"dead-control":       {"href", "onclick"},
+	"clickable-div":      {"onclick"},
+	"img-no-alt":         {"<img"},
+	"img-no-size":        {"<img"},
+	"outline-none":       {"outline"},
+	"gray-on-color":      {"text-"},
+	"em-dash":            {"—"},
+	"buzzword":           {"ai", "next", "revolutionary", "seamless", "cutting", "game", "supercharge", "unlock", "elevate", "empower", "effortless", "ultimate", "powerful", "intelligent", "delve", "leverage", "robust", "streamline"},
+	"generic-cta":        {"get started", "learn more", "try now", "explore", "discover", "click here", "submit"},
+	"fake-proof":         {"soc 2", "iso 27001", "hipaa", "gdpr", "enterprise-grade", "bank-level", "faster"},
+	"lorem":              {"lorem", "dolor"},
+	"aphoristic-cadence": {"not just", "more than just", "not about", "this is where", "welcome to the future"},
+	"banner-comment":     {"===", "---", "###", "/***"},
+	"step-narration":     {"step ", "first,", "next,", "finally,", "then,"},
+	"empty-label-comment": {"logic", "helper function", "entry point", "error handling"},
+	"vague-todo":         {"todo", "fixme"},
+	"console-log":        {"console.", "print("},
+	"empty-catch":        {"catch", "except"},
+	"any-type":           {"any"},
+	"mock-in-prod":       {"mockdata", "fakedata", "dummydata", "sampledata", "placeholderdata", "hardcoded"},
+	"patch-script":       {".replace("},
+}
+
+func linePassesPrefilter(r *Rule, lower string) bool {
+	pf := prefilterByID[r.ID]
+	if len(pf) == 0 {
+		return true
+	}
+	for _, lit := range pf {
+		if lit == "\x00nonascii" {
+			for i := 0; i < len(lower); i++ {
+				if lower[i] >= 0x80 {
+					return true
+				}
+			}
+			continue
+		}
+		if strings.Contains(lower, lit) {
+			return true
+		}
+	}
+	return false
+}
+
+
+type Finding struct {
+	Rule     string `json:"rule"`
+	Category string `json:"category"`
+	Severity string `json:"severity"`
+	Line     int    `json:"line"`
+	Message  string `json:"message"`
+	Snippet  string `json:"snippet"`
+}
+
+type FileResult struct {
+	Path     string    `json:"path"`
+	Error    string    `json:"error,omitempty"`
+	Findings []Finding `json:"findings"`
+}
+
+var disableRx = regexp.MustCompile(`(?:slop-disable|untemplated-disable|slopbane-disable)\s+([a-z0-9-]+)`)
+
+var (
+	blurRx    = regexp.MustCompile(`(?i)backdrop-(blur|filter)|backdrop-filter\s*:\s*blur`)
+	pillRx    = regexp.MustCompile(`rounded-full|border-radius\s*:\s*(9999px|50%)`)
+	cardRx    = regexp.MustCompile("class(Name)?\\s*=\\s*[\"']([^\"']*(?:card|Card)[^\"']*)[\"']")
+	nestedRx  = regexp.MustCompile(`(?i)<\w+[^>]*card[^>]*>\s*<\w+[^>]*card`)
+	fadeRx    = regexp.MustCompile(`(?i)fade[-_ ]?up|FadeUp|data-aos`)
+	genericRx = regexp.MustCompile(`\b(data|item|temp|tmp|helper|utils|manager|handler|result|value|obj)\b`)
+	wordRx    = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]*\b`)
+	wsRx      = regexp.MustCompile(`\s+`)
+	altRx     = regexp.MustCompile(`(?i)\balt\s*=`)
+	imgSizeRx = regexp.MustCompile(`(?i)(width|height|aspect-ratio)`)
+	outlineRx = regexp.MustCompile(`(?i)outline\s*:\s*(none|0)\b`)
+	fontRx    = regexp.MustCompile(`(?i)font-family\s*:[^;]*(Inter|Geist|Space Grotesk)\b`)
+	twColorRx = regexp.MustCompile(`\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b`)
+	lucideRx  = regexp.MustCompile(`\b(Sparkles|Zap|Shield|Rocket|Star|Check|ArrowRight|Play|Heart|Globe|Lock|Users|BarChart3?|Settings|Search|Menu|ChevronRight|Clock|Award|Target|TrendingUp|Layers|Database|Cloud|Bell|Calendar|Mail|Phone|MapPin|CreditCard|ShoppingCart|Truck|RefreshCw|Headphones|ThumbsUp|BadgeCheck|Wand2|Bot|Cpu)\b`)
+	tagRx     = regexp.MustCompile(`</?([a-zA-Z][a-zA-Z0-9-]*)`)
+	triadRx   = regexp.MustCompile(`\b\w+,\s+\w+,\s+and\s+\w+\b`)
+	saasGradPurpleRx = regexp.MustCompile(`gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)`)
+	saasGradBlueRx   = regexp.MustCompile(`gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)`)
+	inlineRx  = regexp.MustCompile(`style=\{\{`)
+)
+
+
+func scanFile(path string, data []byte) FileResult {
+	ext := strings.ToLower(filepath.Ext(path))
+	text := string(data)
+	lines := strings.Split(text, "\n")
+	lowers := make([]string, len(lines))
+	for i, ln := range lines {
+		lowers[i] = strings.ToLower(ln)
+	}
+	off := map[string]bool{}
+	for _, m := range disableRx.FindAllStringSubmatch(text, -1) {
+		off[m[1]] = true
+	}
+	var findings []Finding
+	add := func(r *Rule, lineNo int, snippet string) {
+		if off[r.ID] {
+			return
+		}
+		s := strings.TrimSpace(snippet)
+		if len(s) > 160 {
+			s = s[:160]
+		}
+		findings = append(findings, Finding{r.ID, r.Category, r.Severity, lineNo, r.Message, s})
+	}
+	byID := map[string]*Rule{}
+	for _, r := range rules {
+		byID[r.ID] = r
+	}
+	for _, r := range rules {
+		if !r.Scopes[ext] || (r.re == nil && r.check == nil) {
+			continue
+		}
+		for i, line := range lines {
+			if !linePassesPrefilter(r, lowers[i]) {
+				continue
+			}
+			hit := false
+			if r.re != nil {
+				hit = r.re.MatchString(line)
+			} else if r.check != nil {
+				hit = r.check(line)
+			}
+			if hit {
+				add(r, i+1, line)
+			}
+		}
+	}
+	if uiExt[ext] {
+		blur := len(blurRx.FindAllString(text, -1))
+		if blur > 2 {
+			add(byID["glass-overuse"], 1, fmt.Sprintf("%d backdrop blur surfaces", blur))
+		}
+		pills := len(pillRx.FindAllString(text, -1))
+		if pills >= 6 {
+			add(byID["pill-everything"], 1, fmt.Sprintf("%d pill radius uses", pills))
+		}
+		
+		counts := map[string]int{}
+		for _, m := range cardRx.FindAllStringSubmatch(text, -1) {
+			counts[m[2]]++
+		}
+		type kv struct {
+			k string
+			v int
+		}
+		var sorted []kv
+		for k, v := range counts {
+			sorted = append(sorted, kv{k, v})
+		}
+		sort.Slice(sorted, func(i, j int) bool { return sorted[i].v > sorted[j].v })
+		for i, e := range sorted {
+			if i >= 3 {
+				break
+			}
+			if e.v >= 4 {
+				cls := e.k
+				if len(cls) > 60 {
+					cls = cls[:60]
+				}
+				add(byID["identical-cards"], 1, fmt.Sprintf("class '%s' x%d", cls, e.v))
+			}
+		}
+		if strings.Count(text, "card") >= 8 && nestedRx.MatchString(text) {
+			add(byID["nested-cards"], 1, "card element directly inside a card element")
+		}
+		fades := len(fadeRx.FindAllString(text, -1))
+		if fades >= 5 {
+			add(byID["fade-up-everywhere"], 1, fmt.Sprintf("%d fade-up entrances", fades))
+		}
+		twColors := len(twColorRx.FindAllString(text, -1))
+		if twColors >= 8 {
+			add(byID["tailwind-defaults"], 1, fmt.Sprintf("%d default Tailwind color utilities", twColors))
+		}
+		lucideSet := map[string]bool{}
+		for _, m := range lucideRx.FindAllStringSubmatch(text, -1) {
+			lucideSet[m[1]] = true
+		}
+		if len(lucideSet) >= 4 {
+			var names []string
+			for n := range lucideSet {
+				names = append(names, n)
+			}
+			sort.Strings(names)
+			if len(names) > 6 {
+				names = names[:6]
+			}
+			add(byID["lucide-stock"], 1, fmt.Sprintf("%d stock lucide icons: %s", len(lucideSet), strings.Join(names, ", ")))
+		}
+		low := strings.ToLower(text)
+		if strings.Contains(low, "text-center") && strings.Contains(low, "justify-center") && strings.Contains(low, "<h1") {
+			add(byID["centered-hero"], 1, "text-center + justify-center + h1")
+		}
+		stockPairs := [][2]string{
+			{"archivo", "ibm plex mono"}, {"space grotesk", "inter"},
+			{"poppins", "inter"}, {"plus jakarta sans", "inter"},
+			{"playfair display", "inter"}, {"montserrat", "open sans"},
+			{"sora", "inter"}, {"manrope", "inter"},
+		}
+		for _, pr := range stockPairs {
+			if strings.Contains(low, pr[0]) && strings.Contains(low, pr[1]) {
+				add(byID["stock-font-pair"], 1, fmt.Sprintf("stock pairing: %s + %s", pr[0], pr[1]))
+				break
+			}
+		}
+		containsAny := func(hs []string) bool {
+			for _, h := range hs {
+				if strings.Contains(low, h) {
+					return true
+				}
+			}
+			return false
+		}
+		cream := containsAny([]string{"#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"})
+		ink := containsAny([]string{"#1a1a18", "#111111", "#171717", "#1a1a1a", "#000000"})
+		red := containsAny([]string{"#c1271b", "#dc2626", "#e11d48", "#ff3b30", "#d92b2b"})
+		saasGrad := saasGradPurpleRx.MatchString(low) && saasGradBlueRx.MatchString(low)
+		if cream && ink && red {
+			add(byID["familiar-palette"], 1, "paper cream + ink black + single red: the stock anti-slop look")
+		} else if saasGrad {
+			add(byID["familiar-palette"], 1, "purple-to-blue gradient: the stock SaaS look")
+		}
+		tags := tagRx.FindAllStringSubmatch(text, -1)
+		if len(tags) > 40 {
+			divs := 0
+			for _, m := range tags {
+				if strings.ToLower(m[1]) == "div" {
+					divs++
+				}
+			}
+			if float64(divs)/float64(len(tags)) > 0.45 {
+				add(byID["div-soup"], 1, fmt.Sprintf("%d/%d tags are div", divs, len(tags)))
+			}
+		}
+	}
+	if copyExt[ext] {
+		triads := len(triadRx.FindAllString(text, -1))
+		if triads >= 3 {
+			add(byID["triad-copy"], 1, fmt.Sprintf("%d adjective triads", triads))
+		}
+	}
+	if ext == ".jsx" || ext == ".tsx" || ext == ".js" || ext == ".ts" {
+		if strings.Contains(text, "useEffect") && strings.Contains(text, "fetch(") && !strings.Contains(text, "AbortController") {
+			add(byID["useeffect-fetch"], 1, "useEffect + fetch( with no AbortController")
+		}
+	}
+	if ext == ".jsx" || ext == ".tsx" || ext == ".js" || ext == ".ts" || ext == ".vue" || ext == ".svelte" {
+		inlineStyles := len(inlineRx.FindAllString(text, -1))
+		if inlineStyles >= 6 {
+			add(byID["inline-style"], 1, fmt.Sprintf("%d inline style objects", inlineStyles))
+		}
+	}
+	if codeExt[ext] {
+		generic, words := countWords(text)
+		if words < 1 {
+			words = 1
+		}
+		if generic >= 25 && float64(generic)/float64(words) > 0.06 {
+			add(byID["generic-name"], 1, fmt.Sprintf("%d generic identifiers", generic))
+		}
+		var norm []string
+		
+		for _, ln := range lines {
+			t := strings.TrimSpace(ln)
+			t = wsRx.ReplaceAllString(t, " ")
+			if len(t) > 3 && !strings.HasPrefix(t, "//") && !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, "*") && !strings.HasPrefix(t, "import") && !strings.HasPrefix(t, "from") {
+				norm = append(norm, t)
+			}
+		}
+		hashes := make([]uint64, len(norm))
+		for i, ln := range norm {
+			h := fnv.New64a()
+			_, _ = h.Write([]byte(ln))
+			hashes[i] = h.Sum64()
+		}
+		seen := map[[6]uint64]bool{}
+		dup := 0
+		for i := 0; i+5 < len(hashes); i++ {
+			var block [6]uint64
+			copy(block[:], hashes[i:i+6])
+			if seen[block] {
+				dup++
+			}
+			seen[block] = true
+		}
+		if dup >= 1 {
+			add(byID["duplicate-block"], 1, fmt.Sprintf("%d repeated 6-line blocks", dup))
+		}
+		if len(lines) > 600 {
+			add(byID["long-file"], 1, fmt.Sprintf("%d lines", len(lines)))
+		}
+		codeLines, commentLines := 0, 0
+		for _, ln := range lines {
+			t := strings.TrimSpace(ln)
+			if t == "" {
+				continue
+			}
+			codeLines++
+			if strings.HasPrefix(t, "//") || strings.HasPrefix(t, "#") || strings.HasPrefix(t, "*") || strings.HasPrefix(t, "/*") {
+				commentLines++
+			}
+		}
+		if codeLines > 40 && float64(commentLines)/float64(codeLines) > 0.45 {
+			add(byID["comment-density"], 1, fmt.Sprintf("%d/%d comment lines", commentLines, codeLines))
+		}
+	}
+	// dedupe + cap 5 per rule
+	seenKeys := map[string]bool{}
+	perRule := map[string]int{}
+	var capped []Finding
+	for _, f := range findings {
+		key := f.Rule + "|" + strconv.Itoa(f.Line) + "|" + f.Snippet
+		if seenKeys[key] || perRule[f.Rule] >= 5 {
+			continue
+		}
+		seenKeys[key] = true
+		perRule[f.Rule]++
+		capped = append(capped, f)
+	}
+	if capped == nil {
+		capped = []Finding{}
+	}
+	return FileResult{Path: path, Findings: capped}
+}
+
+func iterFiles(paths []string) ([]string, error) {
+	var out []string
+	for _, p := range paths {
+		info, err := os.Stat(p)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			out = append(out, p)
+			continue
+		}
+		err = filepath.WalkDir(p, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() && skipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			if !d.IsDir() {
+				out = append(out, path)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+type cacheEntry struct {
+	Hash     string    `json:"hash"`
+	Findings []Finding `json:"findings"`
+}
+type cacheFile struct {
+	RulesVersion string                `json:"rules_version"`
+	Entries      map[string]cacheEntry `json:"entries"`
+}
+
+func main() {
+	args := os.Args[1:]
+	has := func(flag string) bool {
+		for _, a := range args {
+			if a == flag {
+				return true
+			}
+		}
+		return false
+	}
+	if has("--version") {
+		fmt.Println("slopbane", version)
+		return
+	}
+	if has("--list-rules") {
+		for _, r := range rules {
+			fmt.Printf("%s\t%s\t%s\t%s\n", r.ID, r.Category, r.Severity, r.Message)
+		}
+		fmt.Printf("\n%d rules.\n", len(rules))
+		return
+	}
+	asJSON, asSARIF, scoreOnly := has("--json"), has("--sarif"), has("--score-only")
+	var baselinePath, cachePath string
+	failOver := -1
+	jobs := runtime.NumCPU()
+	var paths []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--baseline":
+			i++
+			baselinePath = args[i]
+		case "--cache":
+			i++
+			cachePath = args[i]
+		case "--fail-over":
+			i++
+			v, err := strconv.Atoi(args[i])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "error: --fail-over needs an integer")
+				os.Exit(1)
+			}
+			failOver = v
+		case "--jobs":
+			i++
+			v, err := strconv.Atoi(args[i])
+			if err != nil || v < 1 {
+				fmt.Fprintln(os.Stderr, "error: --jobs needs a positive integer")
+				os.Exit(1)
+			}
+			jobs = v
+		default:
+			if !strings.HasPrefix(args[i], "--") {
+				paths = append(paths, args[i])
+			}
+		}
+	}
+	if len(paths) == 0 {
+		fmt.Println("usage: slopbane [--json|--sarif|--score-only] [--baseline f] [--fail-over n] [--jobs n] [--cache f] <path>...")
+		os.Exit(1)
+	}
+	files, err := iterFiles(paths)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error: not found:", err)
+		os.Exit(1)
+	}
+
+	var cache cacheFile
+	cache.Entries = map[string]cacheEntry{}
+	if cachePath != "" {
+		if data, err := os.ReadFile(cachePath); err == nil {
+			_ = json.Unmarshal(data, &cache)
+			if cache.RulesVersion != rulesVersion || cache.Entries == nil {
+				cache.Entries = map[string]cacheEntry{}
+			}
+		}
+	}
+
+	results := make([]FileResult, len(files))
+	type job struct {
+		idx  int
+		path string
+	}
+	jobCh := make(chan job, jobs*4)
+	var wg sync.WaitGroup
+	var cacheMu sync.Mutex
+	newEntries := map[string]cacheEntry{}
+	for w := 0; w < jobs; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobCh {
+				data, err := os.ReadFile(j.path)
+				if err != nil {
+					results[j.idx] = FileResult{Path: j.path, Error: err.Error(), Findings: []Finding{}}
+					continue
+				}
+				if cachePath != "" {
+					sum := sha256.Sum256(data)
+					h := hex.EncodeToString(sum[:])
+					cacheMu.Lock()
+					ent, ok := cache.Entries[j.path]
+					cacheMu.Unlock()
+					if ok && ent.Hash == h {
+						results[j.idx] = FileResult{Path: j.path, Findings: ent.Findings}
+						continue
+					}
+					res := scanFile(j.path, data)
+					results[j.idx] = res
+					cacheMu.Lock()
+					newEntries[j.path] = cacheEntry{Hash: h, Findings: res.Findings}
+					cacheMu.Unlock()
+					continue
+				}
+				results[j.idx] = scanFile(j.path, data)
+			}
+		}()
+	}
+	for i, f := range files {
+		jobCh <- job{i, f}
+	}
+	close(jobCh)
+	wg.Wait()
+
+	if cachePath != "" {
+		for k, v := range newEntries {
+			cache.Entries[k] = v
+		}
+		cache.RulesVersion = rulesVersion
+		if data, err := json.Marshal(cache); err == nil {
+			_ = os.WriteFile(cachePath, data, 0644)
+		}
+	}
+
+	keyOf := func(path string, f Finding) string {
+		return fmt.Sprintf("%s|%s|%d|%s", path, f.Rule, f.Line, f.Snippet)
+	}
+	newOnly := false
+	if baselinePath != "" {
+		current := map[string]bool{}
+		for _, r := range results {
+			for _, f := range r.Findings {
+				current[keyOf(r.Path, f)] = true
+			}
+		}
+		if _, err := os.Stat(baselinePath); os.IsNotExist(err) {
+			keys := make([]string, 0, len(current))
+			for k := range current {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			data, _ := json.MarshalIndent(map[string][]string{"keys": keys}, "", "  ")
+			if err := os.WriteFile(baselinePath, data, 0644); err != nil {
+				fmt.Fprintln(os.Stderr, "error: cannot write baseline:", err)
+				os.Exit(1)
+			}
+			fmt.Printf("baseline written: %s (%d findings recorded)\n", baselinePath, len(keys))
+			return
+		}
+		data, err := os.ReadFile(baselinePath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error: cannot read baseline:", err)
+			os.Exit(1)
+		}
+		var base struct {
+			Keys []string `json:"keys"`
+		}
+		if err := json.Unmarshal(data, &base); err != nil {
+			fmt.Fprintln(os.Stderr, "error: cannot read baseline:", err)
+			os.Exit(1)
+		}
+		baseSet := map[string]bool{}
+		for _, k := range base.Keys {
+			baseSet[k] = true
+		}
+		for i := range results {
+			var kept []Finding
+			for _, f := range results[i].Findings {
+				if !baseSet[keyOf(results[i].Path, f)] {
+					kept = append(kept, f)
+				}
+			}
+			if kept == nil {
+				kept = []Finding{}
+			}
+			results[i].Findings = kept
+		}
+		newOnly = true
+	}
+
+	total, raw := 0, 0
+	bySev := map[string]int{}
+	blocking := false
+	for _, r := range results {
+		for _, f := range r.Findings {
+			total++
+			raw += severityWeight[f.Severity]
+			bySev[f.Severity]++
+			if f.Severity == "hard" || f.Severity == "purpose" {
+				blocking = true
+			}
+		}
+	}
+	score := raw
+	if score > 100 {
+		score = 100
+	}
+	if failOver >= 0 && score > failOver {
+		blocking = true
+	}
+
+	switch {
+	case asJSON:
+		out := map[string]interface{}{"score": score, "files": len(results), "findings": total, "results": results}
+		data, _ := json.MarshalIndent(out, "", "  ")
+		fmt.Println(string(data))
+	case asSARIF:
+		fmt.Println(buildSARIF(results))
+	case scoreOnly:
+		fmt.Println(score)
+	default:
+		for _, r := range results {
+			if r.Error != "" {
+				fmt.Printf("%s: ERROR %s\n", r.Path, r.Error)
+				continue
+			}
+			if len(r.Findings) == 0 {
+				continue
+			}
+			fmt.Printf("\n%s\n", r.Path)
+			sorted := append([]Finding{}, r.Findings...)
+			sort.Slice(sorted, func(i, j int) bool { return sorted[i].Line < sorted[j].Line })
+			for _, f := range sorted {
+				fmt.Printf("  L%d [%s] %s: %s\n      %s\n", f.Line, f.Severity, f.Rule, f.Message, f.Snippet)
+			}
+		}
+		scopeNote := ""
+		if newOnly {
+			scopeNote = " new against baseline,"
+		}
+		fmt.Printf("\nSlop score: %d/100 across %d files,%s %d findings (hard %d, purpose %d, quality %d, advisory %d)\n",
+			score, len(results), scopeNote, total, bySev["hard"], bySev["purpose"], bySev["quality"], bySev["advisory"])
+		fmt.Println("A finding is not a verdict. Justify it in one line or change it.")
+	}
+	if blocking {
+		os.Exit(2)
+	}
+}
+
+func buildSARIF(results []FileResult) string {
+	type sarifRule struct {
+		ID               string                 `json:"id"`
+		Name             string                 `json:"name"`
+		ShortDescription map[string]string      `json:"shortDescription"`
+		Properties       map[string]interface{} `json:"properties,omitempty"`
+	}
+	type sarifResult struct {
+		RuleID  string `json:"ruleId"`
+		Level   string `json:"level"`
+		Message map[string]string `json:"message"`
+		Locations []map[string]interface{} `json:"locations"`
+	}
+	levelOf := func(sev string) string {
+		switch sev {
+		case "hard":
+			return "error"
+		case "purpose":
+			return "warning"
+		default:
+			return "note"
+		}
+	}
+	var sRules []sarifRule
+	for _, r := range rules {
+		sRules = append(sRules, sarifRule{ID: r.ID, Name: r.ID,
+			ShortDescription: map[string]string{"text": r.Message},
+			Properties:       map[string]interface{}{"category": r.Category, "severity": r.Severity}})
+	}
+	var sResults []sarifResult
+	for _, res := range results {
+		for _, f := range res.Findings {
+			sResults = append(sResults, sarifResult{
+				RuleID: f.Rule, Level: levelOf(f.Severity),
+				Message: map[string]string{"text": f.Message},
+				Locations: []map[string]interface{}{{"physicalLocation": map[string]interface{}{
+					"artifactLocation": map[string]string{"uri": res.Path},
+					"region":           map[string]int{"startLine": f.Line},
+				}}},
+			})
+		}
+	}
+	if sResults == nil {
+		sResults = []sarifResult{}
+	}
+	doc := map[string]interface{}{
+		"$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+		"version": "2.1.0",
+		"runs": []map[string]interface{}{{
+			"tool": map[string]interface{}{"driver": map[string]interface{}{
+				"name": "slopbane", "version": version, "rules": sRules}},
+			"results": sResults,
+		}},
+	}
+	data, _ := json.MarshalIndent(doc, "", "  ")
+	return string(data)
+}

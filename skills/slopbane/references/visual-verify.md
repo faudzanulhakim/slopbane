@@ -1,0 +1,38 @@
+# Visual verify: looking at the render before the gate
+
+Sources synthesized here: upstream B critique rubric (Nielsen scoring, cognitive-load checklist), anti-slop delivery gate, and field lessons from this skill's own test runs, where a page scanned 0 findings and still read as a template. This file is an original synthesis, not a copy of any of them.
+
+## Why this step exists
+
+The line detector and deep_scan measure fingerprints in code. They cannot see the composed page: whether the type pairing is stock, whether every section has the same rhythm, whether the signature element is a mechanism or a label, whether the palette is the familiar anti-slop look. Those are visible only in the render. A gate PASS without a render look is a claim without evidence.
+
+## The procedure
+
+1. Render every shipped surface at desktop width (1440px) and phone width (390px). Screenshot before judging; judge the screenshots, never the code alone.
+2. Score the render with the rubric below. Write findings as P0 (reads as template), P1 (weakens the direction), P2 (polish), P3 (note).
+3. Fix every P0 and P1, or justify each in one line in the gate report. P2 and P3 are recorded without blocking.
+4. Re-render after fixes, at most three check renders per pass. Then run the detector and deep_scan again; both must still pass.
+
+## The rubric
+
+- **Typography**: is the pairing chosen for this product, or a stock AI duo (see the pairing list in vibe-tells.md)? Is there real scale contrast between display type and schedule/body type, or one polite grotesque at several sizes?
+- **Hierarchy**: does one element clearly lead each screen? Can the lead be named in one line? If every section has equal visual weight, there is no lead story.
+- **Rhythm**: do sections differ in density and composition, or is it one padding value and one header pattern stamped down the page? Uniform rhythm reads as generated.
+- **Placement**: are text and features placed by the product's own logic (a queue, a schedule, a ledger), or by the landing-page default order? Does the signature element do work (shows status, time, price), or is it a decorative label repeated?
+- **Palette**: is the palette derived from objects in the audience world, or is it a familiar stock combo (paper cream + ink + single red, purple-blue SaaS gradient, dark neon tech, sterile white + Inter)? Familiar is slop even when every token is disciplined.
+- **Artifacts**: is there at least one element only this product could have (its nota, its queue board, its workbench, its real data shape)? If every element could be pasted onto any business unchanged, the page is a template wearing the product's name.
+- **Affordances**: does every control look like what it does (buttons look pressable, accordions show an open indicator, links are distinguishable)? Dead-looking controls fail even when they work.
+- **Mobile composition**: does the phone layout recompose (gutters intact, header slim, prices aligned), or does it just stack the desktop blocks?
+- **Category competence** (Operate and Read surfaces): would a user of this category recognize how to operate it in five seconds? Does the top of the screen answer the surface's main question (healthy or not, what changed, where is the limit)? Are status colors used only as semantics? A beautiful tool that breaks category grammar fails this item as P0.
+
+## Familiar looks (reject on sight, they are templates now)
+
+- Paper cream ground, ink black text, thin rules, one red accent: the stock anti-slop look.
+- Purple-to-blue gradient hero, glass cards, Inter: the stock SaaS look.
+- Dark background, neon accent, monospace labels everywhere: the stock dev-tool look.
+- Flat white, gray borders, centered hero, three icon cards: the sterile default.
+- Archivo + IBM Plex Mono (or any pairing in the vibe-tells list) as the whole type system.
+
+## Recording
+
+The gate report names: the screenshots taken (surface, widths), the P0/P1 findings and their fixes or justifications, and the familiar-look check result in one line. "Looked fine" is not evidence.

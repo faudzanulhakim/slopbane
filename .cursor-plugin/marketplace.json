@@ -1,0 +1,12 @@
+{
+  "name": "slopbane",
+  "owner": { "name": "Ucup" },
+  "metadata": { "description": "The slopbane plugin for Cursor." },
+  "plugins": [
+    {
+      "name": "slopbane",
+      "source": ".",
+      "description": "Anti-template AI for UI, source code, and copy."
+    }
+  ]
+}
