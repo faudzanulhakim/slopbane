@@ -13,6 +13,7 @@ Models regress to the mean: every decision the brief leaves open gets filled wit
 7. **Small multiples over one big chart**: per-entity mini panels (one per host, one per service) beat one chart with five overlapping lines. Density means more instruments, each smaller.
 8. **Required states**: empty, loading, error, overflow (long names, many rows), narrow viewport. Named in the spec with their copy.
 9. **Panel chrome**: title left (13px medium), menu affordance on hover/focus (always visible on touch), transparent or hairline panels, loading bar on refresh.
+10. **Interaction inventory**: the command palette contents (navigation, actions, entities, each with its shortcut), the shortcut map, what a row click opens (detail drawer fields), chart tooltip contents, refresh behavior (interval, countdown, pause), toast copy per action, and the skeleton/empty/error states with their copy. Interactions are specified like layout: named, with exact strings, before building.
 
 ## Rules
 

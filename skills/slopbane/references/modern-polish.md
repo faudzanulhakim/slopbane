@@ -69,6 +69,19 @@ Dense reads tidy when every element obeys the same quiet rules; dense reads mess
 - Panel titles carry the question the panel answers, in the operator's words.
 - Buttons: verb + object ("Refresh data", "Unduh log"), never Submit/OK/Click here.
 
+## Interaction depth (Operate surfaces)
+
+A modern console is judged by what happens after the first screenshot. Static polish without interaction depth reads as a mockup.
+
+- **Command palette (Cmd/Ctrl+K)**: one searchable surface for navigate + act + search entities. Fuzzy matching, arrow-key navigation, Enter to run, shortcut hints shown next to actions, grouped results (Navigasi / Aksi / Entitas). Table stakes for any tool with more than a handful of actions.
+- **Keyboard-first**: every frequent action has a shortcut, shown in tooltips and in the palette (`/` focuses filter, `r` refreshes, `1-5` jump rail sections, `Esc` closes overlays). If a frequent task needs the mouse, it is badly designed.
+- **Progressive disclosure**: summary first, detail on demand. Row click opens a detail drawer (slides from right, Esc closes, focus trapped) with the entity's full state; the list stays visible behind it. Never navigate away for a peek.
+- **Chart tooltips**: crosshair on hover with time + value per series, end-value labels always visible. A chart you cannot interrogate is a picture.
+- **Live feel with control**: auto-refresh with a visible countdown and a pause toggle; refresh shows a 300-600ms skeleton or loading bar, never a blank flash. New data that changed gets a brief highlight, then settles.
+- **Feedback**: every action confirms - toast bottom-right (auto-dismiss ~2.6s, undo where reversible), pressed states, optimistic updates with rollback on failure. Silent actions read as broken.
+- **Row affordances**: hover reveals row actions (copy ID, open detail, acknowledge); IDs copy on click with a "tersalin" toast.
+- **States**: skeleton on first load, empty state with a next action, error state with retry. Happy-path-only is the generated tell.
+
 ## The dated look (reject on sight)
 
 - Uneven card heights, ragged baselines, panels with different paddings.
