@@ -22,6 +22,7 @@ one discipline from each declined challenger before presenting it.
 import argparse
 import hashlib
 import json
+import os
 import sys
 
 # Original catalog. Fields: id, name, family, energy (1-3), modes,
@@ -150,12 +151,40 @@ WORLDS = [
 ]
 
 
-def pick(seed_text, mode, reroll, register):
+REGISTRY = os.path.expanduser("~/.slopbane/used-worlds.json")
+
+
+def load_used():
+    try:
+        with open(REGISTRY, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return []
+
+
+def save_used(world_id, seed_text):
+    used = load_used()
+    used.append({"world": world_id, "seed": seed_text})
+    os.makedirs(os.path.dirname(REGISTRY), exist_ok=True)
+    with open(REGISTRY, "w", encoding="utf-8") as fh:
+        json.dump(used, fh, indent=2)
+
+
+def a_name(w):
+    return w[1]
+
+
+def pick(seed_text, mode, reroll, register, avoid_used=False):
     pool = [w for w in WORLDS if mode in w[4]]
     if register == "safer":
         pool = [w for w in pool if w[3] <= 2] or pool
     elif register == "bolder":
         pool = [w for w in pool if w[3] >= 2] or pool
+    if avoid_used:
+        used_ids = {u["world"] for u in load_used()}
+        fresh = [w for w in pool if w[0] not in used_ids]
+        if len(fresh) >= 4:
+            pool = fresh
     digest = hashlib.sha256(f"{seed_text}|{mode}|{reroll}|{register}".encode()).hexdigest()
     order = sorted(pool, key=lambda w: hashlib.sha256(f"{digest}|{w[0]}".encode()).hexdigest())
     return order[0], order[1:4]
@@ -171,6 +200,12 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--surface", default="landing",
                     choices=["landing", "dashboard", "commerce", "docs", "tool"])
+    ap.add_argument("--mix", action="store_true",
+                    help="fuse assigned world (form) with first challenger (material)")
+    ap.add_argument("--avoid-used", action="store_true",
+                    help="skip worlds already used by earlier projects")
+    ap.add_argument("--register-used", action="store_true",
+                    help="record the assigned world in the used-worlds registry")
     args = ap.parse_args()
 
     if args.list:
@@ -179,7 +214,10 @@ def main():
         print(f"\n{len(WORLDS)} worlds.")
         return 0
 
-    assigned, challengers = pick(args.seed, args.mode, args.reroll, args.register)
+    assigned, challengers = pick(args.seed, args.mode, args.reroll, args.register,
+                                 avoid_used=args.avoid_used)
+    if args.register_used:
+        save_used(assigned[0], args.seed)
 
     def fmt(w):
         return {"id": w[0], "name": w[1], "family": w[2], "energy": w[3],
@@ -193,11 +231,22 @@ def main():
         "tool": "Operate surface: category grammar for the core task flow; character in empty states, microcopy, one signature mechanism. Research 3-5 references first.",
     }[args.surface]
 
+    mix = None
+    if args.mix and challengers:
+        m = fmt(challengers[0])
+        mix = {"form_world": assigned[0], "material_world": m["id"],
+               "instruction": (f"Form from {a_name(assigned)}: layout, type voice, signature. "
+                               f"Material from {m['name']}: ground, palette objects, surface texture. "
+                               "Fuse with product truth; clarity wins.")}
+
     if args.json:
-        print(json.dumps({"mode": args.mode, "seed": args.seed, "reroll": args.reroll,
-                          "register": args.register, "surface": args.surface,
-                          "surface_note": surface_note, "assigned": fmt(assigned),
-                          "challengers": [fmt(c) for c in challengers]}, indent=2))
+        out = {"mode": args.mode, "seed": args.seed, "reroll": args.reroll,
+               "register": args.register, "surface": args.surface,
+               "surface_note": surface_note, "assigned": fmt(assigned),
+               "challengers": [fmt(c) for c in challengers]}
+        if mix:
+            out["mix"] = mix
+        print(json.dumps(out, indent=2))
         return 0
 
     print(f"SURFACE: {args.surface}. {surface_note}\n")
@@ -208,6 +257,8 @@ def main():
     print(f"  Type: {a['type']}")
     print(f"  Signature: {a['signature']}")
     print(f"  Honest risk: {a['risk']}")
+    if mix:
+        print(f"\nMIX: {mix['instruction']}")
     print("\nCHALLENGERS (fuse each with product truth before judging):")
     for c in challengers:
         f = fmt(c)

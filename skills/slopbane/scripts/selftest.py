@@ -132,6 +132,34 @@ def main():
     except (json.JSONDecodeError, ValueError):
         ok = False
     check("concept_seed --surface dashboard", ok)
+    r = run([py, os.path.join(scripts, "concept_seed.py"), "--mode", "Persuade",
+             "--seed", "selftest", "--mix", "--json"])
+    try:
+        ok = "mix" in json.loads(r.stdout)
+    except (json.JSONDecodeError, ValueError):
+        ok = False
+    check("concept_seed --mix", ok)
+
+    # 6b. palette generator: deterministic, contrast-checked, familiar flagged
+    pal = [py, os.path.join(scripts, "palette.py"), "--world", "workshop",
+           "--seed", "selftest", "--json"]
+    a, b = run(pal).stdout, run(pal).stdout
+    try:
+        d = json.loads(a)
+        ok = a == b and d["contrast"]["ink on surface"] >= 4.5
+    except (json.JSONDecodeError, ValueError, KeyError):
+        ok = False
+    check("palette.py deterministic + contrast", ok)
+    r = run([py, os.path.join(scripts, "palette.py"), "--world", "radio-station",
+             "--seed", "selftest"])
+    check("palette.py flags familiar combo", "familiar combo" in r.stdout)
+    r = run([py, os.path.join(scripts, "project_profile.py"), "--name",
+             "Monitoring Server", "--desc", "dashboard metrics alert", "--json"])
+    try:
+        ok = json.loads(r.stdout).get("surface") == "dashboard"
+    except (json.JSONDecodeError, ValueError):
+        ok = False
+    check("project_profile surface guess", ok)
 
     # 7. project_audit runs
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])

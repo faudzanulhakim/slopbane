@@ -43,6 +43,8 @@ Adapt the round to the project in front of you: seed `concept_seed.py` with the 
 
 Recognize the surface kind first and research its category before the round (see `references/category-references.md`): name the surface (landing, dashboard, commerce, docs, tool) in the Design Read, collect 3 to 5 real references for Operate and Read surfaces, and record the extracted grammar (layout skeleton, density, status semantics, component anatomy) in DESIGN.md. For Operate surfaces the category grammar leads and the seed supplies surface language only; reject any direction that breaks the five-second rule. For Persuade surfaces anti-convergence still leads, with one category scan to prevent accidental clones.
 
+Profile the project before the round with `scripts/project_profile.py` (surface kind, existing colors and fonts, mood keywords), deal the world with `concept_seed.py --surface <surface>` (add `--mix` to fuse form from one world with material from another, `--avoid-used` so consecutive projects do not converge, `--register-used` to record the pick), then generate color from the world with `scripts/palette.py` per `references/palette.md`: role-based colors, WCAG contrast pairs, familiar combos rejected, one job per color recorded in DESIGN.md.
+
 ## Step 4: Content ask-gate (never invent to fill a gap)
 
 Trigger it when the user does not know what a section should hold or what to call it, or when you cannot infer the content from the product itself.
