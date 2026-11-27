@@ -156,6 +156,11 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "useeffect-fetch", category: "code", severity: "advisory", scopes: EFFECT_EXT, pattern: "", message: "fetch inside useEffect with no abort or cleanup", check: None },
             Rule { id: "div-soup", category: "code", severity: "advisory", scopes: UI_EXT, pattern: "", message: "div soup, layout built from divs instead of semantic elements", check: None },
             Rule { id: "inline-style", category: "code", severity: "advisory", scopes: JSX_EXT, pattern: "", message: "inline style objects sprawl, no design system", check: None },
+            Rule { id: "gradient-blob", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()", message: "blurred gradient blob behind the hero, decoration instead of content", check: None },
+            Rule { id: "tilted-mockup", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style", message: "perspective-tilted product mockup, nobody screenshotted real software that way", check: None },
+            Rule { id: "trusted-by", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"trusted by|as seen (on|in)|featured in|powered by \d|backed by", message: "borrowed-credibility strip, name real customers with permission or cut it", check: None },
+            Rule { id: "count-up-stats", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)", message: "animated count-up stat, motion dressing up an unsourced number", check: None },
+            Rule { id: "placeholder-avatar", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar", message: "generated placeholder avatar shipped as a real person", check: None },
         ]
     })
 }
@@ -253,6 +258,11 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "any-type" => &["any"],
         "mock-in-prod" => &["mockdata", "fakedata", "dummydata", "sampledata", "placeholderdata", "hardcoded"],
         "patch-script" => &[".replace("],
+        "gradient-blob" => &["blur"],
+        "tilted-mockup" => &["perspective", "rotate", "skew", "transform-style"],
+        "trusted-by" => &["trusted by", "as seen", "featured in", "powered by", "backed by"],
+        "count-up-stats" => &["count", "counter"],
+        "placeholder-avatar" => &["avatar", "pravatar", "dicebear", "robohash"],
         _ => &[],
     }
 }

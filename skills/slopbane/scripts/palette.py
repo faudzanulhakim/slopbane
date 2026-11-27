@@ -49,6 +49,18 @@ WORLD_PALETTES = {
     "apothecary":   ("#efe8d5", "#f9f4e4", "#1f2a20", "#707a6c", "#d6cbaf", ["#2e5e3e", "#275136", "#386c4a"]),
     "dockyard":     ("#e6ddcb", "#f4eedd", "#1d1a14", "#776d5c", "#cfc2a4", ["#2b4c9b", "#24458c", "#33579f"]),
     "observatory-dome": ("#101010", "#f2ecd9", "#171512", "#8f887a", "#3a3a36", ["#e8a33d", "#dd962c", "#f0ae4a"]),
+    "railway":      ("#e8e6df", "#f7f5ee", "#191b1e", "#6a6e73", "#cfccc0", ["#c8102e", "#a30d26", "#e03a2f"]),
+    "herbarium":    ("#f0ead8", "#faf5e6", "#2e2a1e", "#7d7460", "#d8cfb2", ["#5a6e3c", "#4c5e33", "#687c46"]),
+    "baggage":      ("#f4f2ec", "#ffffff", "#1b1d20", "#6d7178", "#d9d5c9", ["#e87722", "#d96a1a", "#f08333"]),
+    "arcade":       ("#14101f", "#1e1830", "#f2ecff", "#a79cc4", "#332a52", ["#ff2e88", "#e91e7a", "#ff4d9d"]),
+    "contour":      ("#ede6d2", "#f8f3e2", "#33302a", "#7c7462", "#d5c9a6", ["#8a5a2b", "#7a4f24", "#9c6a36"]),
+    "jobshop":      ("#f1ead9", "#fbf6e8", "#201c14", "#71685a", "#d9cfb4", ["#20509e", "#1a4385", "#2a5cab"]),
+    "aquarium":     ("#0e2a33", "#143845", "#eaf4f6", "#93b4bc", "#1f4d5c", ["#ffb703", "#f5a623", "#ffc233"]),
+    "bakery":       ("#f6efe0", "#fdf8ec", "#2c2114", "#85755e", "#e0d2b2", ["#b3541e", "#a34a18", "#c26228"]),
+    "loom":         ("#ece4d4", "#f7f1e2", "#2a2118", "#7d6f5c", "#d4c6a8", ["#7a2e3f", "#6b2837", "#8a3a4d"]),
+    "watchmaker":   ("#26241f", "#f0e9d8", "#1e1b14", "#8f8672", "#454033", ["#c9a227", "#b8911f", "#dab33a"]),
+    "ferry":        ("#e9eef0", "#ffffff", "#15222b", "#64757f", "#c9d4d9", ["#0e6e6e", "#0a5c5c", "#12807f"]),
+    "survey":       ("#f2eee1", "#fbf7ea", "#22201a", "#736c5c", "#d8d0ba", ["#d35400", "#bd4a00", "#e05f0a"]),
 }
 
 STATUS = {"ok": "#1e7a46", "warn": "#e8a33d", "critical": "#c1271b"}

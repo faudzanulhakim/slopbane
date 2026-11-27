@@ -221,6 +221,42 @@ def main():
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])
     check("project_audit runs", r.returncode == 0 and "Project audit" in r.stdout)
 
+    # 8. new detector rules probe (gradient-blob, tilted-mockup, trusted-by,
+    #    count-up-stats, placeholder-avatar) across Python + Rust
+    with tempfile.TemporaryDirectory() as td:
+        probe = os.path.join(td, "probe.html")
+        open(probe, "w").write(
+            '<html><body><div class="absolute rounded-full bg-purple-500 blur-3xl"></div>'
+            '<div style="perspective:1000px"><img class="rotate-[-6deg]"></div>'
+            "<p>Trusted by 500+ teams</p>"
+            '<span class="count-up" data-count="500">0</span>'
+            '<img src="https://i.pravatar.cc/80">'
+            "</body></html>")
+        want = {"gradient-blob", "tilted-mockup", "trusted-by",
+                "count-up-stats", "placeholder-avatar"}
+
+        def probe_ids(cmd):
+            r = run(cmd + ["--json", probe])
+            try:
+                data = json.loads(r.stdout)
+                return {f["rule"] for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return set()
+
+        py_ids = probe_ids([py, os.path.join(scripts, "slopbane.py")])
+        check("new rules probe (python)", want <= py_ids, ",".join(sorted(want - py_ids)))
+        rust_bin = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        if os.path.isfile(rust_bin):
+            rs_ids = probe_ids([rust_bin])
+            check("new rules probe (rust parity)", rs_ids == py_ids,
+                  ",".join(sorted(py_ids ^ rs_ids)))
+        # mode.py report smoke
+        proj = os.path.join(td, "proj")
+        os.makedirs(proj)
+        run([py, os.path.join(scripts, "mode.py"), "init", proj])
+        r = run([py, os.path.join(scripts, "mode.py"), "report", proj])
+        check("mode report", r.returncode == 0 and "gate report" in r.stdout)
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 

@@ -121,7 +121,7 @@ CHARACTERS = {
     "harden": ("The Stress Tester", "Stress Tester. Let us break it here so it does not break out there."),
     "audit": ("The Inspector", "Inspector. I report. I do not repair."),
     "critique": ("The Judge", "Judge. Criteria are on the table. Now we look."),
-    "detector": ("The Scanner", "Scanner running. 61 rules, no opinions."),
+    "detector": ("The Scanner", "Scanner running. 66 rules, no opinions."),
     "deep": ("The Analyst", "Analyst. Lines lie. Systems confess. Show me the tokens."),
     "zero": ("The Purist", "Purist. We loop until the fingerprints are gone. No suppressions count."),
     "clickthrough": ("The Walker", "Walker. I click everything, in every theme, at every size."),
@@ -308,6 +308,46 @@ def cmd_stop(args):
     print("resume anytime with: mode.py resume <project>")
 
 
+def cmd_report(args):
+    state = load(args.project)
+    lines = [
+        f"# slopbane gate report - {state['project']}",
+        "",
+        f"- kind: {state['kind']}",
+        f"- phase: {state['phase']} (mode {state['mode']}, {character_of(state['mode'])[0]})",
+        f"- status: {state['status']}",
+        "",
+        "## Choices",
+        "",
+    ]
+    if state["choices"]:
+        for c in state["choices"]:
+            tag = " (delegated)" if c.get("delegated") else ""
+            lines.append(f"- [{c['point']}] {c['pick']} {c.get('label', '')}{tag} @ {c['at']}")
+    else:
+        lines.append("- none recorded")
+    lines += ["", "## History", ""]
+    for h in state["history"]:
+        lines.append(f"- {h['at']} {h['phase']} / {h['mode']}")
+    lines += [
+        "",
+        "## Gate",
+        "",
+        "- detector: run scripts-rust/bin/slopbane (or Go/Python) and record score + blocking count",
+        "- deep scan: record vibe score and subscores",
+        "- visual verify: screenshot Judge rubric (references/visual-verify.md)",
+        "- verdict: PASS only with 0 blocking, vibe at or under threshold, Judge pass",
+        "",
+    ]
+    out = "\n".join(lines)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(out)
+        print(f"report written: {args.out}")
+    else:
+        print(out)
+
+
 def cmd_resume(args):
     state = load(args.project)
     state["status"] = "active"
@@ -361,6 +401,11 @@ def main():
     p = sub.add_parser("resume")
     p.add_argument("project")
     p.set_defaults(fn=cmd_resume)
+
+    p = sub.add_parser("report")
+    p.add_argument("project")
+    p.add_argument("--out")
+    p.set_defaults(fn=cmd_report)
 
     args = parser.parse_args()
     args.fn(args)

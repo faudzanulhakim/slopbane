@@ -205,6 +205,21 @@ RULES = [
      "div soup, layout built from divs instead of semantic elements"),
     ("inline-style", "code", "advisory", {".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"}, None,
      "inline style objects sprawl, no design system"),
+    ("gradient-blob", "ui", "purpose", UI_EXT,
+     r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()",
+     "blurred gradient blob behind the hero, decoration instead of content"),
+    ("tilted-mockup", "ui", "advisory", UI_EXT,
+     r"perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style",
+     "perspective-tilted product mockup, nobody screenshotted real software that way"),
+    ("trusted-by", "copy", "advisory", COPY_EXT,
+     r"trusted by|as seen (on|in)|featured in|powered by \d|backed by",
+     "borrowed-credibility strip, name real customers with permission or cut it"),
+    ("count-up-stats", "ui", "advisory", UI_EXT,
+     r"count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)",
+     "animated count-up stat, motion dressing up an unsourced number"),
+    ("placeholder-avatar", "ui", "advisory", UI_EXT,
+     r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar",
+     "generated placeholder avatar shipped as a real person"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}

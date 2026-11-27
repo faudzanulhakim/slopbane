@@ -40,7 +40,7 @@ Core UI rules and craft-floor checks, plus the borrowed-parts audit. Detector id
 ## Quality locks (UI)
 
 - Palette: at most 2 to 3 core colors plus 1 accent. Neutrals do not count.
-- Structure follows content, not the template order Hero, Features, Testimonials, FAQ, CTA, Footer. Remove sections that only fill a template. No automatic 3-step How It Works, no automatic 3 pricing tiers with the middle highlighted, no Trusted By bar by default, no 4-column template footer by default.
+- Structure follows content, not the template order Hero, Features, Testimonials, FAQ, CTA, Footer. Remove sections that only fill a template. No automatic 3-step How It Works, no automatic 3 pricing tiers with the middle highlighted, no borrowed-credibility bar by default, no 4-column template footer by default.
 - Section rhythm matches the RHYTHM dial. If RHYTHM is 3, sections visibly vary. If RHYTHM is 1, uniformity is a recorded choice.
 - Spacing is a scale, not a feeling: 4, 8, 12, 16, 24, 32, 48, 64px. Tight groups, generous separation.
 - Media carries dimensions (`img-no-size`): width and height or aspect ratio on every img, video and iframe, space reserved for late content, hero image never lazy, fetchpriority high, no render-blocking third-party script in head.

@@ -71,6 +71,11 @@ A finding is not done when it is understood. It is done when the code changed or
 - **useeffect-fetch**: add an AbortController (or the framework's data layer) so the fetch cancels on unmount and does not race itself.
 - **div-soup**: use semantic elements: header, nav, main, section, article, ul/li, button. Divs are for grouping when no element fits, not for everything.
 - **inline-style**: move repeated styles into classes or tokens. Inline objects are for genuinely dynamic values only.
+- **gradient-blob**: delete the blob. If the hero needs atmosphere, use the product's own material (a real screenshot, a drawn artifact, one flat brand surface) at full commitment.
+- **tilted-mockup**: show the product flat and straight-on, cropped like a real screenshot. Perspective is a render, not evidence.
+- **trusted-by**: name real customers with permission and what they bought, or cut the strip. Logos without permission are borrowed credibility.
+- **count-up-stats**: print the number with its source and date. If the number cannot be sourced, it does not ship, animated or not.
+- **placeholder-avatar**: use real photos with permission, initials from the actual name in the product's own type, or no avatar. Generated faces are fake people.
 
 ## Deep scan subscores
 

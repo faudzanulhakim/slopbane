@@ -13,7 +13,7 @@ An honest capability comparison against the three sources this skill synthesizes
 | Capability | anti-slop | upstream B | upstream C | slopbane |
 |---|---|---|---|---|
 | Direction round before building | Design Read + dials | Modes + PRODUCT/DESIGN | Product insight + ask-gate | All three combined, plus concept seeds |
-| Anti-convergence assignment | No | Yes (concept seed) | No | Yes, original 24-world catalog, deterministic |
+| Anti-convergence assignment | No | Yes (concept seed) | No | Yes, original 36-world catalog, deterministic |
 | Deterministic detector | No | Yes, via npx | No | Yes, offline Go binary + Python fallback |
 | Detector rules | 40 (judgment) | 62 stated / ~72 ids | None | 61 line rules + deep_scan analyzers |
 | UI tells | Yes | Yes | Yes | Yes |

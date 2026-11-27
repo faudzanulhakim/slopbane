@@ -336,6 +336,22 @@ def analyze_structure(texts):
             if ratio_div > 0.45 and len(tags) > 40:
                 score += 10
                 findings.append(f"{os.path.basename(path)}: div soup ({int(ratio_div*100)}% of tags are div, no semantic landmarks)")
+        # Gallery spacing: huge uniform section padding, sparse content.
+        pad_vals = []
+        for m in re.finditer(r"section[^{]*\{[^}]*padding\s*:\s*(\d+(?:\.\d+)?)(px|rem)", text, re.I):
+            v = float(m.group(1)) * (16 if m.group(2).lower() == "rem" else 1)
+            pad_vals.append(v)
+        if len(pad_vals) >= 3:
+            pad_vals.sort()
+            median_pad = pad_vals[len(pad_vals) // 2]
+            if median_pad >= 100:
+                score += 6
+                findings.append(f"{os.path.basename(path)}: gallery spacing (median section padding {int(median_pad)}px) - marketing air on a working surface")
+        # Flat background: many sections, one background color.
+        sec_bgs = re.findall(r"section[^{]*\{[^}]*background(?:-color)?\s*:\s*([^;}]+)", text, re.I)
+        if len(sec_bgs) >= 5 and len(set(b.strip().lower() for b in sec_bgs)) == 1:
+            score += 6
+            findings.append(f"{os.path.basename(path)}: flat background ({len(sec_bgs)} sections share one background) - no surface rhythm")
         sec_pads = re.findall(r"section[^{]*\{[^}]*padding\s*:\s*([^;}]+)", text, re.I)
         if len(sec_pads) >= 3:
             pad_counts = collections.Counter(p.strip() for p in sec_pads)

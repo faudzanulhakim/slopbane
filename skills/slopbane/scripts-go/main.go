@@ -140,6 +140,11 @@ var rules = []*Rule{
 	{"useeffect-fetch", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true}, "", "fetch inside useEffect with no abort or cleanup", nil, nil},
 	{"div-soup", "code", "advisory", uiExt, "", "div soup, layout built from divs instead of semantic elements", nil, nil},
 	{"inline-style", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}, "", "inline style objects sprawl, no design system", nil, nil},
+	{"gradient-blob", "ui", "purpose", uiExt, `(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()`, "blurred gradient blob behind the hero, decoration instead of content", nil, nil},
+	{"tilted-mockup", "ui", "advisory", uiExt, `perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style`, "perspective-tilted product mockup, nobody screenshotted real software that way", nil, nil},
+	{"trusted-by", "copy", "advisory", copyExt, `trusted by|as seen (on|in)|featured in|powered by \d|backed by`, "borrowed-credibility strip, name real customers with permission or cut it", nil, nil},
+	{"count-up-stats", "ui", "advisory", uiExt, `count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)`, "animated count-up stat, motion dressing up an unsourced number", nil, nil},
+	{"placeholder-avatar", "ui", "advisory", uiExt, `ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar`, "generated placeholder avatar shipped as a real person", nil, nil},
 }
 
 
@@ -230,6 +235,11 @@ var prefilterByID = map[string][]string{
 	"any-type":           {"any"},
 	"mock-in-prod":       {"mockdata", "fakedata", "dummydata", "sampledata", "placeholderdata", "hardcoded"},
 	"patch-script":       {".replace("},
+	"gradient-blob":      {"blur"},
+	"tilted-mockup":      {"perspective", "rotate", "skew", "transform-style"},
+	"trusted-by":         {"trusted by", "as seen", "featured in", "powered by", "backed by"},
+	"count-up-stats":     {"count", "counter"},
+	"placeholder-avatar": {"avatar", "pravatar", "dicebear", "robohash"},
 }
 
 func linePassesPrefilter(r *Rule, lower string) bool {
