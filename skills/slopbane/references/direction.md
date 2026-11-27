@@ -33,7 +33,7 @@ Models converge on the category default. Break that before writing code:
 
 1. Name the page this category always ships, and its predictable opposite. Both are the rut. Neither may be a candidate.
 2. List seven concrete visual systems from the audience world: artifacts, places, rituals, publications, notation systems, identity programs, data graphics, interfaces they read daily. Each gets one line on why it resonates and one line on how it looks (ground, main colors, type voices, one signature). Span at least three material families. Near duplicates count once.
-3. Turn the strongest material into three or four complete directions. Each direction states: name, palette (2 to 3 core colors plus 1 accent), type pairing with a reason, composition of the first viewport, signature detail, motion level, and honest risk.
+3. Turn the strongest material into three or four complete directions. Each direction states: name, palette (2 to 3 core colors plus 1 accent), type pairing with a reason, composition of the first viewport, signature detail, motion level, and honest risk. Every direction also names its identity layer per `references/freshness.md`: signature data treatment, material decision with its reason, and motion signature. A card without all three is not a direction, it is a palette.
 4. Present the directions. The user picks. If the user says just do it, pick one, say which and why in one line, and record the pick in the report.
 5. Write the pick into DESIGN.md (visual system) and PRODUCT.md (audience, job, constraints, real content sources). Later work reads those files instead of re-deciding.
 

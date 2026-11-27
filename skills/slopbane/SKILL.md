@@ -71,6 +71,7 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - `references/taste.md` the frontend judgment layer: one memorable decision, deletions as design, one dominant element, density contrast, type with a voice; five-question taste audit at visual verify (FAIL = P1 even with green scores)
 - `references/component-gallery.md` component-level grammar from component.gallery first (free, no account): extract behavior, never pixels, record borrowings in DESIGN.md; optional reference MCP as supplement only, anti-imitation rule
 - `references/fingerprint.md` the AI fingerprint catalog by layer (production leftovers, type, color incl. second-wave palettes, layout, motion, copy, code voice) with the de-fingerprint pass order and deploy checklist
+- `references/freshness.md` the identity layer above category grammar: signature data treatment, material decision, motion signature, anti-convergence vs the category flagship, freshness audit (FAIL = P1)
 - `scripts/ai_text_scan.py` AI-text-in-code removal worklist (report only): narration comments, commented-out code, emoji comments, placeholder identities, AI-voiced strings, banner comments, each with file, line and suggested action
 - `scripts/fingerprint_scan.py` one ranked AI-fingerprint report merging detector, deep scan and the AI-text worklist, sorted by visibility tier (production leftovers first)
 - `scripts-rust/wasm/slopbane.wasm` + `slopbane.js` the detector in the browser: `loadSlopbane(url)` then `scan(name, text)` returns the CLI `--json` shape (parity-tested)
