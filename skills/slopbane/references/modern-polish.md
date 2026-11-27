@@ -40,6 +40,23 @@ Category grammar makes a page recognizable. Polish makes it feel current instead
 - Controls look pressable: border or fill contrast against their surface, 32-36px height on consoles, cursor pointer.
 - Selected/active states are unmistakable (segmented control, active filter chip).
 
+## Anti-template placement
+
+- Tile size follows importance, not volume: one or two hero tiles (4-6 of 12 columns), feature tiles 3-4, metric cards 2-3, accent tiles 1-2. A uniform grid of identical boxes is the AI dashboard template; break it on purpose.
+- Separators over boxes: group with whitespace and hairlines first; reserve bordered panels for things that are truly separate instruments. Box-everything reads as a wireframe.
+- One dominant element per view. If everything is emphasized, nothing is.
+- Vary row heights by content: stat row short, trend row tall, table row as tall as its rows need.
+- Align to a 12-column grid so spans stay proportional (2/3/4/6/12), never arbitrary widths.
+
+## UI copy system (Operate surfaces)
+
+- Operator language: entity first, measurement second, unit always. "esxi-02 CPU 88% (batas 85%)" beats "CPU Usage: 88%".
+- Relative time for events ("19:55, 3 mnt lalu"), absolute time for checks.
+- Banned generic labels where a specific one fits: Overview, Details, Status Keseluruhan, Welcome, Dashboard (as a heading), Information, Summary. Name the thing: "Alert aktif", "Host ESXi", "Container berhenti".
+- Stat sublabels state consequence or cause, never restate the number.
+- Panel titles carry the question the panel answers, in the operator's words.
+- Buttons: verb + object ("Refresh data", "Unduh log"), never Submit/OK/Click here.
+
 ## The dated look (reject on sight)
 
 - Uneven card heights, ragged baselines, panels with different paddings.

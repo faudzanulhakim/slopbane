@@ -348,6 +348,27 @@ def analyze_structure(texts):
         if stamped >= 4:
             score += 12
             findings.append(f"{os.path.basename(path)}: stamped section headers ({stamped}x small label + h2 pattern) - one header template repeated, not composed per section")
+        # Uniform panel grid: many sibling panels with identical class+span.
+        panel_classes = re.findall(r"class=\"([^\"]*(?:panel|card|tile|widget)[^\"]*)\"", text, re.I)
+        if len(panel_classes) >= 8:
+            top_cls, top_n = collections.Counter(panel_classes).most_common(1)[0]
+            if top_n / len(panel_classes) >= 0.8:
+                score += 10
+                findings.append(f"{os.path.basename(path)}: uniform panel grid ({top_n} of {len(panel_classes)} panels share one class) - tile sizes ignore importance, the AI dashboard template")
+        # Box-everything: borders on nearly every container.
+        borders = len(re.findall(r"border\s*:\s*1px", text, re.I))
+        containers = len(re.findall(r"<(?:div|section|article|li)\b", text, re.I))
+        if borders >= 10 and containers and borders / max(containers, 1) > 0.35:
+            score += 8
+            findings.append(f"{os.path.basename(path)}: box-everything ({borders} 1px borders over {containers} containers) - separators and whitespace should group first")
+        # Generic UI labels in headings/labels.
+        generic_labels = ["overview", "details", "status keseluruhan", "welcome",
+                          "information", "summary", "dashboard", "general"]
+        heading_text = " ".join(re.findall(r"<h[1-4][^>]*>([^<]+)</h[1-4]>", text, re.I)).lower()
+        hits = [g for g in generic_labels if re.search(r"\b" + re.escape(g) + r"\b", heading_text)]
+        if len(hits) >= 2:
+            score += 8
+            findings.append(f"{os.path.basename(path)}: generic UI labels in headings ({', '.join(hits)}) - name the entity and measurement instead")
         skel_hash = hashlib.sha1(" ".join(t.lower() for t in tags[:400]).encode()).hexdigest()[:10]
         findings.append(f"{os.path.basename(path)}: skeleton fingerprint {skel_hash} ({len(tags)} tags, {len(kinds)} sections)")
     return clamp(score), findings

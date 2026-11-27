@@ -39,6 +39,7 @@ Grammar is not only layout order. It includes the visual system operators expect
 - Components: stat panels (one big number + threshold color + optional sparkline); time-series charts (trends over 1-6h); bar gauges with limit ticks; tables with status dots and color-coded cells; state timelines; log tail in mono.
 - Layout: toolbar (time range / refresh / filters) on top; status row; trends; detail tables; logs at the bottom.
 - Color: neutral greys carry the page; green/amber/red mean status only; one accent for interactive elements.
+- Shell anatomy (Grafana 11 / Datadog): slim left icon rail or sidebar nav; topbar with breadcrumb (folder / dashboard name), time-range picker, refresh control, filter variables; panel chrome = title left, small menu affordance on hover, transparent or lightly bordered panels; 12-column grid with varied panel spans (hero stat wide, trends mid, tables full) - never a uniform grid of identical boxes. Widget groups with their own headers. High-density mode on wide screens: two halves side by side instead of stretched panels.
 
 ### commerce / store (Baymard product-page research)
 

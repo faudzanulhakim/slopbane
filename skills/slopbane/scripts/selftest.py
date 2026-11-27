@@ -169,6 +169,15 @@ def main():
     except (json.JSONDecodeError, ValueError, KeyError):
         ok = False
     check("palette.py --category-first dashboard", ok)
+    with tempfile.TemporaryDirectory() as td:
+        probe = os.path.join(td, "probe.html")
+        panels = "".join(f'<div class="panel">x{i}</div>' for i in range(10))
+        open(probe, "w").write(
+            "<html><body><h1>Overview</h1><h2>Details</h2>"
+            f"<style>.panel{{border:1px solid #333}}</style>{panels}</body></html>")
+        r = run([py, os.path.join(scripts, "deep_scan.py"), probe])
+        check("deep_scan uniform grid + generic labels",
+              "uniform panel grid" in r.stdout and "generic UI labels" in r.stdout)
 
     # 7. project_audit runs
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])
