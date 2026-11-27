@@ -337,6 +337,8 @@ def main():
         except (ValueError, KeyError, TypeError):
             sheet_ok = False
         check("character_sheet generates a full sheet", sheet_ok, r.stdout[:120])
+        r = run([sys.executable, os.path.join(skill, "scripts", "icon_fetch.py"), "--help"])
+        check("icon_fetch CLI loads", r.returncode == 0 and "slugs" in r.stdout, r.stdout[:80])
         check("fingerprint rules probe (python)",
               {"scaffold-title", "scaffold-favicon", "missing-og-image", "serif-accent-word",
                "gradient-avatar", "secret-in-client", "numbered-name", "empty-test"} <= fp_ids,

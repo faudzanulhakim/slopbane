@@ -37,6 +37,13 @@ All custom assets share one style family decided in the direction: palette pulle
 4. Spot illustrations for the one or two sections that carry the story.
 5. Error and loading states in the same family.
 
+## Where icons come from (two routes, in order)
+
+1. **Draw your own family** — the default for interface glyphs and the product's own objects. Hand-authored SVG on the icon system below: one grid, one stroke, objects from the product world, one signature glyph at the identity points. The agent draws these itself; no dependency, no licence question, and the set is the product's fingerprint.
+2. **Fetch real brand marks** — only when a page names a real tool (a file card that says Google Docs carries the Google Docs icon). Never draw a look-alike, never a letter in a circle where a real mark exists. `scripts/icon_fetch.py --out <dir> <slugs>` pulls from pinned, openly licensed sources (full-colour logos and one-colour simple-icons, both CC0), writes the SVGs into the project and maintains `icons-credits.json`. Marks remain their owners' trademarks: nominative use only, name tools the product really works with, never imply endorsement, and carry the footer line "Product names and logos are trademarks of their owners". A brand in no permitted source gets named in type, never a drawn imitation.
+
+Forbidden routes: hotlinking random web images, scraping icon sites without a licence, AI-generated raster icons (blurry at 16px, inconsistent stroke), and mixing a stock library into a drawn family.
+
 ## Icon system (interface glyphs)
 
 Icons are the asset users see most; a mixed or stock set dates a product faster than any color choice.
