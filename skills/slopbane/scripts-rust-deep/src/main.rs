@@ -407,6 +407,18 @@ fn analyze_tokens(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::
             findings.push("familiar palette: purple-to-blue gradient (the stock SaaS look)".to_string());
         }
     }
+    // Second-wave tells: what agents produce when told to avoid the first wave.
+    let terracotta = ["#d97757", "#c96f4a", "#cc785c", "#d2691e", "#c2410c"].iter().any(|h| all_text_low.contains(h));
+    if cream && terracotta {
+        score += 15;
+        findings.push("familiar palette (wave 2): warm cream + terracotta accent (the 'less AI' default agents fall back to)".to_string());
+    }
+    let near_black = ["#0a0a0a", "#0d0d0d", "#111111", "#0f0f0f"].iter().any(|h| all_text_low.contains(h));
+    let acid = ["#a3e635", "#84cc16", "#bef264", "#d9f99d", "#65a30d"].iter().any(|h| all_text_low.contains(h));
+    if near_black && acid {
+        score += 15;
+        findings.push("familiar palette (wave 2): near-black + acid-green highlight (the second 'less AI' default)".to_string());
+    }
     let uniq_sizes: BTreeSet<String> = sizes.iter().map(|v| v.to_string()).collect();
     if !sizes.is_empty() && uniq_sizes.len() > 10 {
         score += 8;
@@ -817,12 +829,43 @@ fn js_analysis(path: &str, text: &str) -> (i64, Vec<String>) {
         score += 8;
         findings.push(format!("{base}: {inline_styles} inline style objects - no design system"));
     }
+    if !idents.is_empty() {
+        let verbose = idents
+            .iter()
+            .filter(|n| n.chars().count() > 26 || n.chars().filter(|c| c.is_ascii_uppercase()).count() >= 4)
+            .count();
+        let vratio = verbose as f64 / idents.len() as f64;
+        if vratio > 0.25 {
+            score += 10;
+            findings.push(format!("{base}: {}% dictionary-length identifiers - names written like legal contracts, not code", (vratio * 100.0) as i64));
+        }
+    }
     (clamp(score as f64), findings)
 }
+
+const LIB_JOBS: &[(&str, &[&str])] = &[
+    ("http client", &["axios", "got", "ky", "node-fetch", "superagent", "undici"]),
+    ("date library", &["moment", "dayjs", "date-fns", "luxon", "date-fns-tz"]),
+    ("state store", &["zustand", "redux", "@reduxjs/toolkit", "mobx", "jotai", "recoil"]),
+    ("css-in-js", &["styled-components", "@emotion/react", "@emotion/styled", "styled-jsx"]),
+];
 
 fn analyze_code(texts: &[(String, String)]) -> (i64, Vec<String>) {
     let mut findings = Vec::new();
     let mut scores: Vec<i64> = Vec::new();
+    let all_text = texts.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>().join("\n");
+    for (job, libs) in LIB_JOBS {
+        let found: Vec<&str> = libs
+            .iter()
+            .filter(|lib| {
+                rx(&format!(r#"(?:from|require\()\s*['"]{}['"]"#, regex::escape(lib))).is_match(&all_text)
+            })
+            .copied()
+            .collect();
+        if found.len() >= 2 {
+            findings.push(format!("same job, multiple libraries ({job}: {}) - every prompt session picked its own favorite", found.join(", ")));
+        }
+    }
     for (path, text) in texts {
         let ext = ext_of(path);
         if ext == ".py" {
@@ -842,7 +885,8 @@ fn analyze_code(texts: &[(String, String)]) -> (i64, Vec<String>) {
     } else {
         clamp(scores.iter().sum::<i64>() as f64 / scores.len() as f64)
     };
-    (avg, findings)
+    let lib_jobs = findings.iter().filter(|f| f.starts_with("same job, multiple libraries")).count() as i64;
+    (clamp((avg + 6 * lib_jobs) as f64), findings)
 }
 
 fn main() {

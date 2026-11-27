@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p bin
 cargo build --release
-cp target/release/slopbane bin/slopbane
+cp "${CARGO_TARGET_DIR:-target}/release/slopbane" bin/slopbane
 if [ "$1" = "--all" ]; then
   for t in x86_64-pc-windows-gnu aarch64-apple-darwin x86_64-apple-darwin; do
     if rustup target list --installed 2>/dev/null | grep -q "^$t$"; then

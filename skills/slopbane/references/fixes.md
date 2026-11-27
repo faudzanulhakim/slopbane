@@ -97,3 +97,35 @@ A finding is not done when it is understood. It is done when the code changed or
 3. Rerun both scanners. A round is done when the scores move; if a round does not move them, the fix was cosmetic, revisit the recipe.
 4. Stop at detector 0 blocking findings and deep vibe score at or under the gate threshold (default 40, or the project threshold in DESIGN.md), or after 5 rounds with the remaining findings justified one by one in the gate report.
 5. Never reach zero by suppression comments, baseline edits or deleting the check. Suppression is for a justified exception with a written reason, and it is reported.
+
+### scaffold-title
+
+Write the product's real title and meta description. This is the first line a source view shows; "Vite + React" announces nobody finished the job.
+
+### scaffold-favicon
+
+Ship the product's own mark (assets.md icon system). A framework bolt in the tab is a leftover, not a logo.
+
+### missing-og-image
+
+Add an og:image (1200x630) from the product's own visuals. Blank link previews read as unfinished.
+
+### secret-in-client
+
+Rotate the key first (it is public the moment it ships), then move the call server-side or behind a proxy. Never suppress this one.
+
+### empty-test
+
+Write the assertion the test name promises, or delete the test. Coverage costume is worse than no test: it lies.
+
+### numbered-name
+
+Rename by intent: `data2` becomes the thing it holds. If two values need numbers, the code wants a list or a clearer split.
+
+### serif-accent-word
+
+Either commit to a serif display face for the whole headline (with a written reason, typography.md) or drop the italic accent word. One borrowed italic in a sans page is the current generated hero move.
+
+### gradient-avatar
+
+Use real photos of real people, or no testimonials. Gradient initials are invented people with generated faces.

@@ -2,6 +2,9 @@
 # slopbane-disable placeholder-identity: probe fixtures below ship fake identities on purpose
 # slopbane-disable ai-comment: probe fixtures below contain narration comments on purpose
 # slopbane-disable emoji-comment: probe fixtures below contain an emoji comment on purpose
+# slopbane-disable secret-in-client: probe fixtures below contain a fake live key on purpose
+# slopbane-disable numbered-name: probe fixtures below contain numbered names on purpose
+# slopbane-disable empty-test: probe fixtures below contain an empty test on purpose
 # slopbane-disable console-log: the WASM parity probe prints via console.log on purpose
 """selftest.py - verify a slopbane install end to end (stdlib only).
 
@@ -283,6 +286,41 @@ def main():
         r = run([py, os.path.join(scripts, "ai_text_scan.py"), code_probe])
         check("ai_text_scan worklist",
               r.returncode == 2 and "ai-comment" in r.stdout and "commented-code" in r.stdout)
+        # fingerprint rules probe + ranked report
+        fp_probe = os.path.join(td, "fp.html")
+        with open(fp_probe, "w") as f:
+            f.write('<html><head><title>Vite + React</title>'
+                    '<link rel="icon" href="/vite.svg"></head><body>'
+                    '<h1>Build <span class="italic font-serif">faster</span></h1>'
+                    '<div class="avatar bg-gradient-to-br from-violet-500">JD</div>'
+                    '</body></html>')
+        fp_code = os.path.join(td, "fp.ts")
+        with open(fp_code, "w") as f:
+            f.write('const key = "sk_live_51H7example";\n'
+                    'function handleClick2() { return data2; }\n'
+                    'test("works", () => { expect(true).toBe(true); });\n')
+        r = run(det + ["--json", fp_probe, fp_code])
+        try:
+            fp_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+        except (ValueError, KeyError, TypeError):
+            fp_ids = set()
+        check("fingerprint rules probe (python)",
+              {"scaffold-title", "scaffold-favicon", "missing-og-image", "serif-accent-word",
+               "gradient-avatar", "secret-in-client", "numbered-name", "empty-test"} <= fp_ids,
+              ",".join(sorted(fp_ids)))
+        rust_bin = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        if os.path.isfile(rust_bin):
+            r = run([rust_bin, "--json", fp_probe, fp_code])
+            try:
+                fr_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+            except (ValueError, KeyError, TypeError):
+                fr_ids = set()
+            check("fingerprint rules probe (rust parity)", fr_ids == fp_ids,
+                  ",".join(sorted(fr_ids)))
+        r = run([py, os.path.join(scripts, "fingerprint_scan.py"), fp_probe])
+        check("fingerprint_scan ranked report",
+              "Tier 1: production leftovers" in r.stdout and "scaffold-title" in r.stdout,
+              r.stdout[:200] + r.stderr[:200])
 
     # 9. Rust deep port parity (subscores on the vibe sample)
     deep_bin = os.path.join(skill, "scripts-rust-deep", "bin", "slopbane-deep")

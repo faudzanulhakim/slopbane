@@ -228,6 +228,16 @@ def analyze_tokens(texts):
             re.search(r"gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)", all_text_low):
         score += 15
         findings.append("familiar palette: purple-to-blue gradient (the stock SaaS look)")
+    # Second-wave tells: what agents produce when told to avoid the first wave.
+    terracotta = any(h in all_text_low for h in ("#d97757", "#c96f4a", "#cc785c", "#d2691e", "#c2410c"))
+    if cream and terracotta:
+        score += 15
+        findings.append("familiar palette (wave 2): warm cream + terracotta accent (the 'less AI' default agents fall back to)")
+    near_black = any(h in all_text_low for h in ("#0a0a0a", "#0d0d0d", "#111111", "#0f0f0f"))
+    acid = any(h in all_text_low for h in ("#a3e635", "#84cc16", "#bef264", "#d9f99d", "#65a30d"))
+    if near_black and acid:
+        score += 15
+        findings.append("familiar palette (wave 2): near-black + acid-green highlight (the second 'less AI' default)")
     if sizes:
         uniq_sizes = sorted(set(sizes))
         if len(uniq_sizes) > 10:
@@ -538,6 +548,16 @@ def py_analysis(path, text):
     if dead and len(funcs) > 2:
         score += min(12, 3 * len(dead))
         findings.append(f"{os.path.basename(path)}: possibly dead defs never called in file: {', '.join(dead[:5])}")
+    if names:
+        verbose = sum(1 for n in names if n.count("_") >= 3 or len(n) > 26)
+        vratio = verbose / len(names)
+        if vratio > 0.25:
+            score += 10
+            findings.append(f"{os.path.basename(path)}: {int(vratio*100)}% dictionary-length identifiers - names written like legal contracts, not code")
+    tries = sum(1 for node in ast.walk(tree) if isinstance(node, ast.Try))
+    if funcs and tries > len(funcs):
+        score += 8
+        findings.append(f"{os.path.basename(path)}: defensive boilerplate ({tries} try blocks for {len(funcs)} functions) - enterprise wrapping on every helper")
     return clamp(score), findings
 
 
@@ -572,12 +592,31 @@ def js_analysis(path, text):
     if inline_styles >= 6:
         score += 8
         findings.append(f"{base}: {inline_styles} inline style objects - no design system")
+    if idents:
+        verbose = sum(1 for n in idents if len(n) > 26 or len(re.findall(r"[A-Z]", n)) >= 4)
+        vratio = verbose / len(idents)
+        if vratio > 0.25:
+            score += 10
+            findings.append(f"{base}: {int(vratio*100)}% dictionary-length identifiers - names written like legal contracts, not code")
     return clamp(score), findings
+
+
+LIB_JOBS = {
+    "http client": ["axios", "got", "ky", "node-fetch", "superagent", "undici"],
+    "date library": ["moment", "dayjs", "date-fns", "luxon", "date-fns-tz"],
+    "state store": ["zustand", "redux", "@reduxjs/toolkit", "mobx", "jotai", "recoil"],
+    "css-in-js": ["styled-components", "@emotion/react", "@emotion/styled", "styled-jsx"],
+}
 
 
 def analyze_code(texts):
     findings = []
     scores = []
+    all_text = "\n".join(t for _, t in texts)
+    for job, libs in LIB_JOBS.items():
+        found = [lib for lib in libs if re.search(r"(?:from|require\()\s*['\"]" + re.escape(lib) + r"['\"]", all_text)]
+        if len(found) >= 2:
+            findings.append(f"same job, multiple libraries ({job}: {', '.join(found)}) - every prompt session picked its own favorite")
     for path, text in texts:
         ext = os.path.splitext(path)[1].lower()
         if ext == ".py":
@@ -589,7 +628,9 @@ def analyze_code(texts):
         if s or f:
             scores.append(s)
             findings += f
-    return (clamp(sum(scores) / len(scores)) if scores else 0), findings
+    lib_jobs = sum(1 for f in findings if f.startswith("same job, multiple libraries"))
+    base = clamp(sum(scores) / len(scores)) if scores else 0
+    return clamp(base + 6 * lib_jobs), findings
 
 
 # Shot
