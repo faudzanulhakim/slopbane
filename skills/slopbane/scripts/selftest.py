@@ -183,6 +183,16 @@ def main():
         open(probe2, "w").write(f"<html><body>{lines}</body></html>")
         r = run([py, os.path.join(scripts, "deep_scan.py"), probe2])
         check("deep_scan chart monoculture", "chart monoculture" in r.stdout)
+        probe3 = os.path.join(td, "probe3.html")
+        open(probe3, "w").write(
+            "<html><body><nav><a>🏠 Home</a><a>⚙ Settings</a></nav>"
+            '<svg stroke-width="1"><path d="M0 0"/></svg>'
+            '<svg stroke-width="2"><path d="M0 0"/></svg>'
+            '<svg stroke-width="3"><path d="M0 0"/></svg>'
+            '<svg stroke-width="1.5"><path d="M0 0"/></svg></body></html>')
+        r = run([py, os.path.join(scripts, "deep_scan.py"), probe3])
+        check("deep_scan emoji icons + mixed strokes",
+              "emoji as icons" in r.stdout and "mixed icon stroke" in r.stdout)
 
     # 7. project_audit runs
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])

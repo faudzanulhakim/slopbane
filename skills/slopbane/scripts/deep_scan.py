@@ -373,6 +373,18 @@ def analyze_structure(texts):
             if top_n / total_charts >= 0.85:
                 score += 8
                 findings.append(f"{os.path.basename(path)}: chart monoculture ({top_n} of {total_charts} chart marks are '{top_kind}') - pick the encoding per data shape")
+        # Emoji used as interface icons (in nav/buttons/headings).
+        emoji_rx = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+        ui_chunks = re.findall(r"<(?:nav|button|a|h[1-4])\b[^>]*>(.*?)</(?:nav|button|a|h[1-4])>", text, re.I | re.S)
+        emoji_icons = sum(len(emoji_rx.findall(c)) for c in ui_chunks)
+        if emoji_icons >= 2:
+            score += 8
+            findings.append(f"{os.path.basename(path)}: emoji as icons ({emoji_icons} in nav/buttons/headings) - draw one SVG icon family instead")
+        # Mixed SVG stroke widths in inline icons.
+        strokes = re.findall(r"stroke-width\s*[:=]\s*\"?([0-9.]+)", text, re.I)
+        if len(strokes) >= 4 and len(set(strokes)) >= 3:
+            score += 6
+            findings.append(f"{os.path.basename(path)}: mixed icon stroke widths ({', '.join(sorted(set(strokes)))}) - one set, one stroke weight")
         # Generic UI labels in headings/labels.
         generic_labels = ["overview", "details", "status keseluruhan", "welcome",
                           "information", "summary", "dashboard", "general"]

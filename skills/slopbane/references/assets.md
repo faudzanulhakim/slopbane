@@ -37,6 +37,17 @@ All custom assets share one style family decided in the direction: palette pulle
 4. Spot illustrations for the one or two sections that carry the story.
 5. Error and loading states in the same family.
 
+## Icon system (interface glyphs)
+
+Icons are the asset users see most; a mixed or stock set dates a product faster than any color choice.
+
+- One grid, one stroke: 24x24 viewBox, 20x20 live area (2px padding for optical overshoot), stroke-width 2 (1.5 for a lighter set), round caps and joins, `stroke="currentColor"`, `fill="none"`. Never mix stroke weights inside one set; compensate optically with size and position, not stroke.
+- Keylines: circle 20px diameter, square 18px (circles read smaller than squares at equal size). Optical corrections: right-pointing triangles shift ~1px right of mathematical center; dense icons get more internal whitespace, not thinner strokes.
+- Sizes drawn per grid: 16px inline (1.5px stroke), 20px compact UI, 24px standard, 32px nav/feature. Scaling a 24px icon to 16px via CSS blurs the stroke; draw or use the 16px variant.
+- Icon + text: `inline-flex`, `align-items: center`, gap 6-8px, icon height 1.25em. Icon-only buttons get `aria-label`; decorative icons get `aria-hidden="true"`.
+- Forbidden as interface assets: emoji as icons, letter-in-rounded-box logos, mixed icon libraries, generic stock glyphs where the product has its own objects (draw the object: a server rack, a container box, a bell - specific, not abstract).
+- Status is a 6px dot plus text, not a colored badge farm. One accent color carries selection and primary actions; status colors mean status only.
+
 ## Honesty
 
 - Never draw a look-alike of a real logo. Never use a photo of another business room, product or people as the client own.

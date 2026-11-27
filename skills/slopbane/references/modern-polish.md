@@ -40,6 +40,18 @@ Category grammar makes a page recognizable. Polish makes it feel current instead
 - Controls look pressable: border or fill contrast against their surface, 32-36px height on consoles, cursor pointer.
 - Selected/active states are unmistakable (segmented control, active filter chip).
 
+## Tidiness (the Linear discipline)
+
+Dense reads tidy when every element obeys the same quiet rules; dense reads messy when they do not.
+
+- Everything on a 4px grid: spacing, row heights (32-36px for list rows), control heights (28-32px), icon boxes (16px, optically centered). If a value is not a multiple of 4, it is a mistake or a documented optical correction.
+- Numbers right-aligned, tabular figures, one decimal policy per column.
+- Borders are 1px at low opacity (white 8% on dark, black 8% on light); depth comes from surface steps, never drop shadows on panels.
+- Hierarchy by weight and size, not by boxes: regular text does most work, medium marks labels and titles, one accent color for selection and primary action only.
+- Metadata sits next to the object it describes; status dot + text beats badge rows.
+- Transitions 80-150ms, color/opacity only, no overshoot. Pressed state: scale 0.97 or a darker surface step.
+- Tidiness scan before the gate: zoom the screenshot to 200% and check every gap, baseline and icon box. One ragged edge is a P1; three are a P0.
+
 ## Anti-template placement
 
 - Tile size follows importance, not volume: one or two hero tiles (4-6 of 12 columns), feature tiles 3-4, metric cards 2-3, accent tiles 1-2. A uniform grid of identical boxes is the AI dashboard template; break it on purpose.
