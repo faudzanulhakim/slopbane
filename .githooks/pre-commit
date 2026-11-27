@@ -1,0 +1,31 @@
+#!/bin/sh
+# Slopbane pre-commit gate (no framework needed).
+# Install: cp templates/githooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# Or: git config core.hooksPath templates/githooks
+# Runs the detector on staged files only; exit 2 blocks the commit.
+# Bypass once with: git commit --no-verify (justify it in the PR).
+set -e
+
+SKILL_DIR="${SLOPBANE_DIR:-}"
+if [ -z "$SKILL_DIR" ]; then
+  for d in "$HOME/.config/opencode/skills/slopbane" "$HOME/.claude/skills/slopbane" \
+           "$HOME/.agents/skills/slopbane" "./.slopbane-skill" "./skills/slopbane"; do
+    [ -d "$d" ] && SKILL_DIR="$d" && break
+  done
+fi
+if [ -z "$SKILL_DIR" ]; then
+  echo "slopbane: skill not found; set SLOPBANE_DIR. Skipping gate." >&2
+  exit 0
+fi
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(html?|jsx?|tsx?|vue|svelte|css|scss|md|py)$' || true)
+[ -z "$STAGED" ] && exit 0
+
+DET=""
+[ -x "$SKILL_DIR/scripts-rust/bin/slopbane" ] && DET="$SKILL_DIR/scripts-rust/bin/slopbane"
+[ -z "$DET" ] && [ -x "$SKILL_DIR/scripts-go/bin/slopbane" ] && DET="$SKILL_DIR/scripts-go/bin/slopbane"
+[ -z "$DET" ] && DET="python3 $SKILL_DIR/scripts/slopbane.py"
+
+echo "slopbane: scanning staged files..."
+# shellcheck disable=SC2086
+$DET $STAGED

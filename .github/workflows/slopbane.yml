@@ -1,0 +1,49 @@
+# Slopbane gate: detector + deep scan on every push and pull request.
+# Copy to .github/workflows/slopbane.yml in your project.
+# Adjust: FAIL_OVER (deep vibe threshold), SCAN_PATHS, and the baseline
+# file if you adopt the gate on a legacy project (only new findings fail).
+name: slopbane
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  FAIL_OVER: "40"
+  SCAN_PATHS: "."
+  BASELINE: ".slopbane-baseline.json"
+
+jobs:
+  slopbane:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch slopbane
+        run: |
+          curl -fsSL -o slopbane.zip https://github.com/faudzanulhakim/slopbane/releases/download/v1.0.0/slopbane.zip
+          unzip -q slopbane.zip
+          chmod +x slopbane/skills/slopbane/scripts-rust/bin/slopbane slopbane/skills/slopbane/scripts-rust-deep/bin/slopbane-deep || true
+
+      - name: Detector (84 rules, SARIF to code scanning)
+        run: |
+          DET=slopbane/skills/slopbane/scripts-rust/bin/slopbane
+          EXTRA=""
+          [ -n "$BASELINE" ] && EXTRA="--baseline $BASELINE"
+          $DET --sarif $EXTRA $SCAN_PATHS > slopbane.sarif || true
+          $DET $EXTRA $SCAN_PATHS
+
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: slopbane.sarif
+          category: slopbane
+
+      - name: Deep scan (tokens, skeleton, copy, code)
+        run: |
+          python3 slopbane/skills/slopbane/scripts/deep_scan.py --fail-over "$FAIL_OVER" $SCAN_PATHS
