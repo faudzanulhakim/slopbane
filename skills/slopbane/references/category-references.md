@@ -17,9 +17,52 @@ Name the surface kind in the Design Read before anything else:
 ## The research procedure (before the seed round)
 
 1. Search the web for the category's real tools and design write-ups. Use queries like "<category> dashboard design best practices", "<leading tool> UI", "<category> UI examples". Pinterest/Dribbble/Behance are allowed for visual range; product docs plus engineering blogs (Grafana, Datadog, Portainer, vSphere) are the authority for grammar.
-2. Collect 3 to 5 references. For each, extract in writing: layout skeleton (what sits where), density (how much per screen), status semantics (which colors mean ok/warn/critical, and nothing else), type scale, component anatomy (panel/table/meter/filter), plus the one mechanism that makes the tool fast to read.
+2. Collect 3 to 5 references. For each, extract in writing: layout skeleton (what sits where); density (how much per screen); status semantics (which colors mean ok/warn/critical, and nothing else); type scale; component anatomy (panel/table/meter/filter); plus the one mechanism that makes the tool fast to read.
 3. Record the extraction in DESIGN.md under "Category references": reference name, what was taken (grammar), what was NOT taken (their look, their brand). References set the craft bar and the grammar, never the clothes. Never clone a named product's overall look unless the user explicitly asks.
-4. Run the seed round after, with the category grammar as a constraint: challengers supply form and surface language; the category supplies layout, density, and semantics. For Operate surfaces, reject any direction that breaks the five-second rule (the top of the screen must answer the surface's main question).
+4. Run the seed round after, with the category grammar as a constraint: challengers supply form and surface language; the category supplies layout plus density plus semantics. For Operate surfaces, reject any direction that breaks the five-second rule (the top of the screen must answer the surface's main question).
+
+## The category-first rule (Operate surfaces)
+
+Grammar is not only layout order. It includes the visual system operators expect: theme (dark or light) plus density plus type class plus chart types plus panel anatomy. On Operate surfaces the category visual grammar outranks the seed world:
+
+- The category decides: theme darkness / density / type class (sans for consoles, never display serif) / chart and panel types / status semantics / table anatomy.
+- The seed world supplies only naming plus label style, one accent hue, and micro-details (a tick style, a label format). It never supplies the ground or the type class or the density when those fight the category.
+- Generate color with `palette.py --category-first --surface <surface>`: ground, surface, ink, muted and line come from the category profile; the world supplies the accent only.
+- A direction whose screenshot could not be mistaken for the category's real tools is rejected before code. Field lesson (2026-11-27): a monitoring page built on cream apothecary paper with serif headings passed every detector and still read as wrong, because real consoles are dark and dense and sans and chart-first. The world was a costume; the category is the usability.
+
+## Category visual profiles (researched 2026-11-27)
+
+### dashboard / monitoring / admin (Grafana, Datadog, Portainer, vSphere)
+
+- Theme: dark console (near-black blue-grey ground, slightly lighter panels, thin low-contrast borders). Light theme exists but dark is the operator default for always-on screens.
+- Density: high. 12-14px sans, tabular numerals, many panels per screen, small panel titles.
+- Components: stat panels (one big number + threshold color + optional sparkline); time-series charts (trends over 1-6h); bar gauges with limit ticks; tables with status dots and color-coded cells; state timelines; log tail in mono.
+- Layout: toolbar (time range / refresh / filters) on top; status row; trends; detail tables; logs at the bottom.
+- Color: neutral greys carry the page; green/amber/red mean status only; one accent for interactive elements.
+
+### commerce / store (Baymard product-page research)
+
+- Above the fold answers in one screen: product title; gallery (large, swipeable, 5+ images); price (plain, full, next to CTA); variant buttons (not dropdowns); Add to Cart; one trust signal.
+- Buy box: price plus variants plus delivery/returns info beside the CTA; trust cues under the button. Sticky Add to Cart bar on mobile.
+- Below: accordions for details/specs; reviews with counts; related products.
+- Theme: light, product-first, generous white space around the gallery; brand color concentrated on the CTA and price, not spread over chrome.
+- Type: one clean sans; price larger than body; never hide price behind interaction.
+
+### docs / article / blog (editorial typography practice)
+
+- One centered reading column: 45-75 characters per line (about 65ch, 620-720px), left-aligned text inside it.
+- Body 16-18px, line-height 1.5-1.7; serif or readable sans body; clear heading scale for skimming.
+- Hierarchy stack: section label; headline; deck (one-line summary); byline/dateline muted; body; pull quotes from real text only; captions muted.
+- Images and code may break out wider than the column on purpose; prose never does.
+- Navigation: table of contents or section nav; search; prev/next; code blocks with copy affordance.
+
+### landing / marketing (Persuade)
+
+- Category scan only, to avoid accidental clones. Anti-convergence leads: the seed world supplies ground, type, palette and signature. Five-second rule applies to the offer, not to operability.
+
+### tool / app (Operate/Experience)
+
+- The core task flow follows the category's proven flow (editor / generator / tracker conventions); character lives in empty states plus microcopy plus one signature mechanism. Density matches the task: creation tools breathe, management tools pack.
 
 ## Worked example: monitoring dashboards
 
@@ -32,8 +75,8 @@ From Grafana/Portainer practice (researched 2026-11-27):
 - Variables/filters (environment, service, instance) so one view covers the fleet.
 - Portainer pattern: environment cards with counts, container list with status and quick actions, resource graphs per container.
 
-A slopbane monitoring page takes this grammar (status row, RED/USE rows, threshold semantics, filters) and applies its own surface language inside it (its palette from the audience world, its type, one signature mechanism). It never replaces the grammar with a costume.
+A slopbane monitoring page takes this grammar (status row, RED/USE rows, threshold semantics, filters) and the category visual profile (dark console, dense sans, stat panels, time-series, tables), then applies its own surface language inside it (accent hue and label style from the audience world, one signature mechanism). It never replaces the grammar or the visual profile with a costume.
 
 ## Recording
 
-The gate report names: surface kind, references consulted (3-5, with what grammar was taken from each), and the category-competence check from visual-verify.md. "No references needed" is only acceptable for Persuade surfaces, and even there one category scan prevents accidental clones.
+The gate report names the surface kind; the references consulted (3-5, with what grammar was taken from each); and the category-competence check from visual-verify.md. "No references needed" is only acceptable for Persuade surfaces, and even there one category scan prevents accidental clones.

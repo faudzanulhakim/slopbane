@@ -160,6 +160,15 @@ def main():
     except (json.JSONDecodeError, ValueError):
         ok = False
     check("project_profile surface guess", ok)
+    r = run([py, os.path.join(scripts, "palette.py"), "--world", "apothecary",
+             "--seed", "selftest", "--surface", "dashboard",
+             "--category-first", "--json"])
+    try:
+        d = json.loads(r.stdout)
+        ok = d["palette"]["ground"] == "#0b0e14" and "ok" in d["palette"]
+    except (json.JSONDecodeError, ValueError, KeyError):
+        ok = False
+    check("palette.py --category-first dashboard", ok)
 
     # 7. project_audit runs
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])

@@ -24,6 +24,7 @@ The line detector and deep_scan measure fingerprints in code. They cannot see th
 - **Affordances**: does every control look like what it does (buttons look pressable, accordions show an open indicator, links are distinguishable)? Dead-looking controls fail even when they work.
 - **Mobile composition**: does the phone layout recompose (gutters intact, header slim, prices aligned), or does it just stack the desktop blocks?
 - **Category competence** (Operate and Read surfaces): would a user of this category recognize how to operate it in five seconds? Does the top of the screen answer the surface's main question (healthy or not, what changed, where is the limit)? Are status colors used only as semantics? A beautiful tool that breaks category grammar fails this item as P0.
+- **Screenshot similarity** (Operate surfaces): put the screenshot next to the category references from DESIGN.md. Could this page be mistaken for the category's real tools at a glance (theme darkness, density, type class, panel and chart types)? If it reads as a different kind of product wearing the category's data, that is a P0, however clean the detector score. Field lesson: a cream serif monitoring page passed every check except this one.
 
 ## Familiar looks (reject on sight, they are templates now)
 

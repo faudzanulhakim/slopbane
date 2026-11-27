@@ -53,6 +53,21 @@ WORLD_PALETTES = {
 
 STATUS = {"ok": "#1e7a46", "warn": "#e8a33d", "critical": "#c1271b"}
 
+# Category visual profiles (references/category-references.md). With
+# --category-first the category owns ground/surface/ink/muted/line and
+# the world supplies only the accent. Landing has no profile: the world
+# leads there.
+CATEGORY_PROFILES = {
+    "dashboard": {"ground": "#0b0e14", "surface": "#12161f", "ink": "#d7dde8",
+                  "muted": "#8b94a7", "line": "#232a38"},
+    "commerce": {"ground": "#ffffff", "surface": "#f7f7f5", "ink": "#16181d",
+                 "muted": "#6b7280", "line": "#e5e7eb"},
+    "docs": {"ground": "#fdfdfb", "surface": "#ffffff", "ink": "#1a1a18",
+             "muted": "#6b675f", "line": "#e3e0d8"},
+    "tool": {"ground": "#f4f5f7", "surface": "#ffffff", "ink": "#14181f",
+             "muted": "#68707d", "line": "#dde1e8"},
+}
+
 FAMILIAR = [
     ("paper/ink/red", {"#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"},
      {"#1a1a18", "#111111", "#171717", "#1a1a1a", "#000000"},
@@ -93,12 +108,14 @@ def adjust_for_contrast(fg, bg, target=4.5):
     return "#%02x%02x%02x" % (r, g, b)
 
 
-def build(world, seed, surface):
+def build(world, seed, surface, category_first=False):
     ground, surface_c, ink, muted, line, accents = WORLD_PALETTES[world]
     digest = hashlib.sha256(f"{seed}|{world}".encode()).hexdigest()
     accent = accents[int(digest[:2], 16) % len(accents)]
     pal = {"ground": ground, "surface": surface_c, "ink": ink,
            "muted": muted, "line": line, "accent": accent}
+    if category_first and surface in CATEGORY_PROFILES:
+        pal.update(CATEGORY_PROFILES[surface])
     if surface in ("dashboard", "tool"):
         pal.update(STATUS)
     # Contrast enforcement: ink reads on surface; text on ground is its
@@ -144,6 +161,8 @@ def main():
     ap.add_argument("--seed", default="project")
     ap.add_argument("--surface", default="landing",
                     choices=["landing", "dashboard", "commerce", "docs", "tool"])
+    ap.add_argument("--category-first", action="store_true",
+                    help="category profile owns ground/surface/ink; world supplies accent only")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -156,7 +175,11 @@ def main():
         print("error: --world is required (or use --list)", file=sys.stderr)
         return 1
 
-    pal, pairs, notes = build(args.world, args.seed, args.surface)
+    pal, pairs, notes = build(args.world, args.seed, args.surface,
+                              category_first=args.category_first)
+    if args.category_first and args.surface not in CATEGORY_PROFILES:
+        notes.append(f"no category profile for surface '{args.surface}'; "
+                     "world palette used as-is")
     if args.json:
         print(json.dumps({"world": args.world, "seed": args.seed,
                           "surface": args.surface, "palette": pal,
