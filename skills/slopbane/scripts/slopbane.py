@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # slopbane-disable mock-in-prod: this file defines the detection patterns, it ships no mock data
+# slopbane-disable lorem: the lorem rule's own pattern and message live in this file
 """slopbane.py - deterministic anti-slop scanner (stdlib only, no network).
 
 Scans UI, code and copy for AI-template tells. It flags patterns, it does
