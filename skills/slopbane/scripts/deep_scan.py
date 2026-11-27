@@ -373,6 +373,11 @@ def analyze_structure(texts):
             if top_n / total_charts >= 0.85:
                 score += 8
                 findings.append(f"{os.path.basename(path)}: chart monoculture ({top_n} of {total_charts} chart marks are '{top_kind}') - pick the encoding per data shape")
+        # Type scale sprawl: too many distinct font sizes in one file.
+        sizes = set(re.findall(r"font-size\s*:\s*([0-9.]+(?:px|rem|em))", text, re.I))
+        if len(sizes) >= 9:
+            score += 6
+            findings.append(f"{os.path.basename(path)}: type scale sprawl ({len(sizes)} distinct font sizes) - one ladder of at most 7 steps")
         # Emoji used as interface icons (in nav/buttons/headings).
         emoji_rx = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
         ui_chunks = re.findall(r"<(?:nav|button|a|h[1-4])\b[^>]*>(.*?)</(?:nav|button|a|h[1-4])>", text, re.I | re.S)

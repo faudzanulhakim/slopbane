@@ -2,6 +2,16 @@
 
 Refinement versus redesign semantics, world replacement, the eight-step unslop workflow, borrowed-parts audit, and After mode. Use this file when the project already ships and the job is to change how it looks and reads without breaking what it does.
 
+## Slop severity tiers (decide the intervention from evidence)
+
+Run the detector and deep_scan first, then act by tier. The tier is recorded in the session; skipping tiers needs a written reason.
+
+- **Tier 0 - clean** (detector 0 blocking, deep vibe <= 15, visual verify passes): no redesign. Report and stop; do not churn a working page.
+- **Tier 1 - polish** (findings are quality/advisory only, grammar and bones sound): tidiness + microcopy pass in place. Same layout, same content.
+- **Tier 2 - repair** (purpose-gate findings, broken category grammar in spots, stock pairing or familiar palette): typeset + layout repair on the existing bones. Content and routes preserved; components rebuilt where they fail.
+- **Tier 3 - drastic** (hard-gate findings, deep vibe > 40, or the screenshot fails category similarity): full replace-direction redesign. Keep content, data and working functions; replace shell, type, palette and composition. A Tier 3 verdict is shown to the user with the evidence before rebuilding.
+- Continuation rule: an existing project is never restarted from zero by default. Inventory first, preserve what works, and let the tier decide how much changes.
+
 ## First decision: preserve or replace
 
 - Refinement preserves. The incumbent identity, behavior, copy and everything outside the named scope stay. Work is polish, harden, clarify, adapt on the existing world. Ask before replacing factual copy or adding claims.

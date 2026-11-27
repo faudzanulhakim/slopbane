@@ -39,6 +39,16 @@ Color comes from the audience world's objects, never from the category default. 
 
 palette.py flags the first combo automatically; the rest are judged in visual verify.
 
+## Contrast hierarchy (not flat, not template)
+
+Accessibility contrast (4.5:1 body, 3:1 large/UI) is the floor, not the design. Flat contrast - everything at the same emphasis - is its own template tell. Build three deliberate levels:
+
+- **High**: the one dominant element per view (verdict, price, headline). Brightest text on darkest ground or the reverse; accent fill allowed here only.
+- **Medium**: working content (body text, table values, panel titles). Full text color on surface.
+- **Low**: metadata, captions, units, timestamps. Muted color, smaller size, never below 4.5:1 for anything the user must read to act.
+- Status colors sit outside the hierarchy: they mean state, never emphasis. An accent used for decoration at three levels is noise.
+- Check the render in grayscale: if the hierarchy survives without color, the contrast system works. If everything merges, the levels are flat.
+
 ## Fitting color to the project
 
 - Mood keywords from the profile bend the world choice, not the hex values: a calm product in a loud world takes the register down (safer), it does not recolor the world grey.

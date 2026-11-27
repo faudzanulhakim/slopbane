@@ -16,6 +16,14 @@ Name the surface kind in the Design Read before anything else:
 
 ## The research procedure (before the seed round)
 
+Use several source kinds, not one search. Each kind answers a different question:
+
+- **Product docs and engineering blogs** (Grafana, Datadog, Portainer, Linear, Baymard): the authority for grammar - layout skeleton, density, status semantics, component anatomy.
+- **Design write-ups and teardowns** ("why AI dashboards look generic", design-system blogs): the authority for what to avoid and why.
+- **Pinterest / Dribbble / Behance**: visual range only - what the category can look like at its best. Never take a composition from a shot; shots are marketing, not tools.
+- **Open-source repos and design-system tokens** (GitHub): real token values (spacing scales, radii, type ladders) from shipped products.
+- **The user's own references**: outrank everything above when provided.
+
 1. Search the web for the category's real tools and design write-ups. Use queries like "<category> dashboard design best practices", "<leading tool> UI", "<category> UI examples". Pinterest/Dribbble/Behance are allowed for visual range; product docs plus engineering blogs (Grafana, Datadog, Portainer, vSphere) are the authority for grammar.
 2. Collect 3 to 5 references. For each, extract in writing: layout skeleton (what sits where); density (how much per screen); status semantics (which colors mean ok/warn/critical, and nothing else); type scale; component anatomy (panel/table/meter/filter); plus the one mechanism that makes the tool fast to read.
 3. Record the extraction in DESIGN.md under "Category references": reference name, what was taken (grammar), what was NOT taken (their look, their brand). References set the craft bar and the grammar, never the clothes. Never clone a named product's overall look unless the user explicitly asks.

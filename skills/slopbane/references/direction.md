@@ -45,6 +45,19 @@ Recognize the surface kind first and research its category before the round (see
 
 Profile the project before the round with `scripts/project_profile.py` (surface kind, existing colors and fonts, mood keywords), deal the world with `concept_seed.py --surface <surface>` (add `--mix` to fuse form from one world with material from another, `--avoid-used` so consecutive projects do not converge, `--register-used` to record the pick), then generate color from the world with `scripts/palette.py` per `references/palette.md`: role-based colors, WCAG contrast pairs, familiar combos rejected, one job per color recorded in DESIGN.md. On Operate surfaces use `palette.py --category-first`: the category visual profile (theme, density, type class, panel types from `references/category-references.md`) outranks the world, which supplies only the accent hue and label style.
 
+## Presenting design choices at project start
+
+When a project starts, the user picks the design direction from presented options, not from a single take-it-or-leave-it proposal. Present 2-3 directions (the assigned world plus challengers that survive the category grammar), each as a compact card:
+
+- **Name + world** (one line: what physical world it borrows from)
+- **Palette**: the 5-7 role hexes from palette.py as swatches or a hex list
+- **Type**: the pairing and its one-line reason
+- **Layout**: the shell and grid in one line (rail + topbar + 24-col, or single column, or split)
+- **Signature mechanism**: the one thing only this direction does
+- **Risk**: one honest line on what could go wrong
+
+Mark one `(recommended)` with a reason of five words or fewer. The pick (or delegation) is recorded in the session. A direction that breaks category grammar on an Operate surface is not presented as an equal option; it is presented as rejected, with the reason.
+
 ## Step 4: Content ask-gate (never invent to fill a gap)
 
 Trigger it when the user does not know what a section should hold or what to call it, or when you cannot infer the content from the product itself.

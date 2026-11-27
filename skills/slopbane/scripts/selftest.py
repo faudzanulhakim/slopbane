@@ -193,6 +193,11 @@ def main():
         r = run([py, os.path.join(scripts, "deep_scan.py"), probe3])
         check("deep_scan emoji icons + mixed strokes",
               "emoji as icons" in r.stdout and "mixed icon stroke" in r.stdout)
+        probe4 = os.path.join(td, "probe4.html")
+        css = "".join(f".s{i}{{font-size:{9+i}px}}" for i in range(10))
+        open(probe4, "w").write(f"<html><head><style>{css}</style></head><body>x</body></html>")
+        r = run([py, os.path.join(scripts, "deep_scan.py"), probe4])
+        check("deep_scan type scale sprawl", "type scale sprawl" in r.stdout)
 
     # 7. project_audit runs
     r = run([py, os.path.join(scripts, "project_audit.py"), examples])
