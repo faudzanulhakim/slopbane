@@ -60,7 +60,14 @@ def main():
                 os.remove(base)
             out = subprocess.run(cmd, capture_output=True, text=True, cwd=proj)
             print(out.stdout.strip() or out.stderr.strip())
-            print(f"baseline written: {base} (uncomment BASELINE in the workflow)")
+            wf = os.path.join(proj, ".github", "workflows", "slopbane.yml")
+            if os.path.isfile(wf):
+                text = open(wf).read().replace(
+                    '  # BASELINE: ".slopbane-baseline.json"',
+                    '  BASELINE: ".slopbane-baseline.json"')
+                with open(wf, "w") as f:
+                    f.write(text)
+            print(f"baseline written: {base} (BASELINE enabled in the workflow)")
     return 0
 
 
