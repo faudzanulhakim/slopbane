@@ -1,12 +1,14 @@
 {
   "name": "slopbane",
   "description": "The slopbane skill/plugin.",
-  "owner": { "name": "faudzanulhakim" },
+  "owner": {
+    "name": "faudzanulhakim"
+  },
   "plugins": [
     {
       "name": "slopbane",
       "source": "./",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Anti-template AI for UI, source code, and copy."
     }
   ]

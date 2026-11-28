@@ -451,7 +451,7 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         off.insert(cap[1].to_string());
     }
     let mut findings: Vec<Finding> = Vec::new();
-    let mut add = |r: &Rule, line_no: usize, snippet: &str, findings: &mut Vec<Finding>| {
+    let add = |r: &Rule, line_no: usize, snippet: &str, findings: &mut Vec<Finding>| {
         if off.contains(r.id) {
             return;
         }
