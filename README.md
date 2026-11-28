@@ -104,13 +104,13 @@ The skill also scans itself: its own `SKILL.md`, references, and scripts report 
 
 ## Before / after
 
-The deliberate-slop fixture (detector 100/100), and two builds produced under the full flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed:
+Three English test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. The first is deliberate slop (detector 100/100): gradient hero, glass cards, emoji icons, lorem copy, a placeholder testimonial. The other two were built under the full flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed - and score 0:
 
-![before: deliberate slop fixture](docs/img/before-slop-sample.png)
+![before: Nexora, a deliberate-slop landing page (detector 100/100)](docs/img/before-slop-sample.png)
 
-![after: log and network monitoring built from viewed Grafana/Netdata references](docs/img/after-monitoring.png)
+![after: Watchtower, log and network monitoring built from viewed Grafana/Netdata references (detector 0)](docs/img/after-monitoring.png)
 
-![after: commerce in clean neo-brutalism, hard-offset material family](docs/img/after-commerce.png)
+![after: Trailhead, commerce in clean neo-brutalism, hard-offset material family (detector 0)](docs/img/after-commerce.png)
 
 ## Repository layout
 

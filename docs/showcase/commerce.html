@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!-- slopbane-disable side-tab: the strip dividers are structural black borders in the hard-offset system, not colored accent stripes -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta property="og:title" content="TRAILHEAD - gear that survives the trip">
+<meta property="og:description" content="Field-tested travel gear. No fluff, hard prices, ships in 24h.">
+<meta property="og:image" content="https://raw.githubusercontent.com/faudzanulhakim/slopbane/main/docs/img/after-monitoring.png">
+<title>TRAILHEAD - gear that survives the trip</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background: #fff; color: #111; font-family: Archivo, Helvetica, Arial, sans-serif; }
+  header { border-bottom:4px solid #111; padding:16px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap:12px; }
+  .wm { font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: .04em; }
+  .wm span { background: #ffc700; border: 3px solid #111; padding:1px 8px; box-shadow: 3px 3px 0 #111; }
+  .cartbtn { background: #111; color: #fff; border: 3px solid #111; box-shadow: 4px 4px 0 #1f4fd6; padding:12px 20px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; cursor: pointer; }
+  .hero { background: #1f4fd6; color: #fff; border-bottom:4px solid #111; padding:36px 20px; }
+  .hero h1 { font-size: 44px; line-height: 1.02; text-transform: uppercase; letter-spacing: .04em; margin:0 0 12px; max-width: 720px; }
+  .hero p { font-size: 16px; line-height: 1.5; margin:0 0 20px; max-width: 560px; }
+  .hero .btn { background: #ffc700; color: #111; border: 3px solid #111; box-shadow: 5px 5px 0 #111; padding:12px 24px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 14px; cursor: pointer; }
+  .strip { display: flex; gap:0; border-bottom:4px solid #111; flex-wrap: wrap; }
+  .strip div { flex: 1; min-width: 180px; padding:12px 16px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; border-right:4px solid #111; }
+  .strip div:last-child { border-right:0; }
+  main { max-width: 1180px; margin:0 auto; padding:24px 20px 56px; }
+  .filters { display: flex; gap:12px; flex-wrap: wrap; margin-bottom:20px; }
+  .chip { border: 3px solid #111; background: #fff; padding:8px 16px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; cursor: pointer; box-shadow: 3px 3px 0 #111; }
+  .chip.on { background: #111; color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap:20px; }
+  .card { border: 3px solid #111; box-shadow: 5px 5px 0 #111; background: #fff; display: flex; flex-direction: column; }
+  .ph { height: 150px; border-bottom:4px solid #111; display: flex; align-items: flex-end; padding:12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+  .body { padding:16px; display: flex; flex-direction: column; gap:8px; flex: 1; }
+  .name { font-weight: 800; font-size: 16px; line-height: 1.35; }
+  .spec { font-size: 13px; line-height: 1.45; color: #333; }
+  .price { font-weight: 800; font-size: 20px; margin-top:auto; }
+  .was { font-size: 13px; text-decoration: line-through; color: #666; font-weight: 400; }
+  .add { margin-top:12px; background: #1f4fd6; color: #fff; border: 3px solid #111; box-shadow: 3px 3px 0 #111; padding:12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; cursor: pointer; }
+  .add:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #111; }
+  .badge { background: #e03131; color: #fff; border: 3px solid #111; padding:4px 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  footer { border-top:4px solid #111; padding:20px 20px; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; flex-wrap: wrap; gap:12px; }
+  #toast { position: fixed; bottom:20px; left:50%; transform: translateX(-50%); background: #111; color: #fff; border: 3px solid #111; box-shadow: 4px 4px 0 #ffc700; padding:12px 20px; font-weight: 800; font-size: 14px; display: none; }
+  @media (max-width: 640px) { .hero h1 { font-size: 30px; } .card { box-shadow: 3px 3px 0 #111; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wm">Trail<span>head</span></div>
+  <button class="cartbtn" id="cartbtn">Cart (0)</button>
+</header>
+<section class="hero">
+  <h1>Gear that survives the trip.</h1>
+  <p>Every item here has been dragged through rain, dust and one very bad bus ride. If it broke, it is not on this page.</p>
+  <button class="btn" onclick="document.getElementById('shop').scrollIntoView()">Shop the kit</button>
+</section>
+<div class="strip">
+  <div>Free shipping over $75</div>
+  <div>Ships within 24 hours</div>
+  <div>60-day no-drama returns</div>
+  <div>Repairs, not replacements</div>
+</div>
+<main id="shop">
+  <div class="filters" id="filters">
+    <button class="chip on" data-f="all">All gear</button>
+    <button class="chip" data-f="carry">Carry</button>
+    <button class="chip" data-f="shelter">Shelter</button>
+    <button class="chip" data-f="kitchen">Kitchen</button>
+    <button class="chip" data-f="light">Light</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<footer>
+  <span>TRAILHEAD SUPPLY - Portland, OR</span>
+  <span>Mon-Sat 08:00-20:00 PT</span>
+</footer>
+<div id="toast"></div>
+<script>
+  const PRODUCTS = [
+    { name: "Ridgeline 40L Pack", cat: "carry", spec: "40L roll-top, recycled 420D nylon, fits 15-inch laptop sleeve", price: 148, was: 185, color: "#ffc700", tag: "Best seller" },
+    { name: "Dryline Stuff Sack Trio", cat: "carry", spec: "5L / 10L / 20L welded seams, taped zips, weighs 96g total", price: 34, was: 0, color: "#7ee0c2", tag: "" },
+    { name: "Sierra 2P Tent", cat: "shelter", spec: "2-person, 3-season, packed weight 1.9kg, 2 doors 2 vestibules", price: 289, was: 340, color: "#ffb3b3", tag: "Sale" },
+    { name: "Groundsheet HD", cat: "shelter", spec: "210T ripstop footprint, 6 guy points, doubles as picnic mat", price: 27, was: 0, color: "#b3d9ff", tag: "" },
+    { name: "Ember Pocket Stove", cat: "kitchen", spec: "Canister stove, 3.1kW burner, boils 1L in 3 min 40 s", price: 46, was: 59, color: "#ffd9a8", tag: "" },
+    { name: "Titan Cook Set 0.9L", cat: "kitchen", spec: "Titanium pot + lid pan, 118g, pour spout that actually pours", price: 58, was: 0, color: "#e6e6e6", tag: "New" },
+    { name: "Beam 400 Headlamp", cat: "light", spec: "400 lm, USB-C, 45h on low, red mode for night navigation", price: 39, was: 49, color: "#fff3b3", tag: "" },
+    { name: "Lantern Mini 200", cat: "light", spec: "200 lm collapsible lantern, 120h runtime, magnetic base", price: 24, was: 0, color: "#d5b3ff", tag: "" },
+  ];
+  let cart = 0;
+  const grid = document.getElementById("grid");
+  const toast = document.getElementById("toast");
+  function render(f) {
+    grid.innerHTML = "";
+    for (const p of PRODUCTS) {
+      if (f !== "all" && p.cat !== f) continue;
+      const d = document.createElement("div");
+      d.className = "card";
+      d.innerHTML =
+        '<div class="ph" style="background:' + p.color + '">' + (p.tag ? '<span class="badge">' + p.tag + '</span>' : '') + '</div>' +
+        '<div class="body"><div class="name">' + p.name + '</div>' +
+        '<div class="spec">' + p.spec + '</div>' +
+        '<div class="price">$' + p.price + (p.was ? ' <span class="was">$' + p.was + '</span>' : '') + '</div>' +
+        '<button class="add">Add to cart</button></div>';
+      d.querySelector(".add").addEventListener("click", () => {
+        cart++;
+        document.getElementById("cartbtn").textContent = "Cart (" + cart + ")";
+        toast.textContent = p.name + " added - $" + p.price;
+        toast.style.display = "block";
+        setTimeout(() => { toast.style.display = "none"; }, 1800);
+      });
+      grid.append(d);
+    }
+  }
+  document.getElementById("filters").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("on"));
+    b.classList.add("on");
+    render(b.dataset.f);
+  });
+  render("all");
+</script>
+</body>
+</html>

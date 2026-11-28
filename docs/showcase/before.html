@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexora - Unlock Your Potential</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, Roboto, sans-serif; background: #0b0b14; color: #e5e7eb; }
+  .glow { position: fixed; width: 600px; height: 600px; border-radius: 9999px; background: radial-gradient(circle, rgba(139,92,246,.45), transparent 65%); top: -200px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 20px 40px; position: relative; z-index: 2; }
+  .logo { font-weight: 800; font-size: 22px; background: linear-gradient(90deg,#8b5cf6,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  nav a { color: #c4b5fd; text-decoration: none; margin-left: 24px; font-size: 14px; }
+  .cta { background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 12px 28px; font-weight: 700; box-shadow: 0 0 24px rgba(168,85,247,.55); cursor: pointer; animation: bounce 1.6s cubic-bezier(.68,-0.55,.27,1.55) infinite; }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .hero { text-align: center; padding: 90px 24px 60px; position: relative; z-index: 2; }
+  .hero h1 { font-size: 56px; line-height: 1.1; margin: 0 0 16px; background: linear-gradient(90deg,#818cf8,#e879f9,#f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { font-size: 18px; color: #a5b4fc; max-width: 620px; margin: 0 auto 32px; line-height: 1.6; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1080px; margin: 40px auto; padding: 0 24px; }
+  .card { background: rgba(255,255,255,.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.12); border-left: 4px solid #8b5cf6; border-radius: 20px; padding: 28px; box-shadow: 0 0 32px rgba(139,92,246,.25); }
+  .icon { width: 52px; height: 52px; border-radius: 9999px; background: linear-gradient(135deg,#6366f1,#ec4899); display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 19px; }
+  .card p { color: #9ca3af; font-size: 14px; line-height: 1.6; margin: 0; }
+  .testimonial { max-width: 720px; margin: 60px auto; text-align: center; padding: 0 24px 80px; }
+  .testimonial blockquote { font-size: 20px; line-height: 1.6; color: #d1d5db; margin: 0 0 16px; }
+  .testimonial .who { color: #a78bfa; font-weight: 700; }
+  footer { text-align: center; padding: 24px; color: #6b7280; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); }
+  @media (max-width: 760px) { .features { grid-template-columns: 1fr; } .hero h1 { font-size: 36px; } }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<header>
+  <div class="logo">Nexora</div>
+  <nav><a href="#">Features</a><a href="#">Pricing</a><a href="#">About</a><button class="cta">Get Started →</button></nav>
+</header>
+<section class="hero">
+  <h1>Unlock Your Potential with Our Seamless Platform</h1>
+  <p>It's not just a tool — it's a revolution. Leverage our robust, cutting-edge ecosystem to streamline your workflow and delve into a world of limitless possibilities.</p>
+  <button class="cta">Start Free Trial →</button>
+</section>
+<section class="features">
+  <div class="card"><div class="icon">🚀</div><h3>Lightning Fast</h3><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p></div>
+  <div class="card"><div class="icon">🔒</div><h3>Bank-Grade Security</h3><p>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p></div>
+  <div class="card"><div class="icon">📈</div><h3>Scale Effortlessly</h3><p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p></div>
+</section>
+<section class="testimonial">
+  <blockquote>"Nexora completely transformed the way our team works. We couldn't imagine going back to the old way of doing things!"</blockquote>
+  <div class="who">John Doe — CEO, Example Inc.</div>
+</section>
+<footer>© 2026 Nexora. All rights reserved. Made with ❤️ by our team.</footer>
+<script>
+  // Initialize the platform seamlessly
+  console.log("Nexora loaded successfully!");
+  function initPlatform() { return null; }
+</script>
+</body>
+</html>
