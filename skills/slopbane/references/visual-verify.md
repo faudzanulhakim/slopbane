@@ -48,6 +48,19 @@ The line detector and deep_scan measure fingerprints in code. They cannot see th
 - Flat white, gray borders, centered hero, three icon cards: the sterile default.
 - Archivo + IBM Plex Mono (or any pairing in the vibe-tells list) as the whole type system.
 
+## The two centroids (field lesson, 2026-11-28)
+
+Generated UI converges on two poles, and both read as AI-made:
+
+1. **The washed centroid**: flat, timid, editorial restraint with no identity (cream/white ground, hairlines, polite grotesque, no imagery, no depth). Passes every ban, still smells generated.
+2. **The glow centroid**: dark ground, violet-to-fuchsia gradient, glass panels, glow orbs, pill CTAs, rounded-3xl everything. This is the single most recognizable AI aesthetic of its era. Building it because the user asked for "modern and vibrant" still fails the prime directive: the audience guesses AI instantly.
+
+Steer between and away from both. The escape is not a third stock style; it is a specific world: a material (paper, enamel, brushed metal, ledger, ticket stock), a type voice chosen for this product, imagery or data treatment only this product could have, and one deliberate asymmetry. Vibrant is fine; vibrant in the centroid's exact vocabulary is not.
+
+**Centroid test (run on the screenshot, before the gate):** count markers: (a) violet/blue/fuchsia gradient as the main color event, (b) glassmorphism panels, (c) glow orbs/blobs, (d) Inter or system grotesque as the whole type system, (e) uniform rounded cards with soft shadows, (f) centered hero with pill CTA pair, (g) emoji or stock glyphs as icons, (h) demo content that could belong to any product. **Three or more markers = FAIL, redesign the direction, do not polish.** The same count on the washed side: cream/white ground, hairline-only separation, no imagery, no depth, one polite typeface, uniform grid. Three or more = FAIL.
+
+Field evidence: a focus-timer app built to the glow centroid (dark, violet-fuchsia gradient ring, glass panels, glow orbs) passed detector 0 and every lint, and the user still read it as AI on sight. Scores measure tells; the centroid test measures the guess.
+
 ## Recording
 
 The gate report names: the screenshots taken (surface, widths), the P0/P1 findings and their fixes or justifications, and the familiar-look check result in one line. "Looked fine" is not evidence.
