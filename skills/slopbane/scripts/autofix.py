@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# slopbane-disable patch-script: this file is a codemod; string replacement is its stated purpose
 """Mechanical auto-fixes for the zero loop: the findings a regex can
 safely repair without taste. Everything else stays a human fix per
 references/fixes.md.
