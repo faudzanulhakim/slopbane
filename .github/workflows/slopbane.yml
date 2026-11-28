@@ -12,7 +12,7 @@ on:
 env:
   FAIL_OVER: "40"
   SCAN_PATHS: "."
-  BASELINE: ".slopbane-baseline.json"
+  # BASELINE: ".slopbane-baseline.json"
 
 jobs:
   slopbane:

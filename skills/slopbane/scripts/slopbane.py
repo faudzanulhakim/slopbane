@@ -484,7 +484,11 @@ def main(argv):
     results = [scan_file(f) for f in files]
 
     def finding_key(path, f):
-        return f"{path}|{f['rule']}|{f['line']}|{f['snippet']}"
+        try:
+            rel = os.path.relpath(path)
+        except ValueError:
+            rel = path
+        return f"{rel}|{f['rule']}|{f['line']}|{f['snippet']}"
 
     new_only = False
     if baseline_path:

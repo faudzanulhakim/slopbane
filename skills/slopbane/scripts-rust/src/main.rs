@@ -775,7 +775,11 @@ struct CacheFile {
 }
 
 fn key_of(path: &str, f: &Finding) -> String {
-    format!("{}|{}|{}|{}", path, f.rule, f.line, f.snippet)
+    let rel = std::env::current_dir()
+        .ok()
+        .and_then(|cwd| Path::new(path).strip_prefix(&cwd).ok().map(|p| p.to_string_lossy().to_string()))
+        .unwrap_or_else(|| path.trim_start_matches("./").to_string());
+    format!("{}|{}|{}|{}", rel, f.rule, f.line, f.snippet)
 }
 
 fn main() {

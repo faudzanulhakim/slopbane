@@ -50,15 +50,16 @@ def main():
         det = os.path.join(SKILL, "scripts-rust", "bin", "slopbane")
         if not os.path.isfile(det):
             det = os.path.join(SKILL, "scripts-go", "bin", "slopbane")
-        cmd = [det, "--json", proj] if os.path.isfile(det) else \
-            [sys.executable, os.path.join(SKILL, "scripts", "slopbane.py"), "--json", proj]
+        base = os.path.join(proj, ".slopbane-baseline.json")
+        cmd = [det, "--baseline", base, "."] if os.path.isfile(det) else \
+            [sys.executable, os.path.join(SKILL, "scripts", "slopbane.py"), "--baseline", base, "."]
         if args.dry_run:
-            print(f"would snapshot baseline via {' '.join(cmd)}")
+            print(f"would snapshot baseline via {' '.join(cmd)} (cwd={proj})")
         else:
-            out = subprocess.run(cmd, capture_output=True, text=True)
-            base = os.path.join(proj, ".slopbane-baseline.json")
-            with open(base, "w") as f:
-                f.write(out.stdout or "{}")
+            if os.path.exists(base):
+                os.remove(base)
+            out = subprocess.run(cmd, capture_output=True, text=True, cwd=proj)
+            print(out.stdout.strip() or out.stderr.strip())
             print(f"baseline written: {base} (uncomment BASELINE in the workflow)")
     return 0
 

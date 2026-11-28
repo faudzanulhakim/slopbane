@@ -760,7 +760,11 @@ func main() {
 	}
 
 	keyOf := func(path string, f Finding) string {
-		return fmt.Sprintf("%s|%s|%d|%s", path, f.Rule, f.Line, f.Snippet)
+		rel, err := filepath.Rel(".", path)
+		if err != nil {
+			rel = path
+		}
+		return fmt.Sprintf("%s|%s|%d|%s", rel, f.Rule, f.Line, f.Snippet)
 	}
 	newOnly := false
 	if baselinePath != "" {
