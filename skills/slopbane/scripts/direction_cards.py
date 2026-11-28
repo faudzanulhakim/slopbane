@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Direction cards: three mini mockups, user picks before the full build.
+
+Field lesson (2026-11-28): six full builds were rejected in a row
+because direction was guessed each time. This generator renders the
+same mini surface (header, hero strip, card, button, input) in three
+different material families from references/material-system.md, side
+by side, so the user chooses a direction in one glance instead of
+after six rebuilds.
+
+Usage:
+  direction_cards.py --project "Nama Toko" --out cards.html [--accent "#2b5cff"]
+Families rendered: soft elevation, hard offset, dark instrument,
+hairline minimal (four cards; drop one with --skip <family>).
+Stdlib only.
+"""
+import argparse
+import html
+import sys
+
+FAMILIES = {
+    "soft": {
+        "nama": "Soft elevation",
+        "jawab": "depth: soft layered shadow · edge: borderless · geometry: round 20px · surface: matte steps · type: grotesque calm",
+        "css": """
+          .c{background:#f4f6fa;color:#101826;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px}
+          .c .wm{font-weight:800;font-size:17px}
+          .c .hero{background:#fff;border-radius:20px;margin:0 18px;padding:20px;box-shadow:0 10px 32px rgba(16,24,38,.08)}
+          .c .hero h3{font-size:21px;line-height:1.2;margin-bottom:6px}
+          .c .hero p{font-size:13px;color:#5b6577;margin-bottom:14px}
+          .c .btn{background:ACCENT;color:#fff;border:0;border-radius:99px;padding:11px 22px;font-weight:800;font-size:13px;box-shadow:0 8px 20px rgba(16,24,38,.18)}
+          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
+          .c .card{flex:1;background:#fff;border-radius:18px;padding:14px;box-shadow:0 8px 24px rgba(16,24,38,.07)}
+          .c .card b{display:block;font-size:14px;margin-bottom:3px}
+          .c .card span{font-size:12px;color:#5b6577}
+          .c input{width:100%;border:0;background:#eef2f8;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+        """,
+    },
+    "hard": {
+        "nama": "Hard offset (neo-brutalist)",
+        "jawab": "depth: 5px hard shadow · edge: 3px black · geometry: square · surface: flat fills · type: grotesk uppercase",
+        "css": """
+          .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:3px solid #111}
+          .c .wm{font-weight:800;font-size:17px;text-transform:uppercase}
+          .c .hero{background:ACCENT;color:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;margin:16px 18px 0;padding:20px}
+          .c .hero h3{font-size:22px;line-height:1.1;text-transform:uppercase;margin-bottom:6px}
+          .c .hero p{font-size:13px;margin-bottom:14px}
+          .c .btn{background:#ffc700;color:#111;border:3px solid #111;padding:11px 22px;font-weight:800;font-size:13px;box-shadow:4px 4px 0 #111}
+          .c .row{display:flex;gap:12px;margin:16px 18px 18px}
+          .c .card{flex:1;background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:14px}
+          .c .card b{display:block;font-size:14px;margin-bottom:3px}
+          .c .card span{font-size:12px;color:#4d4d4d}
+          .c input{width:100%;border:3px solid #111;padding:10px 12px;font-size:13px;margin-top:10px}
+        """,
+    },
+    "dark": {
+        "nama": "Dark instrument",
+        "jawab": "depth: surface steps, no shadow · edge: 1px hairline · geometry: 6px · surface: flat dark · type: sans + mono numerals",
+        "css": """
+          .c{background:#101418;color:#d7dee6;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #232b33}
+          .c .wm{font-weight:800;font-size:16px;letter-spacing:.04em}
+          .c .hero{background:#161c22;border:1px solid #232b33;border-radius:6px;margin:16px 18px 0;padding:20px}
+          .c .hero h3{font-size:20px;line-height:1.2;margin-bottom:6px}
+          .c .hero p{font-size:13px;color:#7d8a99;margin-bottom:14px}
+          .c .btn{background:ACCENT;color:#fff;border:0;border-radius:6px;padding:11px 22px;font-weight:800;font-size:13px}
+          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
+          .c .card{flex:1;background:#161c22;border:1px solid #232b33;border-radius:6px;padding:14px}
+          .c .card b{display:block;font-size:14px;margin-bottom:3px;font-variant-numeric:tabular-nums}
+          .c .card span{font-size:12px;color:#7d8a99}
+          .c input{width:100%;background:#1b222a;border:1px solid #232b33;border-radius:6px;color:#d7dee6;padding:10px 12px;font-size:13px;margin-top:10px}
+        """,
+    },
+    "hairline": {
+        "nama": "Hairline minimal",
+        "jawab": "depth: none · edge: 1px hairline · geometry: 4px · surface: white · type: editorial grotesk, dense",
+        "css": """
+          .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e3e3e3}
+          .c .wm{font-weight:700;font-size:16px;letter-spacing:-.02em}
+          .c .hero{border-bottom:1px solid #e3e3e3;margin:0 18px;padding:20px 0}
+          .c .hero h3{font-size:24px;line-height:1.15;letter-spacing:-.02em;margin-bottom:6px}
+          .c .hero p{font-size:13px;color:#666;margin-bottom:14px}
+          .c .btn{background:#111;color:#fff;border:0;border-radius:4px;padding:11px 22px;font-weight:700;font-size:13px}
+          .c .row{display:flex;gap:12px;margin:16px 18px 18px}
+          .c .card{flex:1;border:1px solid #e3e3e3;border-radius:4px;padding:14px}
+          .c .card b{display:block;font-size:14px;margin-bottom:3px}
+          .c .card span{font-size:12px;color:#666}
+          .c input{width:100%;border:1px solid #e3e3e3;border-radius:4px;padding:10px 12px;font-size:13px;margin-top:10px}
+        """,
+    },
+}
+
+
+def card_html(key, fam, project, accent):
+    css = fam["css"].replace("ACCENT", accent).replace(".c ", f".c-{key} ").replace(".c{", f".c-{key}{{")
+    p = html.escape(project)
+    return f"""
+<section class="kartu-arah">
+  <h2>{fam["nama"]}</h2>
+  <p class="jawab">{fam["jawab"]}</p>
+  <div class="c-{key}">
+    <div class="hd"><span class="wm">{p}</span><span style="font-size:12px;opacity:.7">Menu · Masuk</span></div>
+    <div class="hero"><h3>Judul utama {p}</h3><p>Satu kalimat pendukung yang menjelaskan nilai produknya dengan jujur.</p><button class="btn">Mulai</button></div>
+    <div class="row">
+      <div class="card"><b>Kartu satu</b><span>Detail singkat</span><input placeholder="Cari..."></div>
+      <div class="card"><b>Kartu dua</b><span>Detail singkat</span><input placeholder="Email"></div>
+    </div>
+  </div>
+</section>
+<style>{css}</style>"""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--project", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--accent", default="#2b5cff")
+    ap.add_argument("--skip", default="")
+    args = ap.parse_args()
+    skip = {s.strip() for s in args.skip.split(",") if s.strip()}
+    cards = [card_html(k, f, args.project, args.accent) for k, f in FAMILIES.items() if k not in skip]
+    page = f"""<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kartu arah: {html.escape(args.project)}</title>
+<style>
+  *{{box-sizing:border-box}}
+  body{{font-family:Helvetica,Arial,sans-serif;background:#ececec;color:#111;margin:0;padding:24px}}
+  h1{{font-size:20px;margin:0 0 4px}} .sub{{color:#555;font-size:13px;margin-bottom:20px}}
+  .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}}
+  .kartu-arah h2{{font-size:15px;margin:0 0 2px}} .jawab{{font-size:12px;color:#555;margin:0 0 10px}}
+  .kartu-arah>div{{border:1px solid #ccc;background:#fff}}
+</style></head><body>
+<h1>Pilih arah visual: {html.escape(args.project)}</h1>
+<p class="sub">Konten sama, material beda. Pilih satu keluarga, build penuh mengikuti pilihan itu.</p>
+<div class="grid">{''.join(cards)}</div>
+</body></html>"""
+    open(args.out, "w", encoding="utf-8").write(page)
+    print(f"wrote {args.out} with {len(cards)} direction cards")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

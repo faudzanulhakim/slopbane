@@ -789,6 +789,26 @@ def analyze_shot(path):
     if neon_share > 0.02:
         score += 15
         findings.append(f"shot: {neon_share:.0%} flat neon-saturated surface in the render - saturation doing identity's job")
+    # automated centroid test (visual-verify): glow vs washed
+    dark = 0
+    violet = 0
+    saturated = 0
+    for (r, g, b), c in counts.items():
+        mx, mn = max(r, g, b), min(r, g, b)
+        if mx <= 4:
+            dark += c
+        if mx and (mx - mn) / mx > 0.5:
+            saturated += c
+            # violet/fuchsia: blue and red high, green low
+            if b >= 8 and r >= 5 and g <= b - 3 and g <= r - 2:
+                violet += c
+    dark_share, violet_share, sat_share = dark / total, violet / total, saturated / total
+    if dark_share > 0.55 and violet_share > 0.03:
+        score += 15
+        findings.append(f"shot: GLOW CENTROID - {dark_share:.0%} dark pixels with {violet_share:.0%} violet/fuchsia; the dark+violet generated look")
+    if gray_share > 0.75 and sat_share < 0.02:
+        score += 10
+        findings.append("shot: WASHED CENTROID - near-gray render with almost no committed color; restraint without identity")
     return clamp(score), findings, {"unique_buckets": unique_buckets,
                                      "dominant_share": round(dominant_share, 3),
                                      "gray_share": round(gray_share, 3),

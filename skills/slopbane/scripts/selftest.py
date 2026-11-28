@@ -364,6 +364,26 @@ def main():
             f.write("<style>.a{box-shadow:3px 3px 0 #000;border:2px solid #000;border-radius:4px;font-family:ui-monospace,monospace;border-bottom:1px dashed #999}</style><p>x</p>")
         r = run([sys.executable, os.path.join(skill, "scripts", "convergence.py"), "--check", mat_probe])
         check("convergence fingerprints material traits", r.returncode in (0, 2), r.stdout[:80])
+        dg = os.path.join(td, "dgprobe")
+        os.makedirs(os.path.join(dg, ".slopbane", "refs"), exist_ok=True)
+        with open(os.path.join(dg, "DESIGN.md"), "w") as f:
+            f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n")
+        r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
+        check("design_gate passes a complete DESIGN.md", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
+        with open(os.path.join(dg, "DESIGN.md"), "w") as f:
+            f.write("# P\nthin record\n")
+        r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
+        check("design_gate fails a thin DESIGN.md", r.returncode == 2, r.stdout[:80])
+        dr = os.path.join(td, "drprobe.html")
+        with open(dr, "w") as f:
+            f.write("<html><body><p>Lorem ipsum dolor sit amet, John Doe, user@example.com</p></body></html>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "data_realism.py"), dr])
+        check("data_realism flags placeholder data", r.returncode == 2 and "lorem" in r.stdout.lower(), r.stdout[:80])
+        cards_out = os.path.join(td, "cards.html")
+        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"), "--project", "Probe", "--out", cards_out])
+        check("direction_cards renders families", r.returncode == 0 and os.path.isfile(cards_out) and "Soft elevation" in open(cards_out).read(), r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"), "--png", os.path.join(skill, "examples", "shot.png")]) if os.path.isfile(os.path.join(skill, "examples", "shot.png")) else run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py")])
+        check("reference_analyze runs", r.returncode in (0, 1), r.stdout[:80])
         bounce_probe = os.path.join(td, "bounce.html")
         with open(bounce_probe, "w") as f:
             f.write('<div class="debounce-handler">x</div>')

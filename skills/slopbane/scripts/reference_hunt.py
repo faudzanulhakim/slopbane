@@ -17,6 +17,8 @@ PLANS = {
             "Awwwards ecommerce website winners {year}",
             "{project} competitor online store product page design",
         ],
+        "demos": ["https://baymard.com/blog (PLP/filter research with screenshots)",
+                  "live storefronts of the named alternatives (open 2-3, screenshot product list + product page)"],
         "extract": ["grid density and card anatomy (image ratio, price treatment, badges)",
                     "filter and sort placement", "cart pattern (drawer vs page)",
                     "promo mechanics", "checkout steps", "imagery role (photo-led?)",
@@ -31,6 +33,9 @@ PLANS = {
         ],
         "extract": ["shell anatomy", "density dial", "chart type per data shape",
                     "status semantics", "table anatomy", "refresh behavior"],
+        "demos": ["https://play.grafana.org (Grafana live demo dashboards)",
+                  "https://www.netdata.cloud (Netdata demo space)",
+                  "product screenshots via image search: '<tool> dashboard screenshot'"],
     },
     "landing": {
         "alternatives": "award-winning sites in this industry",
@@ -79,6 +84,12 @@ def main():
     print("\nExtract per reference, in writing:")
     for e in plan["extract"]:
         print(f"- {e}")
+    demos = plan.get("demos") or []
+    if demos:
+        print("\nLive demos to open and screenshot into .slopbane/refs/ (view the product, not articles about it):")
+        for d in demos:
+            print(f"- {d}")
+    print("\nSave reference screenshots to <project>/.slopbane/refs/, then run scripts/reference_analyze.py <project> for palette/density/token numbers.")
     print("\nThen record in DESIGN.md under 'Reference grammar':")
     print("## Reference grammar")
     print("- References (3-5, with URLs): ...")
@@ -86,7 +97,7 @@ def main():
     print("- Taken (grammar): ...")
     print("- Developed (your push beyond the references): ...")
     print("- Refused (their brand clothes, their cliches): ...")
-    print("\nGate: no URLs in DESIGN.md = research not done = direction incomplete.")
+    print("\nGate: no URLs in DESIGN.md = research not done = direction incomplete. scripts/design_gate.py enforces the record.")
     print("Verify: screenshot must not be mistakable for one reference, must not read as a material costume, and must do one thing better than every reference.")
     return 0
 
