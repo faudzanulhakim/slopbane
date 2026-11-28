@@ -37,7 +37,7 @@ def lint_file(path, text):
             tag = m.group(0)
             if "aria-modal" not in tag and "aria-label" not in tag:
                 out.append((line_of(m.start()), "dialog-no-aria", "role=dialog without aria-modal or aria-label"))
-    for m in re.finditer(r"<(aside|div|section)[^>]*class=[\"'][^\"']*(drawer|sidebar)[^\"']*[\"'][^>]*>", text):
+    for m in re.finditer(r"<(aside|div|section)[^>]*class=[\"'][^\"']*(drawer|sidebar)(?![\w-])[^\"']*[\"'][^>]*>", text):
         if "aria-label" not in m.group(0) and "aria-labelledby" not in m.group(0):
             out.append((line_of(m.start()), "drawer-no-label", "drawer/sidebar panel without aria-label"))
     for m in re.finditer(r"<button[^>]*>(.*?)</button>", text, re.DOTALL):
