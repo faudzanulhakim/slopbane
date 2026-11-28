@@ -88,7 +88,8 @@ def pointer_block():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--agent", default="all")
+    ap.add_argument("--agent", default=None,
+                    help="agent(s) to install for, comma-separated, or 'all'")
     ap.add_argument("--scope", default="project", choices=["project", "global"])
     ap.add_argument("--project-dir", default=".")
     ap.add_argument("--home", default=os.path.expanduser("~"))
@@ -96,7 +97,22 @@ def main():
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--remove", action="store_true")
     ap.add_argument("--no-pointer", action="store_true")
+    ap.add_argument("--list", action="store_true", help="list supported agents and exit")
     args = ap.parse_args()
+
+    if args.list:
+        for name, (proj_dir, glob_dir, pointer, note) in AGENTS.items():
+            glob = glob_dir or ("~/" + proj_dir)
+            print(f"{name}: project {proj_dir}/, global {glob}/, pointer {pointer}")
+        print("all: every agent above")
+        return 0
+
+    if not args.agent:
+        ap.print_usage(sys.stderr)
+        print("error: --agent is required (name one or more agents, or 'all' for every agent)", file=sys.stderr)
+        print(f"known agents: {', '.join(AGENTS)}, all", file=sys.stderr)
+        print("example: python3 install.py --agent claude", file=sys.stderr)
+        return 2
 
     agents = list(AGENTS) if args.agent == "all" else [a.strip() for a in args.agent.split(",") if a.strip()]
     unknown = [a for a in agents if a not in AGENTS]
