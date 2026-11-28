@@ -124,8 +124,10 @@ async function main() {
           const dead = [...document.querySelectorAll("a")].filter(a => ["#", "", "javascript:void(0)"].includes(a.getAttribute("href") || "")).length;
           const lum = (c) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
           const oklchToRgb = (L, C, H) => { const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180); const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3), m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3), s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3); const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]; return lin.map(v => { v = Math.max(0, Math.min(1, v)); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); }); };
-          const parse = (s) => { const ok = s.match(/oklch\\(([^)]+)\\)/); if (ok) { const p = ok[1].replace("%", " ").split(/[\\s/]+/).filter(Boolean).map(Number); if (p.length >= 3) return oklchToRgb(p[0] > 1 ? p[0] / 100 : p[0], p[1], p[2]); return null; } const m = s.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length === 4 && p[3] === 0 ? null : p.slice(0, 3); };
-          const bgOf = (el) => { let n = el; while (n) { const c = parse(getComputedStyle(n).backgroundColor); if (c) return c; n = n.parentElement; } return [255, 255, 255]; };
+          const parse = (s) => { const ok = s.match(/oklch\\(([^)]+)\\)/); if (ok) { const p = ok[1].replace("%", " ").split(/[\\s/]+/).filter(Boolean).map(Number); if (p.length >= 3) return { rgb: oklchToRgb(p[0] > 1 ? p[0] / 100 : p[0], p[1], p[2]), a: p.length >= 4 ? p[3] : 1 }; return null; } const m = s.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(",").map(Number); return { rgb: p.slice(0, 3), a: p.length === 4 ? p[3] : 1 }; };
+          const blend = (fg, bg) => fg.rgb.map((v, i) => Math.round(v * fg.a + bg[i] * (1 - fg.a)));
+          const bgOf = (el) => { const stack = []; let n = el; while (n) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } n = n.parentElement; } let base = [255, 255, 255]; for (let i = stack.length - 1; i >= 0; i--) base = blend(stack[i], base); return base; };
+          const fgOf = (el, bg) => { const c = parse(getComputedStyle(el).color); if (!c) return null; return c.a >= 1 ? c.rgb : blend(c, bg); };
           const lowContrast = [];
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           let node;
@@ -133,8 +135,8 @@ async function main() {
             if (!node.textContent.trim()) continue;
             const el = node.parentElement; if (!el) continue;
             const cs = getComputedStyle(el);
-            const fg = parse(cs.color); if (!fg) continue;
             const bg = bgOf(el);
+            const fg = fgOf(el, bg); if (!fg) continue;
             const ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05);
             const size = parseFloat(cs.fontSize);
             const need = size >= 18 || (size >= 14 && parseInt(cs.fontWeight) >= 700) ? 3 : 4.5;
