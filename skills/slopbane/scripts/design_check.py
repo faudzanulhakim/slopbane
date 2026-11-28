@@ -56,12 +56,13 @@ def check_file(path, text):
                 off += 1
     if total_sp >= 10 and off / total_sp > 0.25:
         out.append((1, "spacing-off-scale", f"{off}/{total_sp} spacing values off the 4px scale"))
-    for block in re.finditer(r"\{([^{}]*)\}", text):
-        body = block.group(1)
+    for block in re.finditer(r"([^{}]*)\{([^{}]*)\}", text):
+        selector, body = block.group(1), block.group(2)
         lh = LINEH.search(body)
         if lh and float(lh.group(1)) < 1.35:
             fs = FONTSZ.search(body)
-            if not fs or float(fs.group(1)) < 24:
+            is_heading = bool(re.search(r"\bh[1-6]\b", selector))
+            if not is_heading and (not fs or float(fs.group(1)) < 24):
                 out.append((line_of(block.start()), "line-height-tight", f"line-height {lh.group(1)} under 1.35"))
         if UPPER.search(body) and not TRACKING.search(body):
             out.append((line_of(block.start()), "uppercase-no-tracking", "uppercase text without letter-spacing"))
