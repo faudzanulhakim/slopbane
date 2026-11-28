@@ -4,8 +4,12 @@ identity (palette, type, skeleton) and warn when a new project lands
 too close to one already shipped. The used-worlds registry stops the
 same world twice; this stops the same *look* twice.
 
-Fingerprint = top palette hexes + font families + section skeleton,
-hashed and stored in ~/.slopbane/fingerprints.json.
+Fingerprint = top palette hexes + font families + section skeleton +
+material traits (shadow style, radius family, mono usage, dashed
+separators, border density), hashed and stored in
+~/.slopbane/fingerprints.json. Palette is not texture: five builds can
+share one surface treatment under five palettes (field lesson
+2026-11-28), so texture convergence warns too.
 
 Usage:
   convergence.py --register <project>
@@ -33,6 +37,47 @@ HEX_RX = re.compile(r"#[0-9a-fA-F]{6}\b")
 FONT_RX = re.compile(r"font-family\s*:\s*([^;}{]+)|font-\[([^\]]+)\]")
 
 
+SHADOW_RX = re.compile(r"box-shadow\s*:\s*([^;}{]+)")
+RADIUS_RX = re.compile(r"border-radius\s*:\s*(\d+)px")
+BORDER_RX = re.compile(r"border(?:-[a-z]+)?\s*:")
+
+
+def material_traits(texts):
+    hard = soft = borders = mono = dashed = 0
+    radii = []
+    for _path, text in texts:
+        for m in SHADOW_RX.findall(text):
+            parts = re.findall(r"-?\d+px", m)
+            if len(parts) >= 3 and parts[2] == "0px":
+                hard += 1
+            elif len(parts) >= 3:
+                soft += 1
+        radii += [int(v) for v in RADIUS_RX.findall(text)]
+        borders += len(BORDER_RX.findall(text))
+        mono += len(re.findall(r"font-family\s*:[^;}{]*(mono|Mono|MONO)", text))
+        dashed += len(re.findall(r"\b(dashed|dotted)\b", text))
+    if hard and soft:
+        shadow = "mixed"
+    elif hard:
+        shadow = "hard-offset"
+    elif soft:
+        shadow = "soft"
+    else:
+        shadow = "none"
+    if radii:
+        med = sorted(radii)[len(radii) // 2]
+        radius = "sharp" if med <= 6 else "medium" if med <= 14 else "round"
+    else:
+        radius = "none"
+    return {
+        "shadow": shadow,
+        "radius": radius,
+        "mono_labels": mono >= 2,
+        "dashed_separators": dashed >= 2,
+        "border_density": "high" if borders >= 12 else "low",
+    }
+
+
 def fingerprint(project):
     texts = iter_texts([project])
     colors = collections.Counter()
@@ -54,10 +99,11 @@ def fingerprint(project):
     top_fonts = sorted(f for f, _ in fonts.most_common(3))
     skeleton = collections.Counter(skeletons).most_common(1)
     skeleton = skeleton[0][0] if skeleton else ""
-    raw = json.dumps({"colors": top_colors, "fonts": top_fonts, "skeleton": skeleton}, sort_keys=True)
+    material = material_traits(texts)
+    raw = json.dumps({"colors": top_colors, "fonts": top_fonts, "skeleton": skeleton, "material": material}, sort_keys=True)
     return {
         "project": os.path.basename(os.path.abspath(project)),
-        "colors": top_colors, "fonts": top_fonts, "skeleton": skeleton,
+        "colors": top_colors, "fonts": top_fonts, "skeleton": skeleton, "material": material,
         "hash": hashlib.sha256(raw.encode()).hexdigest()[:12],
     }
 
@@ -71,7 +117,10 @@ def similarity(a, b):
     c = jac(a["colors"], b["colors"])
     f = jac(a["fonts"], b["fonts"])
     s = 1.0 if a["skeleton"] == b["skeleton"] and a["skeleton"] else 0.0
-    return round(0.5 * c + 0.3 * f + 0.2 * s, 3)
+    ma, mb = a.get("material") or {}, b.get("material") or {}
+    keys = ["shadow", "radius", "mono_labels", "dashed_separators", "border_density"]
+    m = (sum(1 for k in keys if ma.get(k) == mb.get(k) and k in ma) / len(keys)) if ma and mb else 0.0
+    return round(0.35 * c + 0.2 * f + 0.15 * s + 0.3 * m, 3)
 
 
 def load():
@@ -119,7 +168,8 @@ def main():
         print(f"registered {fp['project']} ({fp['hash']})")
     if worst[1] and worst[0] > 0.7:
         print(f"CONVERGENCE WARNING: {fp['project']} is {worst[0]:.0%} similar to {worst[1]['project']} "
-              f"(palette/type/skeleton). Change a signature decision before shipping.")
+              f"(palette/type/skeleton/material). Change a signature decision before shipping.")
+        print(f"  material here: {fp.get('material')} vs {worst[1].get('material')}")
         return 2
     if worst[1]:
         print(f"closest registered project: {worst[1]['project']} at {worst[0]:.0%} similarity (threshold 70%)")

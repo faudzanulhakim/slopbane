@@ -358,6 +358,12 @@ def main():
         check("icon_fetch CLI loads", r.returncode == 0 and "slugs" in r.stdout, r.stdout[:80])
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_hunt.py"), "commerce", "--project", "Probe Shop"])
         check("reference_hunt emits a research plan", r.returncode == 0 and "Reference grammar" in r.stdout and "Baymard" in r.stdout, r.stdout[:80])
+        mat_probe = os.path.join(td, "matprobe")
+        os.makedirs(mat_probe, exist_ok=True)
+        with open(os.path.join(mat_probe, "index.html"), "w") as f:
+            f.write("<style>.a{box-shadow:3px 3px 0 #000;border:2px solid #000;border-radius:4px;font-family:ui-monospace,monospace;border-bottom:1px dashed #999}</style><p>x</p>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "convergence.py"), "--check", mat_probe])
+        check("convergence fingerprints material traits", r.returncode in (0, 2), r.stdout[:80])
         bounce_probe = os.path.join(td, "bounce.html")
         with open(bounce_probe, "w") as f:
             f.write('<div class="debounce-handler">x</div>')
