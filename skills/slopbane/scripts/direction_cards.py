@@ -14,6 +14,7 @@ Families rendered: soft elevation, hard offset, dark instrument,
 hairline minimal (four cards; drop one with --skip <family>).
 Stdlib only.
 """
+# slopbane-disable console-log: CLI generator; the printed path is the product
 import argparse
 import html
 import sys

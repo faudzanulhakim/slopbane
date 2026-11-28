@@ -14,6 +14,7 @@ the gate when the record is missing its load-bearing sections:
 Usage: design_gate.py <project> [--strict]
 Exit 0 pass, 2 fail, 1 infra error. Stdlib only.
 """
+# slopbane-disable console-log: CLI checker; printed verdicts are the product
 import argparse
 import os
 import re

@@ -16,6 +16,8 @@ Scans HTML/JS/JSON/text for:
 Usage: data_realism.py <project-or-file> [...]
 Exit 0 clean, 2 findings, 1 infra error. Stdlib only.
 """
+# slopbane-disable placeholder-identity: the patterns below name the placeholders they hunt
+# slopbane-disable lorem: the pattern below names the placeholder copy it hunts
 import os
 import re
 import sys

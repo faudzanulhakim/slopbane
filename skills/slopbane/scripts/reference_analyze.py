@@ -14,6 +14,7 @@ Usage:
       # phash distance from build shot to each reference (clone check)
 Exit 0 ok, 2 clone-close (distance mode), 1 infra error. Stdlib only.
 """
+# slopbane-disable console-log: CLI analyzer; printed measurements are the product
 import argparse
 import collections
 import os

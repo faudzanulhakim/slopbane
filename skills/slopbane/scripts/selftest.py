@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# slopbane-disable lorem: probe fixtures below ship lorem on purpose
 # slopbane-disable placeholder-identity: probe fixtures below ship fake identities on purpose
 # slopbane-disable ai-comment: probe fixtures below contain narration comments on purpose
 # slopbane-disable emoji-comment: probe fixtures below contain an emoji comment on purpose
