@@ -13,7 +13,7 @@ research; record domain-specific refusals in DESIGN.md.
 - Data realism: balances with odd cents, timestamps with seconds, counterparty names that are people and businesses, not "Pengguna A".
 
 ## Health / clinic / pharmacy
-- Trust signals: doctor credentials with specialty + practice license format, real schedule granularity (Senin 09.00-12.00, not "setiap hari"), queue numbers, BPJS/insurance names spelled correctly.
+- Trust signals: doctor credentials with specialty + practice license format, real schedule granularity (Mon 09:00-12:00, not "every day"), queue numbers, insurance names spelled correctly.
 - Refuse: stock-photo doctor smiling at camera as hero, caduceus/heart-pulse icon soup, pastel mint-everything palette, "layanan terbaik" claims without accreditation names.
 - Data realism: drug names generic + dosage, lab values with units and reference ranges.
 
@@ -24,12 +24,12 @@ research; record domain-specific refusals in DESIGN.md.
 
 ## F&B / restaurant / cafe
 - Trust signals: menu prices that end in real patterns (28.000, 32.500), opening hours with break times, address with landmark, photos of the actual food over stock.
-- Refuse: chalkboard costume unless the brand is one, "rasa yang tak terlupakan" copy, menu as image-only PDF, chef-hat icons.
-- Data realism: sold-out items marked, portion notes (untuk 2-3 orang), spice levels.
+- Refuse: chalkboard costume unless the brand is one, "unforgettable taste" copy, menu as image-only PDF, chef-hat icons.
+- Data realism: sold-out items marked, portion notes (serves 2-3), spice levels.
 
 ## Education / courses
 - Trust signals: curriculum with module counts and durations, instructor names + track record specifics, certificate sample, price with installment math that adds up.
-- Refuse: graduation-cap icons, "belajar dari nol sampai mahir" without syllabus, fake student counts (10.000+ siswa), testimonial faces from stock.
+- Refuse: graduation-cap icons, "from zero to expert" without a syllabus, fake student counts (10,000+ students), testimonial faces from stock.
 - Data realism: lesson titles that name skills, durations in minutes that vary (12:47, not 10:00).
 
 ## Property / real estate
@@ -39,12 +39,12 @@ research; record domain-specific refusals in DESIGN.md.
 
 ## Logistics / shipping / warehouse
 - Trust signals: resi/tracking number formats per courier, SLA in hours with cutoff times, weight/volume pricing tiers, hub names.
-- Refuse: world-map-with-dots hero, "pengiriman cepat & aman" without SLA numbers, truck icons in circles.
+- Refuse: world-map-with-dots hero, "fast and safe shipping" without SLA numbers, truck icons in circles.
 - Data realism: timestamps per scan event, city pairs that exist, weights with decimals.
 
 ## Public service / government / NGO
 - Trust signals: regulation numbers cited, office hours with service counters, document requirement checklists, complaint channel with response-time commitment.
-- Refuse: flag-color gradient headers, handshake stock photos, "melayani dengan sepenuh hati" as the only copy, PDF-only information.
+- Refuse: flag-color gradient headers, handshake stock photos, "serving you wholeheartedly" as the only copy, PDF-only information.
 - Data realism: form numbers, queue estimates, named officials with titles.
 
 ## How to use

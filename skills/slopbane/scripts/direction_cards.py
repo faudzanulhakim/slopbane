@@ -21,8 +21,8 @@ import sys
 
 FAMILIES = {
     "soft": {
-        "nama": "Soft elevation",
-        "jawab": "depth: soft layered shadow · edge: borderless · geometry: round 20px · surface: matte steps · type: grotesque calm",
+        "name": "Soft elevation",
+        "answers": "depth: soft layered shadow · edge: borderless · geometry: round 20px · surface: matte steps · type: grotesque calm",
         "css": """
           .c{background:#f4f6fa;color:#101826;font-family:Helvetica,Arial,sans-serif}
           .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px}
@@ -39,8 +39,8 @@ FAMILIES = {
         """,
     },
     "hard": {
-        "nama": "Hard offset (neo-brutalist)",
-        "jawab": "depth: 5px hard shadow · edge: 3px black · geometry: square · surface: flat fills · type: grotesk uppercase",
+        "name": "Hard offset (neo-brutalist)",
+        "answers": "depth: 5px hard shadow · edge: 3px black · geometry: square · surface: flat fills · type: grotesk uppercase",
         "css": """
           .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
           .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:3px solid #111}
@@ -57,8 +57,8 @@ FAMILIES = {
         """,
     },
     "dark": {
-        "nama": "Dark instrument",
-        "jawab": "depth: surface steps, no shadow · edge: 1px hairline · geometry: 6px · surface: flat dark · type: sans + mono numerals",
+        "name": "Dark instrument",
+        "answers": "depth: surface steps, no shadow · edge: 1px hairline · geometry: 6px · surface: flat dark · type: sans + mono numerals",
         "css": """
           .c{background:#101418;color:#d7dee6;font-family:Helvetica,Arial,sans-serif}
           .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #232b33}
@@ -75,8 +75,8 @@ FAMILIES = {
         """,
     },
     "hairline": {
-        "nama": "Hairline minimal",
-        "jawab": "depth: none · edge: 1px hairline · geometry: 4px · surface: white · type: editorial grotesk, dense",
+        "name": "Hairline minimal",
+        "answers": "depth: none · edge: 1px hairline · geometry: 4px · surface: white · type: editorial grotesk, dense",
         "css": """
           .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
           .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e3e3e3}
@@ -99,15 +99,15 @@ def card_html(key, fam, project, accent):
     css = fam["css"].replace("ACCENT", accent).replace(".c ", f".c-{key} ").replace(".c{", f".c-{key}{{")
     p = html.escape(project)
     return f"""
-<section class="kartu-arah">
-  <h2>{fam["nama"]}</h2>
-  <p class="jawab">{fam["jawab"]}</p>
+<section class="direction-card">
+  <h2>{fam["name"]}</h2>
+  <p class="answers">{fam["answers"]}</p>
   <div class="c-{key}">
-    <div class="hd"><span class="wm">{p}</span><span style="font-size:12px;opacity:.7">Menu · Masuk</span></div>
-    <div class="hero"><h3>Judul utama {p}</h3><p>Satu kalimat pendukung yang menjelaskan nilai produknya dengan jujur.</p><button class="btn">Mulai</button></div>
+    <div class="hd"><span class="wm">{p}</span><span style="font-size:12px;opacity:.7">Menu · Sign in</span></div>
+    <div class="hero"><h3>Main headline for {p}</h3><p>One supporting sentence that states the product value plainly.</p><button class="btn">Get started</button></div>
     <div class="row">
-      <div class="card"><b>Kartu satu</b><span>Detail singkat</span><input placeholder="Cari..."></div>
-      <div class="card"><b>Kartu dua</b><span>Detail singkat</span><input placeholder="Email"></div>
+      <div class="card"><b>First card</b><span>Short detail</span><input placeholder="Search..."></div>
+      <div class="card"><b>Second card</b><span>Short detail</span><input placeholder="Email"></div>
     </div>
   </div>
 </section>
@@ -124,18 +124,18 @@ def main():
     skip = {s.strip() for s in args.skip.split(",") if s.strip()}
     cards = [card_html(k, f, args.project, args.accent) for k, f in FAMILIES.items() if k not in skip]
     page = f"""<!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kartu arah: {html.escape(args.project)}</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Direction cards: {html.escape(args.project)}</title>
 <style>
   *{{box-sizing:border-box}}
   body{{font-family:Helvetica,Arial,sans-serif;background:#ececec;color:#111;margin:0;padding:24px}}
   h1{{font-size:20px;margin:0 0 4px}} .sub{{color:#555;font-size:13px;margin-bottom:20px}}
   .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}}
-  .kartu-arah h2{{font-size:15px;margin:0 0 2px}} .jawab{{font-size:12px;color:#555;margin:0 0 10px}}
-  .kartu-arah>div{{border:1px solid #ccc;background:#fff}}
+  .direction-card h2{{font-size:15px;margin:0 0 2px}} .answers{{font-size:12px;color:#555;margin:0 0 10px}}
+  .direction-card>div{{border:1px solid #ccc;background:#fff}}
 </style></head><body>
-<h1>Pilih arah visual: {html.escape(args.project)}</h1>
-<p class="sub">Konten sama, material beda. Pilih satu keluarga, build penuh mengikuti pilihan itu.</p>
+<h1>Pick a visual direction: {html.escape(args.project)}</h1>
+<p class="sub">Same content, different material. Pick one family; the full build follows that choice.</p>
 <div class="grid">{''.join(cards)}</div>
 </body></html>"""
     open(args.out, "w", encoding="utf-8").write(page)

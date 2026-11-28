@@ -2,7 +2,7 @@
 
 ## Why this step exists
 
-Anti-convergence fights the category default. That is right for Persuade surfaces (landing pages, marketing) and wrong for Operate surfaces (dashboards, admin tools, consoles), where category conventions are the usability: an operator must read the tool in five seconds, at 3 AM, without learning a new visual language. A monitoring console styled like an aircraft checklist fails not because it is ugly, but because it ignores how every real monitoring tool (Grafana, Datadog, Portainer, vSphere Client) organizes status, trends, and detail. Category competence comes first; character is applied inside it.
+Anti-convergence fights the category default. That is right for Persuade surfaces (landing pages, marketing) and wrong for Operate surfaces (dashboards, admin tools, consoles), where category conventions are the usability: an operator must read the tool in five seconds, at 3 AM, without learning a new visual language. A monitoring console styled like an aircraft checklist fails because it ignores how every real monitoring tool (Grafana, Datadog, Portainer, vSphere Client) organizes status, trends, and detail. Category competence comes first; character is applied inside it.
 
 ## Recognize the surface first
 

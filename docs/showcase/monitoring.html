@@ -6,7 +6,7 @@
 <title>Watchtower - Log & Network Monitoring</title>
 <meta name="description" content="Network and log monitoring dashboard: metric gauges, per-host charts, service status, and a live log stream.">
 <meta property="og:title" content="Watchtower - Log & Network Monitoring">
-<meta property="og:description" content="Gauge, grafik padat, tabel host, dan aliran log dalam satu layar.">
+<meta property="og:description" content="Gauges, dense charts, host tables, and a log stream on one screen.">
 <meta property="og:image" content="shots/shot-1440.png">
 <style>
   :root{
@@ -53,9 +53,9 @@
   .gauge svg{width:118px;height:118px}
   .gauge .v{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:-60px}
   .gauge .u{font-size:12px;color:var(--muted);margin-bottom:38px}
-  .baris{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
-  @media (max-width:1200px){.baris{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media (max-width:640px){.baris{grid-template-columns:1fr}}
+  .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+  @media (max-width:1200px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:640px){.row{grid-template-columns:1fr}}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 12px}
   .panel .t{font-size:12px;color:var(--muted);font-weight:600;text-align:center;margin-bottom:8px}
   .panel .t.left{text-align:left;font-weight:800;color:var(--ink);font-size:13px}
@@ -103,7 +103,7 @@
   .lps b{color:var(--ink)}
   .log-stream{font-family:var(--mono);font-size:12px;line-height:1.65;height:300px;overflow-y:auto;padding:12px 16px;background:#0a0c0e}
   .log-line{display:flex;gap:12px;white-space:nowrap}
-  .log-line .waktu{color:var(--muted);flex:none}
+  .log-line .time{color:var(--muted);flex:none}
   .log-line .lvl{flex:none;width:50px;font-weight:700}
   .log-line .lvl.INFO{color:var(--c6)}
   .log-line .lvl.WARN{color:var(--warn)}
@@ -149,7 +149,7 @@
     <div class="gauge"><div class="t">Total Network Outbound</div><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#23282e" stroke-width="9"/><circle class="arc" cx="50" cy="50" r="40" fill="none" stroke="#e02f44" stroke-width="9" stroke-dasharray="251" stroke-dashoffset="120" transform="rotate(-90 50 50)"/></svg><div class="v" id="gOut">298</div><div class="u">Mbit/s</div></div>
   </section>
 
-  <section class="baris">
+  <section class="row">
     <div class="panel"><div class="t">Avg Disk I/O Pressure (10 sec, some)</div><canvas class="spark" id="spDisk" width="300" height="86"></canvas><div class="bigval" id="vDisk">3.9 <small>%</small></div></div>
     <div class="panel"><div class="t">Avg CPU Pressure (10 sec, full)</div><canvas class="spark" id="spCpu" width="300" height="86"></canvas><div class="bigval" id="vCpu">15.16 <small>%</small></div></div>
     <div class="panel">
@@ -218,20 +218,20 @@ setInterval(tickJam, 1000); tickJam();
 
 // host data with Netdata-style dimension colors
 const hosts = [
-  {kode:"SRV-01", ip:"10.0.1.11", warna:"#00ab44", cpu:34, ram:58, st:"up"},
-  {kode:"SRV-02", ip:"10.0.1.12", warna:"#b877d9", cpu:61, ram:71, st:"up"},
-  {kode:"SRV-03", ip:"10.0.1.13", warna:"#f5a623", cpu:96, ram:83, st:"degraded"},
-  {kode:"DB-01", ip:"10.0.2.21", warna:"#56b4e9", cpu:47, ram:66, st:"up"},
-  {kode:"DB-02", ip:"10.0.2.22", warna:"#e02f44", cpu:0, ram:0, st:"down"},
-  {kode:"GW-01", ip:"10.0.0.1", warna:"#f2cc0c", cpu:22, ram:41, st:"up"},
-  {kode:"CACHE-01", ip:"10.0.3.31", warna:"#ff780a", cpu:39, ram:74, st:"up"},
-  {kode:"BK-01", ip:"10.0.4.41", warna:"#3274d9", cpu:15, ram:33, st:"up"}
+  {code:"SRV-01", ip:"10.0.1.11", color:"#00ab44", cpu:34, ram:58, st:"up"},
+  {code:"SRV-02", ip:"10.0.1.12", color:"#b877d9", cpu:61, ram:71, st:"up"},
+  {code:"SRV-03", ip:"10.0.1.13", color:"#f5a623", cpu:96, ram:83, st:"degraded"},
+  {code:"DB-01", ip:"10.0.2.21", color:"#56b4e9", cpu:47, ram:66, st:"up"},
+  {code:"DB-02", ip:"10.0.2.22", color:"#e02f44", cpu:0, ram:0, st:"down"},
+  {code:"GW-01", ip:"10.0.0.1", color:"#f2cc0c", cpu:22, ram:41, st:"up"},
+  {code:"CACHE-01", ip:"10.0.3.31", color:"#ff780a", cpu:39, ram:74, st:"up"},
+  {code:"BK-01", ip:"10.0.4.41", color:"#3274d9", cpu:15, ram:33, st:"up"}
 ];
 function gambarTop(){
   const hidup = hosts.filter(h => h.st !== "down");
-  const baris = (h, v) => `<tr><td><button class="dim" style="background:${h.warna}" data-host="${h.kode}" title="Saring log ${h.kode}">${h.kode} · ${h.ip}</button></td><td>${v.toFixed(2).replace(",", ".")}</td></tr>`;
-  $("topCpu").innerHTML = [...hidup].sort((a, b) => b.cpu - a.cpu).slice(0, 6).map(h => baris(h, h.cpu + Math.random())).join("");
-  $("topRam").innerHTML = [...hidup].sort((a, b) => b.ram - a.ram).slice(0, 6).map(h => baris(h, h.ram + Math.random())).join("");
+  const row = (h, v) => `<tr><td><button class="dim" style="background:${h.color}" data-host="${h.code}" title="Filter logs ${h.code}">${h.code} · ${h.ip}</button></td><td>${v.toFixed(2).replace(",", ".")}</td></tr>`;
+  $("topCpu").innerHTML = [...hidup].sort((a, b) => b.cpu - a.cpu).slice(0, 6).map(h => row(h, h.cpu + Math.random())).join("");
+  $("topRam").innerHTML = [...hidup].sort((a, b) => b.ram - a.ram).slice(0, 6).map(h => row(h, h.ram + Math.random())).join("");
   document.querySelectorAll(".dim").forEach(b => b.addEventListener("click", () => {
     hostPilih = hostPilih === b.dataset.host ? "" : b.dataset.host;
     $("logKet").textContent = hostPilih ? "· node " + hostPilih : "· all nodes";
@@ -252,30 +252,30 @@ document.querySelectorAll("[data-alert] .ack").forEach(btn => {
 
 // sparkline generik
 function seri(n, base, amp){ return Array.from({length:n}, (_, i) => Math.max(0, base + Math.sin(i / 4.5) * amp + (Math.random() - 0.5) * amp * 0.9)); }
-function gambarSpark(id, data, warna){
+function drawSpark(id, data, color){
   const c = $(id), ctx = c.getContext("2d"), W = c.width, H = c.height;
   const max = Math.max(...data) * 1.15 || 1;
   ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = "#23282e"; ctx.lineWidth = 1;
   [0.33, 0.66].forEach(f => { ctx.beginPath(); ctx.moveTo(0, H * f); ctx.lineTo(W, H * f); ctx.stroke(); });
-  ctx.strokeStyle = warna; ctx.lineWidth = 1.6; ctx.beginPath();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
   data.forEach((v, i) => { const x = (i / (data.length - 1)) * W, y = H - (v / max) * (H - 6) - 3; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
   ctx.stroke();
   ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
-  ctx.fillStyle = warna + "33"; ctx.fill();
+  ctx.fillStyle = color + "33"; ctx.fill();
 }
 const sDisk = seri(48, 4, 3), sCpu = seri(48, 15, 9), sLat = seri(48, 38, 14);
-function gambarSparks(){ gambarSpark("spDisk", sDisk, "#3274d9"); gambarSpark("spCpu", sCpu, "#3274d9"); gambarSpark("spLat", sLat, "#56b4e9"); }
+function gambarSparks(){ drawSpark("spDisk", sDisk, "#3274d9"); drawSpark("spCpu", sCpu, "#3274d9"); drawSpark("spLat", sLat, "#56b4e9"); }
 gambarSparks();
 
 // grafik CPU bertumpuk
 const modes = [
-  {nama:"user", warna:"#3274d9", base:14}, {nama:"system", warna:"#f2cc0c", base:8},
-  {nama:"iowait", warna:"#b877d9", base:5}, {nama:"irq", warna:"#00ab44", base:2},
-  {nama:"softirq", warna:"#ff780a", base:3}, {nama:"steal", warna:"#56b4e9", base:1.5}
+  {name:"user", color:"#3274d9", base:14}, {name:"system", color:"#f2cc0c", base:8},
+  {name:"iowait", color:"#b877d9", base:5}, {name:"irq", color:"#00ab44", base:2},
+  {name:"softirq", color:"#ff780a", base:3}, {name:"steal", color:"#56b4e9", base:1.5}
 ];
 const dataCpu = modes.map(m => seri(60, m.base, m.base * 0.55));
-$("legendCpu").innerHTML = modes.map(m => `<span><i style="background:${m.warna}"></i>${m.nama}</span>`).join("");
+$("legendCpu").innerHTML = modes.map(m => `<span><i style="background:${m.color}"></i>${m.name}</span>`).join("");
 function gambarCpu(){
   const c = $("chartCpu"), ctx = c.getContext("2d"), W = c.width, H = c.height, max = 60;
   ctx.clearRect(0, 0, W, H);
@@ -283,7 +283,7 @@ function gambarCpu(){
   for (let f = 0; f <= 1; f += 0.2) { ctx.beginPath(); ctx.moveTo(0, H * f); ctx.lineTo(W, H * f); ctx.stroke(); }
   const tumpuk = new Array(60).fill(0);
   modes.forEach((m, mi) => {
-    ctx.fillStyle = m.warna; ctx.beginPath();
+    ctx.fillStyle = m.color; ctx.beginPath();
     dataCpu[mi].forEach((v, i) => { const x = (i / 59) * W, y = H - ((tumpuk[i] + v) / max) * H; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     for (let i = 59; i >= 0; i--) { const x = (i / 59) * W, y = H - (tumpuk[i] / max) * H; ctx.lineTo(x, y); }
     ctx.closePath(); ctx.fill();
@@ -294,19 +294,19 @@ gambarCpu();
 
 // generator log simulasi
 const services = ["nginx", "sshd", "docker", "postgres", "cron", "kernel"];
-const pesan = {
+const messages = {
   INFO: ["request completed 200 in {n}ms", "new connection from 10.0.{n}.14 accepted", "checkpoint complete, {n} buffers written", "container healthcheck OK", "log rotation complete", "user session closed normally", "cache hit ratio {n}%"],
   WARN: ["upstream latency up to {n}ms", "failed login attempt from 185.220.{n}.9", "disk /var/log at {n}%", "retry 2 to replica DB-01", "TLS certificate expires in {n} days"],
   ERROR: ["upstream timeout after {n}ms", "connection to DB-02 refused", "worker process {n} exited with code 137", "WAL write failed: disk space low"]
 };
 const logs = [], hitung = {INFO:0, WARN:0, ERROR:0};
 let lpsHitung = 0;
-const acak = arr => arr[Math.floor(Math.random() * arr.length)];
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 function buatLog(){
   const r = Math.random();
   const lvl = r < 0.78 ? "INFO" : r < 0.93 ? "WARN" : "ERROR";
-  const host = acak(hosts.filter(h => h.st !== "down"));
-  logs.push({waktu: new Date().toLocaleTimeString("en-GB", {hour12:false}), lvl, svc: acak(services), host: host.kode, warna: host.warna, msg: acak(pesan[lvl]).replace("{n}", 3 + Math.floor(Math.random() * 800))});
+  const host = pick(hosts.filter(h => h.st !== "down"));
+  logs.push({time: new Date().toLocaleTimeString("en-GB", {hour12:false}), lvl, svc: pick(services), host: host.code, color: host.color, msg: pick(messages[lvl]).replace("{n}", 3 + Math.floor(Math.random() * 800))});
   if (logs.length > 300) logs.shift();
   hitung[lvl]++; lpsHitung++;
   $("nInfo").textContent = hitung.INFO; $("nWarn").textContent = hitung.WARN; $("nError").textContent = hitung.ERROR;
@@ -322,8 +322,8 @@ function gambarLog(){
   const tampil = logs.filter(lolosLog).slice(-120);
   $("logStream").innerHTML = tampil.length ? tampil.map(l => `
     <div class="log-line ${l.lvl === "ERROR" ? "error" : ""}">
-      <span class="waktu">${l.waktu}</span><span class="lvl ${l.lvl}">${l.lvl}</span>
-      <span class="svc" style="color:${l.warna}">${l.host}/${l.svc}</span><span class="msg">${l.msg}</span>
+      <span class="time">${l.time}</span><span class="lvl ${l.lvl}">${l.lvl}</span>
+      <span class="svc" style="color:${l.color}">${l.host}/${l.svc}</span><span class="msg">${l.msg}</span>
     </div>`).join("") : `<div class="log-empty">No log lines match the filter. Loosen the filter or wait for the next batch.</div>`;
   const el = $("logStream"); el.scrollTop = el.scrollHeight;
 }
@@ -336,7 +336,7 @@ $("btnClear").addEventListener("click", () => { logs.length = 0; gambarLog(); })
 for (let i = 0; i < 40; i++) buatLog();
 gambarLog();
 
-// tombol jeda
+// pause button
 $("btnPause").addEventListener("click", () => {
   paused = !paused;
   $("btnPause").textContent = paused ? "❚❚ Paused" : "▶ Playing";

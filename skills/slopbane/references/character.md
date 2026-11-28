@@ -12,25 +12,25 @@ Generate it at direction time (`scripts/character_sheet.py --project
 <name> --kind <kind> --world <world>`), record it in DESIGN.md, and
 check the finished page against it at visual verify. Five fields:
 
-1. **Temperament** — one word plus its behavior: precise (says little,
+1. **Temperament**, one word plus its behavior: precise (says little,
    means all of it), blunt, warm, austere, wry, urgent, quiet, bold,
    crafted, playful. Temperament decides copy voice, density and what
    gets deleted.
-2. **Material** — what the page is made of, with a reason: paper and
+2. **Material**, what the page is made of, with a reason: paper and
    ink, brushed metal, graphite and chalk, ledger and stamp, canvas
    and thread, concrete and paint, wood and brass. Material decides
    surfaces, borders, shadows and texture. "Dark because dashboards
    are dark" is not a material decision.
-3. **Motion temperament** — how things move: mechanical (slide, tick,
+3. **Motion temperament**, how things move: mechanical (slide, tick,
    settle), paper (lift, flip, stack), fluid (one line draws), still
    (instant and honest), springy (overshoot on direct manipulation
    only). One temperament everywhere; mixed motion reads as assembled.
-4. **Signature move** — the one recurring decision a visitor could
+4. **Signature move**, the one recurring decision a visitor could
    describe afterward: status carried as a word in a solid tab,
    numbers larger than their labels, marginalia in an editor's voice,
    timestamps as typography. This is the freshness signature, named
    as behavior.
-5. **Forbidden moves** — the character's refusals, written down:
+5. **Forbidden moves**, the character's refusals, written down:
    gradients as decoration, neon, glass stacks, centered hero,
    uniform card rows, emoji icons, stock pairings, pill everything,
    fade-up everywhere, generic labels. A character is defined as
