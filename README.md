@@ -102,6 +102,16 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 
 The skill also scans itself: its own `SKILL.md`, references, and scripts report 0 findings (examples excluded as intentional fixtures; docs that must name banned words carry justified suppression reasons).
 
+## Before / after
+
+The deliberate-slop fixture (detector 100/100), and two builds produced under the full flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed:
+
+![before: deliberate slop fixture](docs/img/before-slop-sample.png)
+
+![after: log and network monitoring built from viewed Grafana/Netdata references](docs/img/after-monitoring.png)
+
+![after: commerce in clean neo-brutalism, hard-offset material family](docs/img/after-commerce.png)
+
 ## Repository layout
 
 ```text

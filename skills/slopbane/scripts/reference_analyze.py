@@ -66,6 +66,26 @@ def contrast(rgb1, rgb2):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def apca_lc(fg, bg):
+    """APCA 0.98G lightness contrast Lc for fg text on bg. fg/bg = (r,g,b) 0-255.
+    |Lc| >= 75 body text, >= 60 large text, >= 45 UI components, < 30 invisible.
+    WCAG ratios misjudge saturated colors; APCA models perceived contrast."""
+    def y(c):
+        r, g, b = (v / 255.0 for v in c)
+        yy = (r ** 2.4) * 0.2126729 + (g ** 2.4) * 0.7151522 + (b ** 2.4) * 0.0721750
+        if yy <= 0.022:
+            yy += (0.022 - yy) ** 1.414
+        return yy
+    txt_y, bg_y = y(fg), y(bg)
+    if abs(bg_y - txt_y) < 0.0005:
+        return 0.0
+    if bg_y > txt_y:  # dark text on light bg
+        sapc = (bg_y ** 0.56 - txt_y ** 0.57) * 1.14
+        return 0.0 if sapc < 0.1 else (sapc - 0.027) * 100
+    sapc = (bg_y ** 0.65 - txt_y ** 0.62) * 1.14  # light text on dark bg
+    return 0.0 if sapc > -0.1 else (sapc + 0.027) * 100
+
+
 def analyze(path):
     w, h, counts, total, edges = pixels(path)
     top = counts.most_common(8)
@@ -80,7 +100,7 @@ def analyze(path):
     print("  dominant palette -> token candidates (contrast vs white / vs black):")
     for (r, g, b), c in top[:6]:
         rgb = (r * 16 + 8, g * 16 + 8, b * 16 + 8)
-        print(f"    #{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}  {c/total:.0%}  vs #fff {contrast(rgb, (255,255,255)):.1f}:1  vs #000 {contrast(rgb, (0,0,0)):.1f}:1")
+        print(f"    #{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}  {c/total:.0%}  WCAG vs #fff {contrast(rgb, (255,255,255)):.1f}:1 vs #000 {contrast(rgb, (0,0,0)):.1f}:1  APCA Lc on white {abs(apca_lc(rgb, (255,255,255))):.0f} on black {abs(apca_lc(rgb, (0,0,0))):.0f}")
     return {"gray": grays / total, "sat": sat / total, "density": density}
 
 

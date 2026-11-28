@@ -41,6 +41,29 @@ def ratio(a, b):
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def apca_lc(fg, bg):
+    """APCA 0.98G Lc for fg text on bg (hex strings). |Lc| >= 75 body, >= 45 UI."""
+    def rgb(h):
+        h = h.lstrip("#")
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    def y(c):
+        r, g, b = (v / 255.0 for v in c)
+        yy = (r ** 2.4) * 0.2126729 + (g ** 2.4) * 0.7151522 + (b ** 2.4) * 0.0721750
+        if yy <= 0.022:
+            yy += (0.022 - yy) ** 1.414
+        return yy
+    txt_y, bg_y = y(rgb(fg)), y(rgb(bg))
+    if abs(bg_y - txt_y) < 0.0005:
+        return 0.0
+    if bg_y > txt_y:
+        sapc = (bg_y ** 0.56 - txt_y ** 0.57) * 1.14
+        return 0.0 if sapc < 0.1 else (sapc - 0.027) * 100
+    sapc = (bg_y ** 0.65 - txt_y ** 0.62) * 1.14
+    return 0.0 if sapc > -0.1 else (sapc + 0.027) * 100
+
+
 def check_file(path, text):
     out = []
     lines = text.splitlines()
@@ -72,8 +95,11 @@ def check_file(path, text):
         fg, bg = COLOR.search(body), BG.search(body)
         if fg and bg:
             r = ratio(fg.group(1), bg.group(1))
+            lc = abs(apca_lc(fg.group(1), bg.group(1)))
             if r < 4.5:
-                out.append((line_of(block.start()), "contrast-pair", f"{fg.group(1)} on {bg.group(1)} = {r:.1f}:1, under 4.5"))
+                out.append((line_of(block.start()), "contrast-pair", f"{fg.group(1)} on {bg.group(1)} = {r:.1f}:1 WCAG, APCA Lc {lc:.0f}, under 4.5"))
+            elif lc < 45:
+                out.append((line_of(block.start()), "contrast-apca", f"{fg.group(1)} on {bg.group(1)} passes WCAG {r:.1f}:1 but APCA Lc {lc:.0f} under 45 - saturated-color trap"))
     heads = [int(h) for h in HEADING.findall(text)]
     if heads:
         if heads.count(1) > 1:

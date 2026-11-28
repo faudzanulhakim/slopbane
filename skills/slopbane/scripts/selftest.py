@@ -383,6 +383,32 @@ def main():
         cards_out = os.path.join(td, "cards.html")
         r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"), "--project", "Probe", "--out", cards_out])
         check("direction_cards renders families", r.returncode == 0 and os.path.isfile(cards_out) and "Soft elevation" in open(cards_out).read(), r.stdout[:80])
+        tp_env = dict(os.environ, SLOPANE_HOME=os.path.join(td, "tastehome"))
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "record",
+                            "--verdict", "rejected", "--family", "soft elevation", "--project", "Probe",
+                            "--note", "probe"], capture_output=True, text=True, env=tp_env)
+        r2 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "show"],
+                            capture_output=True, text=True, env=tp_env)
+        check("taste_profile records and shows verdicts", r.returncode == 0 and "REJECTED-BEFORE" in r2.stdout, r2.stdout[:80])
+        r = run([sys.executable, "-c",
+                 "import sys; sys.path.insert(0, sys.argv[1]); from reference_analyze import apca_lc; "
+                 "print(round(apca_lc((0,0,0),(255,255,255)),1), round(apca_lc((255,255,255),(0,0,0)),1))",
+                 os.path.join(skill, "scripts")])
+        check("APCA Lc matches reference values (106 / -108)", "106.0 -107.9" in r.stdout, r.stdout[:80])
+        tok_out = os.path.join(td, "tokout")
+        tok_proj = os.path.join(td, "tokproj")
+        os.makedirs(tok_proj, exist_ok=True)
+        with open(os.path.join(tok_proj, "DESIGN.md"), "w") as f:
+            f.write("# P\n## Tokens\n| --ground | #f4f1e8 |\n| --accent | #1f4fd6 |\n| --font-display | Archivo, sans-serif |\n")
+        r = run([sys.executable, os.path.join(skill, "scripts", "token_export.py"), tok_proj, "--out", tok_out])
+        check("token_export emits 4 formats", r.returncode == 0 and os.path.isfile(os.path.join(tok_out, "tokens.css")) and os.path.isfile(os.path.join(tok_out, "figma-variables.json")), r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "motion_recipes.py"), "fade-up", "tick"])
+        check("motion_recipes emits CSS with reduced-motion guard", r.returncode == 0 and "prefers-reduced-motion" in r.stdout, r.stdout[:80])
+        mcp_in = ('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n'
+                  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n')
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "mcp_server.py")],
+                           input=mcp_in, capture_output=True, text=True, timeout=60)
+        check("mcp_server answers initialize + tools/list", '"slopbane"' in r.stdout and "slopbane_detect" in r.stdout, r.stdout[:80])
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"), "--png", os.path.join(skill, "examples", "shot.png")]) if os.path.isfile(os.path.join(skill, "examples", "shot.png")) else run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py")])
         check("reference_analyze runs", r.returncode in (0, 1), r.stdout[:80])
         bounce_probe = os.path.join(td, "bounce.html")
