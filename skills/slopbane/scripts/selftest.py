@@ -367,6 +367,18 @@ def main():
         os.makedirs(mode_proj)
         r = run([sys.executable, os.path.join(skill, "scripts", "mode.py"), "init", mode_proj])
         check("mode init scaffolds DESIGN.md", os.path.isfile(os.path.join(mode_proj, "DESIGN.md")), r.stdout[:120])
+        audit_probe = os.path.join(td, "audit.html")
+        with open(audit_probe, "w") as f:
+            f.write('<style>@keyframes f{to{top:1px}}.x{animation:f 1s infinite;transition:width .3s}</style>'
+                    '<svg viewBox="0 0 24 24" stroke-width="2" fill="none"></svg>'
+                    '<svg viewBox="0 0 32 32" stroke-width="1" fill="red"></svg>'
+                    '<script>await fetch("/x")</script>')
+        r = run([sys.executable, os.path.join(skill, "scripts", "motion_audit.py"), audit_probe])
+        check("motion audit flags layout animation", "layout-animation" in r.stdout, r.stdout[:120])
+        r = run([sys.executable, os.path.join(skill, "scripts", "icon_check.py"), audit_probe])
+        check("icon check flags family drift", "icon-grid-drift" in r.stdout, r.stdout[:120])
+        r = run([sys.executable, os.path.join(skill, "scripts", "state_check.py"), audit_probe])
+        check("state check flags missing states", r.returncode == 2, r.stdout[:120])
         gate_proj = os.path.join(td, "gateproj")
         os.makedirs(gate_proj)
         r = run([sys.executable, os.path.join(skill, "scripts", "gate_install.py"), gate_proj, "--baseline"])

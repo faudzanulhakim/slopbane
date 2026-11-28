@@ -122,7 +122,24 @@ async function main() {
           }
           const broken = [...document.images].filter(i => i.complete && i.naturalWidth === 0).map(i => i.src.slice(-60));
           const dead = [...document.querySelectorAll("a")].filter(a => ["#", "", "javascript:void(0)"].includes(a.getAttribute("href") || "")).length;
-          return JSON.stringify({ overflow, offenders, broken, dead });
+          const lum = (c) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          const parse = (s) => { const m = s.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length === 4 && p[3] === 0 ? null : p.slice(0, 3); };
+          const bgOf = (el) => { let n = el; while (n) { const c = parse(getComputedStyle(n).backgroundColor); if (c) return c; n = n.parentElement; } return [255, 255, 255]; };
+          const lowContrast = [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode()) && lowContrast.length < 5) {
+            if (!node.textContent.trim()) continue;
+            const el = node.parentElement; if (!el) continue;
+            const cs = getComputedStyle(el);
+            const fg = parse(cs.color); if (!fg) continue;
+            const bg = bgOf(el);
+            const ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05);
+            const size = parseFloat(cs.fontSize);
+            const need = size >= 18 || (size >= 14 && parseInt(cs.fontWeight) >= 700) ? 3 : 4.5;
+            if (ratio < need) lowContrast.push(el.tagName.toLowerCase() + " " + ratio.toFixed(1) + ":1 '" + node.textContent.trim().slice(0, 24) + "'");
+          }
+          return JSON.stringify({ overflow, offenders, broken, dead, lowContrast });
         })()`,
         returnByValue: true,
       });
@@ -130,6 +147,7 @@ async function main() {
       if (r.overflow) findings.push(`[${w}px] horizontal overflow (${(r.offenders || []).join(", ") || "unknown element"})`);
       for (const b of (r.broken || []).slice(0, 3)) findings.push(`[${w}px] broken image: ${b}`);
       if (r.dead > 0) findings.push(`[${w}px] ${r.dead} dead link(s) (href="#" or empty)`);
+      for (const c of (r.lowContrast || [])) findings.push(`[${w}px] low contrast text: ${c}`);
       if (shotsDir) {
         const shot = await S("Page.captureScreenshot", { format: "png" });
         if (shot.result?.data) writeFileSync(join(shotsDir, `shot-${w}.png`), Buffer.from(shot.result.data, "base64"));
