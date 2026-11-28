@@ -356,6 +356,8 @@ def main():
         check("character_sheet generates a full sheet", sheet_ok, r.stdout[:120])
         r = run([sys.executable, os.path.join(skill, "scripts", "icon_fetch.py"), "--help"])
         check("icon_fetch CLI loads", r.returncode == 0 and "slugs" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "reference_hunt.py"), "commerce", "--project", "Probe Shop"])
+        check("reference_hunt emits a research plan", r.returncode == 0 and "Reference grammar" in r.stdout and "Baymard" in r.stdout, r.stdout[:80])
         bounce_probe = os.path.join(td, "bounce.html")
         with open(bounce_probe, "w") as f:
             f.write('<div class="debounce-handler">x</div>')

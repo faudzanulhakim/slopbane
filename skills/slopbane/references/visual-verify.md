@@ -61,6 +61,8 @@ Steer between and away from both. The escape is not a third stock style; it is a
 
 Field evidence: a focus-timer app built to the glow centroid (dark, violet-fuchsia gradient ring, glass panels, glow orbs) passed detector 0 and every lint, and the user still read it as AI on sight. Scores measure tells; the centroid test measures the guess.
 
+**The costume trap (field lesson, 2026-11-28):** steering away from both centroids by picking a physical-material metaphor produces a third failure: every product becomes a paper-craft costume (cutting-mat timer, receipt shop, corkboard help desk, dockyard manifest). Same warm palette family, same tactile voice, different product. The escape from the centroids is not a metaphor; it is reference research (see `references/reference-research.md`): the category's real grammar leads, the world supplies surface language only. **Reference-distance test (run with the centroid test):** screenshot next to the DESIGN.md references: mistakable for one reference = FAIL; reads as a material costume of the category = FAIL; category users cannot operate it in five seconds = FAIL; nothing it does better than every reference = the development step was skipped, FAIL.
+
 ## Recording
 
 The gate report names: the screenshots taken (surface, widths), the P0/P1 findings and their fixes or justifications, and the familiar-look check result in one line. "Looked fine" is not evidence.
