@@ -3,85 +3,146 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Watchtower - Intelligent Monitoring</title>
+<title>Watchtower - Monitoring Dashboard</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, Roboto, sans-serif; background: #0b0b14; color: #e5e7eb; }
-  .glow { position: fixed; width: 650px; height: 650px; border-radius: 9999px; background: radial-gradient(circle, rgba(139,92,246,.35), transparent 65%); top: -220px; left: 40%; pointer-events: none; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 18px 32px; position: relative; z-index: 2; }
-  .logo { font-weight: 800; font-size: 21px; background: linear-gradient(90deg,#8b5cf6,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .pill { background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border-radius: 9999px; padding: 8px 18px; font-weight: 700; font-size: 13px; box-shadow: 0 0 20px rgba(168,85,247,.5); }
-  main { max-width: 1180px; margin: 0 auto; padding: 8px 24px 60px; position: relative; z-index: 2; }
-  h1 { font-size: 30px; margin: 10px 0 6px; background: linear-gradient(90deg,#818cf8,#e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .sub { color: #a5b4fc; font-size: 15px; margin: 0 0 24px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px; margin-bottom: 22px; }
-  .tile { background: rgba(255,255,255,.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.12); border-left: 4px solid #8b5cf6; border-radius: 20px; padding: 20px; box-shadow: 0 0 28px rgba(139,92,246,.2); }
-  .tile .icon { width: 44px; height: 44px; border-radius: 9999px; background: linear-gradient(135deg,#6366f1,#ec4899); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
-  .tile .label { color: #9ca3af; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
-  .tile .value { font-size: 28px; font-weight: 800; margin-top: 4px; }
-  .panel { background: rgba(255,255,255,.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 24px; box-shadow: 0 0 28px rgba(139,92,246,.18); margin-bottom: 22px; }
-  .panel h3 { margin: 0 0 14px; font-size: 17px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; color: #a78bfa; padding: 8px; border-bottom: 1px solid rgba(255,255,255,.12); }
-  td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,.06); color: #d1d5db; }
-  .bar { height: 10px; border-radius: 9999px; background: rgba(255,255,255,.08); overflow: hidden; }
-  .bar i { display: block; height: 100%; background: linear-gradient(90deg,#6366f1,#ec4899); border-radius: 9999px; }
-  .log { font-family: monospace; font-size: 12.5px; line-height: 1.7; color: #9ca3af; }
-  .log b { color: #e879f9; }
-  footer { text-align: center; padding: 22px; color: #6b7280; font-size: 13px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+  header { background: #1e293b; padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .logo { font-size: 21px; font-weight: 800; color: #818cf8; }
+  .status { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+  .pill { padding: 5px 14px; border-radius: 50px; font-weight: 600; }
+  .pill.live { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .pill.stale { background: rgba(234,179,8,0.15); color: #facc15; }
+  .pill.off { background: rgba(239,68,68,0.15); color: #f87171; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 50px; }
+  h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 26px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 18px; margin-bottom: 24px; }
+  .tile { background: #1e293b; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+  .tile .icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
+  .tile .label { color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .tile .value { font-size: 27px; font-weight: 800; margin-top: 4px; }
+  .tile .unit { color: #64748b; font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; margin-bottom: 24px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .panel { background: #1e293b; border-radius: 16px; padding: 22px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+  .panel h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: #94a3b8; padding: 8px; border-bottom: 1px solid #334155; font-weight: 600; }
+  td { padding: 9px 8px; border-bottom: 1px solid #1e293b; color: #cbd5e1; }
+  .bar { height: 8px; border-radius: 50px; background: #334155; overflow: hidden; min-width: 90px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #6366f1, #a855f7); border-radius: 50px; }
+  .alert { display: flex; gap: 10px; padding: 12px; border-radius: 12px; margin-bottom: 10px; font-size: 13.5px; line-height: 1.5; }
+  .alert.crit { background: rgba(239,68,68,0.1); }
+  .alert.warn { background: rgba(234,179,8,0.1); }
+  .alert.info { background: rgba(59,130,246,0.1); }
+  .alert b { display: block; font-size: 14px; }
+  .alert span { color: #94a3b8; }
+  .log { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12.5px; line-height: 1.75; }
+  .log .t { color: #64748b; }
+  .log .info { color: #4ade80; font-weight: 700; }
+  .log .warn { color: #facc15; font-weight: 700; }
+  .log .err { color: #f87171; font-weight: 700; }
+  .log .svc { color: #818cf8; }
+  canvas { width: 100%; height: 180px; }
+  footer { text-align: center; padding: 22px; color: #64748b; font-size: 13px; }
 </style>
 </head>
 <body>
-<div class="glow"></div>
 <header>
-  <div class="logo">Watchtower</div>
-  <span class="pill">● Live Monitoring</span>
+  <div class="logo">👁️ Watchtower</div>
+  <div class="status">
+    <span class="pill live">● Live 7</span>
+    <span class="pill stale">● Stale 0</span>
+    <span class="pill off">● Offline 1</span>
+  </div>
 </header>
 <main>
-  <h1>Intelligent Monitoring Dashboard</h1>
-  <p class="sub">Seamlessly leverage real-time insights to unlock the full potential of your infrastructure ecosystem.</p>
+  <h1>System Overview</h1>
+  <p class="sub">Real-time monitoring for your infrastructure — last 15 minutes · <span id="clock">--:--:--</span> UTC</p>
   <div class="tiles">
-    <div class="tile"><div class="icon">💾</div><div class="label">Disk Reads</div><div class="value">1.77</div></div>
-    <div class="tile"><div class="icon">✍️</div><div class="label">Disk Writes</div><div class="value">79.7</div></div>
-    <div class="tile"><div class="icon">🧠</div><div class="label">Avg CPU / Node</div><div class="value">869</div></div>
-    <div class="tile"><div class="icon">🐏</div><div class="label">Used RAM / Node</div><div class="value">40%</div></div>
-    <div class="tile"><div class="icon">📥</div><div class="label">Network Inbound</div><div class="value">412</div></div>
-    <div class="tile"><div class="icon">📤</div><div class="label">Network Outbound</div><div class="value">298</div></div>
+    <div class="tile"><div class="icon" style="background:rgba(59,130,246,0.15)">💾</div><div class="label">Disk Reads</div><div class="value">1.77</div><div class="unit">MiB/s</div></div>
+    <div class="tile"><div class="icon" style="background:rgba(239,68,68,0.15)">✍️</div><div class="label">Disk Writes</div><div class="value">79.7</div><div class="unit">MiB/s</div></div>
+    <div class="tile"><div class="icon" style="background:rgba(99,102,241,0.15)">🧠</div><div class="label">Avg CPU / Node</div><div class="value">869</div><div class="unit">% · max 992</div></div>
+    <div class="tile"><div class="icon" style="background:rgba(234,179,8,0.15)">🐏</div><div class="label">Used RAM / Node</div><div class="value">40</div><div class="unit">%</div></div>
+    <div class="tile"><div class="icon" style="background:rgba(34,197,94,0.15)">📥</div><div class="label">Network Inbound</div><div class="value">412</div><div class="unit">Mbit/s</div></div>
+    <div class="tile"><div class="icon" style="background:rgba(168,85,247,0.15)">📤</div><div class="label">Network Outbound</div><div class="value">298</div><div class="unit">Mbit/s</div></div>
   </div>
-  <div class="panel">
-    <h3>✨ Top Nodes by CPU</h3>
-    <table>
-      <tr><th>Node</th><th>IP Address</th><th>CPU Usage</th><th></th></tr>
-      <tr><td>SRV-03</td><td>10.0.1.13</td><td>96.31%</td><td><div class="bar"><i style="width:96%"></i></div></td></tr>
-      <tr><td>SRV-02</td><td>10.0.1.12</td><td>61.19%</td><td><div class="bar"><i style="width:61%"></i></div></td></tr>
-      <tr><td>DB-01</td><td>10.0.2.21</td><td>47.32%</td><td><div class="bar"><i style="width:47%"></i></div></td></tr>
-      <tr><td>CACHE-01</td><td>10.0.3.31</td><td>39.14%</td><td><div class="bar"><i style="width:39%"></i></div></td></tr>
-      <tr><td>SRV-01</td><td>10.0.1.11</td><td>34.42%</td><td><div class="bar"><i style="width:34%"></i></div></td></tr>
-      <tr><td>GW-01</td><td>10.0.0.1</td><td>22.47%</td><td><div class="bar"><i style="width:22%"></i></div></td></tr>
-    </table>
+  <div class="grid2">
+    <div class="panel">
+      <h3>📊 Total CPU Utilization</h3>
+      <canvas id="chart" width="700" height="180"></canvas>
+    </div>
+    <div class="panel">
+      <h3>🏆 Top Nodes by CPU</h3>
+      <table>
+        <tr><th>Node</th><th>CPU</th><th></th></tr>
+        <tr><td>SRV-03</td><td>96.31%</td><td><div class="bar"><i style="width:96%"></i></div></td></tr>
+        <tr><td>SRV-02</td><td>61.19%</td><td><div class="bar"><i style="width:61%"></i></div></td></tr>
+        <tr><td>DB-01</td><td>47.32%</td><td><div class="bar"><i style="width:47%"></i></div></td></tr>
+        <tr><td>CACHE-01</td><td>39.14%</td><td><div class="bar"><i style="width:39%"></i></div></td></tr>
+        <tr><td>SRV-01</td><td>34.42%</td><td><div class="bar"><i style="width:34%"></i></div></td></tr>
+        <tr><td>GW-01</td><td>22.47%</td><td><div class="bar"><i style="width:22%"></i></div></td></tr>
+      </table>
+    </div>
   </div>
-  <div class="panel">
-    <h3>🚨 Active Alerts</h3>
-    <p>🔴 DB-02 not responding to ping — since 14:02 · 3 failed probes · owner: infra team</p>
-    <p>🟠 Disk SRV-03 above 80% — since 13:47 · /var/log 84% · threshold 80%</p>
-    <p>🟡 Branch WAN latency rising — acked 12:15 by NOC · watching</p>
-  </div>
-  <div class="panel">
-    <h3>📜 Live Log Stream</h3>
-    <div class="log">
-      <div><b>INFO</b> SRV-01/nginx request completed 200 in 142ms</div>
-      <div><b>WARN</b> GW-01/kernel upstream latency up to 312ms</div>
-      <div><b>INFO</b> DB-01/postgres checkpoint complete, 418 buffers written</div>
-      <div><b>ERROR</b> SRV-03/docker worker process 7 exited with code 137</div>
-      <div><b>INFO</b> CACHE-01/redis cache hit ratio 94%</div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>🚨 Active Alerts</h3>
+      <div class="alert crit"><span>🔴</span><div><b>DB-02 not responding to ping</b><span>since 14:02 · 3 failed probes · owner: infra team</span></div></div>
+      <div class="alert warn"><span>🟠</span><div><b>Disk SRV-03 above 80%</b><span>since 13:47 · /var/log 84% · threshold 80%</span></div></div>
+      <div class="alert info"><span>🟡</span><div><b>Branch WAN latency rising</b><span>acked 12:15 by NOC · watching</span></div></div>
+    </div>
+    <div class="panel">
+      <h3>📜 Live Log Stream</h3>
+      <div class="log" id="log"></div>
     </div>
   </div>
 </main>
-<footer>© 2026 Watchtower. All rights reserved. Crafted with ❤️ for DevOps teams.</footer>
+<footer>© 2026 Watchtower Monitoring. All rights reserved.</footer>
 <script>
-  // Initialize the intelligent monitoring ecosystem
-  console.log("Watchtower dashboard loaded successfully!");
-  function refreshMetrics() { return null; }
+  // Clock
+  setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB', {hour12: false});
+  }, 1000);
+
+  // Simple line chart
+  const ctx = document.getElementById('chart').getContext('2d');
+  const data = [42, 55, 48, 67, 72, 65, 80, 74, 69, 85, 78, 88, 82, 76, 90, 84, 79, 86, 92, 81];
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * 680 + 10;
+    const y = 170 - (v / 100) * 150;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#818cf8';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.lineTo(690, 180); ctx.lineTo(10, 180); ctx.closePath();
+  ctx.fillStyle = 'rgba(99,102,241,0.18)';
+  ctx.fill();
+
+  // Simulated log stream
+  const services = ['nginx', 'postgres', 'docker', 'sshd', 'kernel'];
+  const messages = {
+    INFO: ['request completed 200 in {n}ms', 'checkpoint complete, {n} buffers written', 'new connection accepted', 'cache hit ratio {n}%'],
+    WARN: ['upstream latency up to {n}ms', 'disk /var/log at {n}%', 'retry 2 to replica DB-01'],
+    ERROR: ['upstream timeout after {n}ms', 'worker exited with code 137', 'connection to DB-02 refused']
+  };
+  const logEl = document.getElementById('log');
+  function addLog() {
+    const levels = ['INFO', 'INFO', 'INFO', 'WARN', 'ERROR'];
+    const lvl = levels[Math.floor(Math.random() * levels.length)];
+    const svc = services[Math.floor(Math.random() * services.length)];
+    const msg = messages[lvl][Math.floor(Math.random() * messages[lvl].length)].replace('{n}', 20 + Math.floor(Math.random() * 700));
+    const time = new Date().toLocaleTimeString('en-GB', {hour12: false});
+    const div = document.createElement('div');
+    div.innerHTML = `<span class="t">${time}</span> <span class="${lvl === 'INFO' ? 'info' : lvl === 'WARN' ? 'warn' : 'err'}">${lvl}</span> <span class="svc">${svc}</span> ${msg}`;
+    logEl.prepend(div);
+    while (logEl.children.length > 7) logEl.removeChild(logEl.lastChild);
+  }
+  for (let i = 0; i < 6; i++) addLog();
+  setInterval(addLog, 2400);
 </script>
 </body>
 </html>

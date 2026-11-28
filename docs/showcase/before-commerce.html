@@ -3,70 +3,105 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trailhead - Elevate Your Adventure</title>
+<title>Trailhead - Premium Travel Gear</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, Roboto, sans-serif; background: #0b0b14; color: #e5e7eb; }
-  .glow { position: fixed; width: 700px; height: 700px; border-radius: 9999px; background: radial-gradient(circle, rgba(139,92,246,.4), transparent 65%); top: -250px; right: -150px; pointer-events: none; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 18px 36px; position: relative; z-index: 2; }
-  .logo { font-weight: 800; font-size: 22px; background: linear-gradient(90deg,#8b5cf6,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  nav a { color: #c4b5fd; text-decoration: none; margin-left: 22px; font-size: 14px; }
-  .cartbtn { background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 11px 24px; font-weight: 700; box-shadow: 0 0 24px rgba(168,85,247,.55); cursor: pointer; }
-  .hero { text-align: center; padding: 70px 24px 40px; position: relative; z-index: 2; }
-  .hero h1 { font-size: 50px; line-height: 1.1; margin: 0 0 14px; background: linear-gradient(90deg,#818cf8,#e879f9,#f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .hero p { font-size: 17px; color: #a5b4fc; max-width: 600px; margin: 0 auto 28px; line-height: 1.6; }
-  .hero .btn { background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 14px 34px; font-weight: 700; font-size: 15px; box-shadow: 0 0 28px rgba(168,85,247,.6); cursor: pointer; animation: bounce 1.6s cubic-bezier(.68,-0.55,.27,1.55) infinite; }
-  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-  .strip { display: flex; justify-content: center; gap: 36px; flex-wrap: wrap; padding: 18px; color: #c4b5fd; font-size: 14px; font-weight: 600; }
-  main { max-width: 1120px; margin: 0 auto; padding: 10px 24px 70px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 22px; }
-  .card { background: rgba(255,255,255,.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.12); border-left: 4px solid #8b5cf6; border-radius: 20px; padding: 24px; box-shadow: 0 0 30px rgba(139,92,246,.22); }
-  .icon { width: 50px; height: 50px; border-radius: 9999px; background: linear-gradient(135deg,#6366f1,#ec4899); display: flex; align-items: center; justify-content: center; font-size: 23px; margin-bottom: 14px; }
-  .name { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
-  .spec { color: #9ca3af; font-size: 13px; line-height: 1.6; margin-bottom: 14px; }
-  .price { font-size: 20px; font-weight: 800; background: linear-gradient(90deg,#818cf8,#f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .was { font-size: 13px; color: #6b7280; text-decoration: line-through; -webkit-text-fill-color: #6b7280; }
-  .add { margin-top: 14px; width: 100%; background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 11px; font-weight: 700; cursor: pointer; }
-  footer { text-align: center; padding: 24px; color: #6b7280; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #1e293b; }
+  header { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.08); position: sticky; top: 0; z-index: 10; }
+  .nav { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-size: 24px; font-weight: 800; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .nav-links { display: flex; gap: 28px; align-items: center; }
+  .nav-links a { text-decoration: none; color: #475569; font-weight: 500; font-size: 15px; }
+  .cart-btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 10px 22px; border-radius: 50px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(102,126,234,0.4); }
+  .hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-align: center; padding: 80px 24px; }
+  .hero h1 { font-size: 48px; font-weight: 800; margin-bottom: 16px; line-height: 1.15; }
+  .hero p { font-size: 18px; opacity: 0.92; max-width: 600px; margin: 0 auto 32px; line-height: 1.6; }
+  .hero button { background: white; color: #667eea; border: none; padding: 14px 36px; border-radius: 50px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+  .features { max-width: 1200px; margin: 0 auto; padding: 28px 24px 0; display: flex; justify-content: center; gap: 48px; flex-wrap: wrap; color: #475569; font-weight: 600; font-size: 14px; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px 24px 70px; }
+  .section-title { font-size: 30px; font-weight: 800; text-align: center; margin-bottom: 8px; }
+  .section-sub { text-align: center; color: #64748b; margin-bottom: 36px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 24px; }
+  .card { background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+  .card:hover { transform: translateY(-6px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
+  .card-img { height: 170px; display: flex; align-items: center; justify-content: center; font-size: 56px; }
+  .card-body { padding: 20px; }
+  .badge { display: inline-block; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 50px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .card h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .card p { color: #64748b; font-size: 13.5px; line-height: 1.55; margin-bottom: 14px; }
+  .price-row { display: flex; justify-content: space-between; align-items: center; }
+  .price { font-size: 20px; font-weight: 800; color: #667eea; }
+  .was { font-size: 13px; color: #94a3b8; text-decoration: line-through; margin-left: 6px; font-weight: 500; }
+  .add { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 9px 18px; border-radius: 50px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  footer { background: #0f172a; color: #94a3b8; text-align: center; padding: 32px 24px; font-size: 14px; }
+  footer b { color: white; }
+  @media (max-width: 640px) { .hero h1 { font-size: 32px; } .nav-links a { display: none; } }
 </style>
 </head>
 <body>
-<div class="glow"></div>
 <header>
-  <div class="logo">Trailhead</div>
-  <nav><a href="#">Shop</a><a href="#">Collections</a><a href="#">About</a><button class="cartbtn">Cart (0) 🛒</button></nav>
+  <div class="nav">
+    <div class="logo">Trailhead</div>
+    <div class="nav-links">
+      <a href="#">Shop</a><a href="#">Collections</a><a href="#">About Us</a>
+      <button class="cart-btn" id="cartBtn">🛒 Cart (0)</button>
+    </div>
+  </div>
 </header>
 <section class="hero">
-  <h1>Elevate Your Adventure to New Heights</h1>
-  <p>It's not just gear — it's a lifestyle. Leverage our seamless, cutting-edge collection to unlock limitless possibilities on every journey.</p>
-  <button class="btn">Shop Now →</button>
+  <h1>Gear Up for Your Next Adventure</h1>
+  <p>Discover premium travel gear designed for explorers, backpackers, and weekend warriors. Quality equipment that keeps up with your journey, wherever it takes you.</p>
+  <button onclick="document.getElementById('shop').scrollIntoView({behavior:'smooth'})">Shop Now →</button>
 </section>
-<div class="strip"><span>✅ Free Shipping</span><span>✅ Premium Quality</span><span>✅ 24/7 Support</span><span>✅ Easy Returns</span></div>
-<main>
+<div class="features">
+  <span>🚚 Free Shipping Over $75</span>
+  <span>↩️ 60-Day Easy Returns</span>
+  <span>🛡️ 2-Year Warranty</span>
+  <span>💬 24/7 Customer Support</span>
+</div>
+<div class="container" id="shop">
+  <h2 class="section-title">Featured Products</h2>
+  <p class="section-sub">Handpicked best sellers loved by thousands of happy adventurers</p>
   <div class="grid" id="grid"></div>
-</main>
-<footer>© 2026 Trailhead. All rights reserved. Made with ❤️ for explorers everywhere.</footer>
+</div>
+<footer>
+  <b>Trailhead</b> — Premium Travel Gear<br>
+  © 2026 Trailhead Inc. All rights reserved.
+</footer>
 <script>
-  // Initialize the seamless shopping experience
-  console.log("Trailhead store loaded successfully!");
-  const PRODUCTS = [
-    { name: "Ridgeline 40L Pack", icon: "🎒", spec: "Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor.", price: 148, was: 185 },
-    { name: "Dryline Stuff Sack Trio", icon: "👜", spec: "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi.", price: 34, was: 0 },
-    { name: "Sierra 2P Tent", icon: "⛺", spec: "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore.", price: 289, was: 340 },
-    { name: "Groundsheet HD", icon: "🧺", spec: "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.", price: 27, was: 0 },
-    { name: "Ember Pocket Stove", icon: "🔥", spec: "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium.", price: 46, was: 59 },
-    { name: "Titan Cook Set 0.9L", icon: "🍳", spec: "Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit.", price: 58, was: 0 },
-    { name: "Beam 400 Headlamp", icon: "🔦", spec: "Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet consectetur.", price: 39, was: 49 },
-    { name: "Lantern Mini 200", icon: "🏮", spec: "At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis.", price: 24, was: 0 },
+  const products = [
+    { name: "Ridgeline 40L Pack", emoji: "🎒", desc: "Our best-selling 40L backpack with ergonomic straps, rain cover, and a padded 15-inch laptop compartment.", price: 148, was: 185, badge: "Best Seller", bg: "#e0e7ff" },
+    { name: "Dryline Stuff Sack Trio", emoji: "👜", desc: "Keep your gear dry and organized with this set of three waterproof stuff sacks in assorted sizes.", price: 34, was: 0, badge: "", bg: "#ccfbf1" },
+    { name: "Sierra 2P Tent", emoji: "⛺", desc: "A lightweight two-person tent that's perfect for weekend getaways and multi-day treks alike.", price: 289, was: 340, badge: "Sale", bg: "#ffe4e6" },
+    { name: "Groundsheet HD", emoji: "🧺", desc: "Durable heavy-duty groundsheet that protects your tent floor from rough terrain and moisture.", price: 27, was: 0, badge: "", bg: "#dbeafe" },
+    { name: "Ember Pocket Stove", emoji: "🔥", desc: "Compact and powerful pocket stove that boils water in minutes, perfect for hot meals anywhere.", price: 46, was: 59, badge: "Popular", bg: "#ffedd5" },
+    { name: "Titan Cook Set 0.9L", emoji: "🍳", desc: "Ultralight titanium cook set for solo adventurers who count every gram in their pack.", price: 58, was: 0, badge: "New", bg: "#f1f5f9" },
+    { name: "Beam 400 Headlamp", emoji: "🔦", desc: "Bright 400-lumen headlamp with USB-C charging and multiple modes for any situation.", price: 39, was: 49, badge: "", bg: "#fef9c3" },
+    { name: "Lantern Mini 200", emoji: "🏮", desc: "Collapsible mini lantern that provides warm ambient light for your campsite evenings.", price: 24, was: 0, badge: "", bg: "#ede9fe" },
   ];
-  const grid = document.getElementById("grid");
-  for (const p of PRODUCTS) {
-    const d = document.createElement("div");
-    d.className = "card";
-    d.innerHTML = '<div class="icon">' + p.icon + '</div><div class="name">' + p.name + '</div><div class="spec">' + p.spec + '</div><div class="price">$' + p.price + (p.was ? ' <span class="was">$' + p.was + '</span>' : '') + '</div><button class="add">Add to Cart →</button>';
-    grid.append(d);
-  }
-  function checkout() { return null; }
+  let cart = 0;
+  const grid = document.getElementById('grid');
+  products.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-img" style="background:${p.bg}">${p.emoji}</div>
+      <div class="card-body">
+        ${p.badge ? `<span class="badge">${p.badge}</span>` : ''}
+        <h3>${p.name}</h3>
+        <p>${p.desc}</p>
+        <div class="price-row">
+          <span class="price">$${p.price}${p.was ? `<span class="was">$${p.was}</span>` : ''}</span>
+          <button class="add">Add to Cart</button>
+        </div>
+      </div>`;
+    card.querySelector('.add').addEventListener('click', () => {
+      cart++;
+      document.getElementById('cartBtn').textContent = `🛒 Cart (${cart})`;
+      alert(p.name + ' added to cart!');
+    });
+    grid.appendChild(card);
+  });
 </script>
 </body>
 </html>

@@ -104,13 +104,13 @@ The skill also scans itself: its own `SKILL.md`, references, and scripts report 
 
 ## Before / after
 
-Same product, built twice. The test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. **Before** is what an unguided model ships (detector 100/100): gradient hero, glass cards, emoji icons, lorem copy. **After** is the same product built under the full slopbane flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed (detector 0/100).
+Same product, built twice. The test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. **Before** was built the default way, with no slopbane rules applied: a straightforward first pass, exactly what an unguided model ships. **After** is the same product built under the full slopbane flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed (detector 0/100).
 
 ### Pair 1: Trailhead, a travel-gear shop
 
-Before (100/100):
+Before (60/100, 12 findings):
 
-![before: Trailhead as generic AI slop - gradient, glass cards, emoji icons, lorem specs](docs/img/before-commerce.png)
+![before: Trailhead built the default way - gradient hero, emoji product art, soft cards](docs/img/before-commerce.png)
 
 After (0/100):
 
@@ -118,9 +118,9 @@ After (0/100):
 
 ### Pair 2: Watchtower, log and network monitoring
 
-Before (100/100):
+Before (37/100, 8 findings):
 
-![before: Watchtower as generic AI slop - glow tiles, gradient bars, emoji status](docs/img/before-monitoring.png)
+![before: Watchtower built the default way - generic stat cards, emoji icons, one chart](docs/img/before-monitoring.png)
 
 After (0/100):
 
