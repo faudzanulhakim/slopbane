@@ -439,6 +439,15 @@ def analyze_structure(texts):
         if len(hits) >= 2:
             score += 8
             findings.append(f"{os.path.basename(path)}: generic UI labels in headings ({', '.join(hits)}) - name the entity and measurement instead")
+        # Rigidity flags (findings only; the detector rules carry the score):
+        # a page can pass every taste check and still feel stiff.
+        interactive = len(re.findall(r"<button|<a\s|onclick|addEventListener|@click|onClick", text))
+        if interactive >= 3 and "<style" in low and not re.search(r":hover|:focus|hover:", text):
+            findings.append(f"{os.path.basename(path)}: rigid - {interactive} interactive elements with no hover/focus feedback; controls must answer the pointer")
+        if re.search(r"addEventListener|onclick|@click|onClick", text) and not re.search(r"transition|animation|@keyframes|prefers-reduced-motion", text, re.I):
+            findings.append(f"{os.path.basename(path)}: rigid - JS interactivity with zero transition/animation; state changes snap, nothing moves")
+        if len(kinds) >= 4 and not re.search(r"rotate\(|margin[^:]*:\s*-|position\s*:\s*absolute|translate\(", text, re.I):
+            findings.append(f"{os.path.basename(path)}: rigid - no element breaks the grid (no overlap, rotation, negative margin or offset); one deliberate breakout keeps a page alive")
         skel_hash = hashlib.sha1(" ".join(t.lower() for t in tags[:400]).encode()).hexdigest()[:10]
         findings.append(f"{os.path.basename(path)}: skeleton fingerprint {skel_hash} ({len(tags)} tags, {len(kinds)} sections)")
     return clamp(score), findings

@@ -287,6 +287,10 @@ RULES = [
     ("stub-implementation", "code", "quality", CODE_EXT,
      r"(pass|raise NotImplementedError)\s*#\s*(TODO|implement|stub)|//\s*TODO:?\s*implement\b",
      "stub shipped as finished, label it a stub in the report or implement it"),
+    ("no-hover-feedback", "ui", "quality", UI_EXT, None,
+     "interactive elements styled with no hover or focus feedback anywhere, controls that do not respond read as rigid"),
+    ("no-motion", "ui", "advisory", UI_EXT, None,
+     "interactive page with zero transition or animation, state changes snap and the page feels static"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
@@ -367,6 +371,13 @@ def scan_file(path):
             add(by_id["fade-up-everywhere"], 1, f"{fades} fade-up entrances")
         if "<title" in text.lower() and "og:image" not in text.lower():
             add(by_id["missing-og-image"], 1, "head has a title but no og:image")
+        interactive = len(re.findall(r"<button|<a\s|onclick|addEventListener|@click|onClick", text))
+        styled = "<style" in text.lower() or path.lower().endswith((".css", ".scss"))
+        if interactive >= 3 and styled and not re.search(r":hover|:focus|hover:", text):
+            add(by_id["no-hover-feedback"], 1, f"{interactive} interactive elements, no hover/focus feedback")
+        js_interactive = len(re.findall(r"addEventListener|onclick|@click|onClick", text))
+        if js_interactive >= 1 and not re.search(r"transition|animation|@keyframes|prefers-reduced-motion", text, re.I):
+            add(by_id["no-motion"], 1, "JS interactivity with zero transition/animation")
         tw_colors = len(re.findall(
             r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-"
             r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",

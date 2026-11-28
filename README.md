@@ -79,10 +79,10 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 
 | Script | Purpose |
 |---|---|
-| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 87 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
+| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 89 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
 | `scripts-rust/wasm/slopbane.wasm` + `slopbane.js` | The same detector compiled to WebAssembly for the browser. `loadSlopbane(url)` then `scan(name, text)` returns the CLI `--json` shape (parity-tested). Rebuild with `scripts-rust/build-wasm.sh`. |
 | `scripts-rust-deep/bin/slopbane-deep` | Rust port of the deep scan: tokens, structure, copy and JS code subscores identical to `deep_scan.py`, about 3-4x faster. Python-AST code analysis and `--shot` PNG analysis stay in `deep_scan.py`. Source in `scripts-rust-deep/src/main.rs`, rebuild with `scripts-rust-deep/build.sh`. |
-| `scripts-go/bin/slopbane` | Fast detector, 87 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
+| `scripts-go/bin/slopbane` | Fast detector, 89 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
 | `scripts/slopbane.py` | The same 71-rule detector in Python 3 stdlib, for machines without a matching binary. |
 | `scripts/deep_scan.py` | System-level scan: token discipline, skeleton fingerprint, copy genericness index, Python AST and JS/TS code analysis, screenshot palette. Prints a vibe score with subscores. |
 | `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. |
@@ -95,9 +95,9 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 
 | Fixture | Line detector | Deep vibe score |
 |---|---|---|
-| `examples/slop-sample.html` (deliberate slop) | 100/100, 28 findings | 0 (no token or copy system to measure) |
-| `examples/vibe-sample.html` (stock Tailwind/shadcn landing) | 99/100 | 43 (tokens 55, structure 55, copy 50) |
-| `examples/vibe-fixed.html` (the same product after the zero loop) | 0/100, 0 findings | 4 |
+| `examples/slop-sample.html` (deliberate slop) | 100/100, 31 findings | 0 (no token or copy system to measure) |
+| `examples/vibe-sample.html` (stock Tailwind/shadcn landing) | 100/100, 25 findings | 43 (tokens 55, structure 55, copy 50) |
+| `examples/vibe-fixed.html` (the same product after the zero loop) | 0/100, 0 findings | 5 |
 | `examples/clean-sample.html` | 0/100 | 0 |
 
 The skill also scans itself: its own `SKILL.md`, references, and scripts report 0 findings (examples excluded as intentional fixtures; docs that must name banned words carry justified suppression reasons).

@@ -167,6 +167,8 @@ var rules = []*Rule{
 	{"buzzword-comment", "code", "advisory", codeExt, `(//|#|/\*|""")[^\n]{0,80}\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\b`, "buzzword in a comment or docstring, marketing voice where a plain reason belongs", nil, nil},
 	{"print-banner", "code", "advisory", codeExt, `(print|console\.log)\(\s*["'](=|-|\*|#)["']\s*\*|(print|console\.log)\(\s*["'](={10,}|-{10,}|\*{10,})["']`, "decorative console banner, generated CLI ceremony; print the fact or nothing", nil, nil},
 	{"stub-implementation", "code", "quality", codeExt, `(pass|raise NotImplementedError)\s*#\s*(TODO|implement|stub)|//\s*TODO:?\s*implement\b`, "stub shipped as finished, label it a stub in the report or implement it", nil, nil},
+	{"no-hover-feedback", "ui", "quality", uiExt, "", "interactive elements styled with no hover or focus feedback anywhere, controls that do not respond read as rigid", nil, nil},
+	{"no-motion", "ui", "advisory", uiExt, "", "interactive page with zero transition or animation, state changes snap and the page feels static", nil, nil},
 }
 
 
@@ -329,6 +331,10 @@ var (
 	cardRx    = regexp.MustCompile("class(Name)?\\s*=\\s*[\"']([^\"']*(?:card|Card)[^\"']*)[\"']")
 	nestedRx  = regexp.MustCompile(`(?i)<\w+[^>]*card[^>]*>\s*<\w+[^>]*card`)
 	fadeRx    = regexp.MustCompile(`(?i)fade[-_ ]?up|FadeUp|data-aos`)
+	interactiveRx = regexp.MustCompile(`<button|<a\s|onclick|addEventListener|@click|onClick`)
+	jsInteractiveRx = regexp.MustCompile(`addEventListener|onclick|@click|onClick`)
+	feedbackRx = regexp.MustCompile(`:hover|:focus|hover:`)
+	motionRx   = regexp.MustCompile(`(?i)transition|animation|@keyframes|prefers-reduced-motion`)
 	genericRx = regexp.MustCompile(`\b(data|item|temp|tmp|helper|utils|manager|handler|result|value|obj)\b`)
 	wordRx    = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]*\b`)
 	wsRx      = regexp.MustCompile(`\s+`)
@@ -437,6 +443,15 @@ func scanFile(path string, data []byte) FileResult {
 		lowText := strings.ToLower(text)
 		if strings.Contains(lowText, "<title") && !strings.Contains(lowText, "og:image") {
 			add(byID["missing-og-image"], 1, "head has a title but no og:image")
+		}
+		interactive := len(interactiveRx.FindAllString(text, -1))
+		styled := strings.Contains(lowText, "<style") || ext == ".css" || ext == ".scss"
+		if interactive >= 3 && styled && !feedbackRx.MatchString(text) {
+			add(byID["no-hover-feedback"], 1, fmt.Sprintf("%d interactive elements, no hover/focus feedback", interactive))
+		}
+		jsInteractive := len(jsInteractiveRx.FindAllString(text, -1))
+		if jsInteractive >= 1 && !motionRx.MatchString(text) {
+			add(byID["no-motion"], 1, "JS interactivity with zero transition/animation")
 		}
 		twColors := len(twColorRx.FindAllString(text, -1))
 		if twColors >= 8 {

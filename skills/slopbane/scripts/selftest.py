@@ -490,6 +490,38 @@ def main():
             f.write('<style>.a{line-height:1.2;text-transform:uppercase;color:#bbbbbb;background:#ffffff}</style><h1>a</h1><h1>b</h1>')
         r = run([sys.executable, os.path.join(skill, "scripts", "design_check.py"), design_probe])
         check("design check flags rule breaks", "contrast-pair" in r.stdout and "heading-order" in r.stdout, r.stdout[:120])
+        rigid_probe = os.path.join(td, "rigid.html")
+        with open(rigid_probe, "w") as f:
+            f.write('<html><head><style>section{padding:16px;margin:16px}'
+                    '.btn{padding:16px;margin:16px}input{padding:16px;margin:16px}'
+                    '.card{padding:16px;margin:16px}</style></head><body>'
+                    '<section><button class="btn">A</button><button class="btn">B</button>'
+                    '<button class="btn">C</button></section><section><div class="card">x</div>'
+                    '<input type="text"></section><section><div class="card">y</div></section>'
+                    '<section><p>z</p></section>'
+                    "<script>document.querySelectorAll('.btn').forEach(b=>b.addEventListener('click',()=>{}))</script>"
+                    '</body></html>')
+        r = run([sys.executable, os.path.join(skill, "scripts", "slopbane.py"), "--json", rigid_probe])
+        try:
+            rigid_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+        except (ValueError, KeyError, TypeError):
+            rigid_ids = set()
+        check("rigidity detector probe (python)",
+              {"no-hover-feedback", "no-motion"} <= rigid_ids, ",".join(sorted(rigid_ids)))
+        rust_bin_r = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        if os.path.isfile(rust_bin_r):
+            r = run([rust_bin_r, "--json", rigid_probe])
+            try:
+                rigid_rs = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+            except (ValueError, KeyError, TypeError):
+                rigid_rs = set()
+            check("rigidity detector probe (rust parity)", rigid_rs == rigid_ids,
+                  ",".join(sorted(rigid_rs)))
+        r = run([sys.executable, os.path.join(skill, "scripts", "design_check.py"), rigid_probe])
+        check("rigidity design check probe",
+              "hover-feedback-missing" in r.stdout and "rhythm-flat" in r.stdout, r.stdout[:160])
+        r = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), rigid_probe])
+        check("rigidity deep probe", "rigid -" in r.stdout, r.stdout[:160])
         gate_proj = os.path.join(td, "gateproj")
         os.makedirs(gate_proj)
         r = run([sys.executable, os.path.join(skill, "scripts", "gate_install.py"), gate_proj, "--baseline"])

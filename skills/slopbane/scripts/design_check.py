@@ -8,6 +8,8 @@ Checks:
   heading-order       skipped heading levels or more than one h1
   touch-target-small  button/input estimated height under 40px
   contrast-pair       color + background in one rule below WCAG ratio
+  hover-feedback-missing  interactive rules styled with no :hover/:focus-visible
+  rhythm-flat         spacing values collapse to one or two values (metronome)
 Exit 0 clean, 2 findings. Stdlib only.
 """
 import argparse
@@ -73,13 +75,18 @@ def check_file(path, text):
 
     off = 0
     total_sp = 0
+    distinct_sp = set()
     for m in SPACING.finditer(text):
         for v in PXVAL.findall(m.group(4)):
             total_sp += 1
+            distinct_sp.add(v)
             if float(v) % 4 != 0:
                 off += 1
     if total_sp >= 10 and off / total_sp > 0.25:
         out.append((1, "spacing-off-scale", f"{off}/{total_sp} spacing values off the 4px scale"))
+    if total_sp >= 8 and len(distinct_sp) <= 2:
+        out.append((1, "rhythm-flat",
+                    f"{total_sp} spacing values collapse to {len(distinct_sp)} distinct value(s); sections breathe by content, not by metronome"))
     for block in re.finditer(r"([^{}]*)\{([^{}]*)\}", text):
         selector, body = block.group(1), block.group(2)
         lh = LINEH.search(body)
@@ -119,6 +126,10 @@ def check_file(path, text):
             if est < 40:
                 out.append((line_of(m.start()), "touch-target-small",
                             f"control height ~{est:.0f}px under 40px (font {fs.group(1)}px, padding {pad.group(1)}px)"))
+    interactive_rules = len(BTN_RULE.findall(text))
+    if interactive_rules >= 2 and not re.search(r":hover|:focus-visible", text):
+        out.append((1, "hover-feedback-missing",
+                    f"{interactive_rules} interactive rules styled with no :hover or :focus-visible anywhere; controls must answer the pointer"))
     return out
 
 

@@ -182,6 +182,8 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "buzzword-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r#"(//|#|/\*|""")[^\n]{0,80}\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\b"#, message: "buzzword in a comment or docstring, marketing voice where a plain reason belongs", check: None },
             Rule { id: "print-banner", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r#"(print|console\.log)\(\s*["'](=|-|\*|#)["']\s*\*|(print|console\.log)\(\s*["'](={10,}|-{10,}|\*{10,})["']"#, message: "decorative console banner, generated CLI ceremony; print the fact or nothing", check: None },
             Rule { id: "stub-implementation", category: "code", severity: "quality", scopes: CODE_EXT, pattern: r"(pass|raise NotImplementedError)\s*#\s*(TODO|implement|stub)|//\s*TODO:?\s*implement\b", message: "stub shipped as finished, label it a stub in the report or implement it", check: None },
+            Rule { id: "no-hover-feedback", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "interactive elements styled with no hover or focus feedback anywhere, controls that do not respond read as rigid", check: None },
+            Rule { id: "no-motion", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "interactive page with zero transition or animation, state changes snap and the page feels static", check: None },
         ]
     })
 }
@@ -369,6 +371,22 @@ fn fade_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"fade[-_ ]?up|FadeUp|data-aos"))
 }
+fn interactive_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<button|<a\s|onclick|addEventListener|@click|onClick").unwrap())
+}
+fn js_interactive_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"addEventListener|onclick|@click|onClick").unwrap())
+}
+fn feedback_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r":hover|:focus|hover:").unwrap())
+}
+fn motion_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"transition|animation|@keyframes|prefers-reduced-motion"))
+}
 fn ws_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"\s+").unwrap())
@@ -520,6 +538,15 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         let low_text = text.to_lowercase();
         if low_text.contains("<title") && !low_text.contains("og:image") {
             add(rule_by_id("missing-og-image"), 1, "head has a title but no og:image", &mut findings);
+        }
+        let interactive = interactive_rx().find_iter(&text).count();
+        let styled = low_text.contains("<style") || ext == ".css" || ext == ".scss";
+        if interactive >= 3 && styled && !feedback_rx().is_match(&text) {
+            add(rule_by_id("no-hover-feedback"), 1, &format!("{interactive} interactive elements, no hover/focus feedback"), &mut findings);
+        }
+        let js_interactive = js_interactive_rx().find_iter(&text).count();
+        if js_interactive >= 1 && !motion_rx().is_match(&text) {
+            add(rule_by_id("no-motion"), 1, "JS interactivity with zero transition/animation", &mut findings);
         }
         let tw_colors = tw_color_rx().find_iter(&text).count();
         if tw_colors >= 8 {
@@ -886,10 +913,14 @@ fn design_check_file(text: &str) -> Vec<(usize, &'static str, String)> {
     let hsel = Regex::new(r"\bh[1-6]\b").unwrap();
 
     let (mut off, mut total_sp) = (0i64, 0i64);
+    let mut distinct_sp: HashSet<String> = HashSet::new();
     for m in spacing.find_iter(text) {
         let cap = spacing.captures_at(text, m.start()).unwrap();
         for v in pxval.find_iter(cap.get(4).map(|g| g.as_str()).unwrap_or("")) {
             total_sp += 1;
+            if let Some(g) = pxval.captures(v.as_str()).and_then(|c| c.get(1)) {
+                distinct_sp.insert(g.as_str().to_string());
+            }
             let val: f64 = pxval.captures(v.as_str()).and_then(|c| c.get(1)).and_then(|g| g.as_str().parse().ok()).unwrap_or(0.0);
             if val % 4.0 != 0.0 {
                 off += 1;
@@ -898,6 +929,10 @@ fn design_check_file(text: &str) -> Vec<(usize, &'static str, String)> {
     }
     if total_sp >= 10 && (off as f64 / total_sp as f64) > 0.25 {
         out.push((1, "spacing-off-scale", format!("{off}/{total_sp} spacing values off the 4px scale")));
+    }
+    if total_sp >= 8 && distinct_sp.len() <= 2 {
+        out.push((1, "rhythm-flat",
+            format!("{total_sp} spacing values collapse to {} distinct value(s); sections breathe by content, not by metronome", distinct_sp.len())));
     }
     for cap in block.captures_iter(text) {
         let m = cap.get(0).unwrap();
@@ -954,6 +989,12 @@ fn design_check_file(text: &str) -> Vec<(usize, &'static str, String)> {
                     format!("control height ~{est:.0}px under 40px (font {}px, padding {}px)", fs.get(1).unwrap().as_str(), pad.get(1).unwrap().as_str())));
             }
         }
+    }
+    let interactive_rules = btn_rule.find_iter(text).count();
+    let feedback = Regex::new(r":hover|:focus-visible").unwrap();
+    if interactive_rules >= 2 && !feedback.is_match(text) {
+        out.push((1, "hover-feedback-missing",
+            format!("{interactive_rules} interactive rules styled with no :hover or :focus-visible anywhere; controls must answer the pointer")));
     }
     out
 }

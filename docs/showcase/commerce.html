@@ -36,6 +36,12 @@
   .was { font-size: 13px; text-decoration: line-through; color: #666; font-weight: 400; }
   .add { margin-top:12px; background: #1f4fd6; color: #fff; border: 3px solid #111; box-shadow: 3px 3px 0 #111; padding:12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; cursor: pointer; }
   .add:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #111; }
+  .cartbtn, .hero .btn, .chip, .add, .card { transition: transform .12s ease, box-shadow .12s ease, background .12s ease; }
+  .cartbtn:hover, .hero .btn:hover, .chip:hover, .add:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 #111; }
+  .cartbtn:active, .hero .btn:active, .chip:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #111; }
+  .card:hover { transform: translate(-2px,-2px); box-shadow: 7px 7px 0 #111; }
+  :focus-visible { outline: 3px solid #1f4fd6; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .cartbtn, .hero .btn, .chip, .add, .card { transition: none; } }
   .badge { background: #e03131; color: #fff; border: 3px solid #111; padding:4px 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
   footer { border-top:4px solid #111; padding:20px 20px; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; flex-wrap: wrap; gap:12px; }
   #toast { position: fixed; bottom:20px; left:50%; transform: translateX(-50%); background: #111; color: #fff; border: 3px solid #111; box-shadow: 4px 4px 0 #ffc700; padding:12px 20px; font-weight: 800; font-size: 14px; display: none; }

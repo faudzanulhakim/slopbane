@@ -65,6 +65,18 @@ Field evidence: a focus-timer app built to the glow centroid (dark, violet-fuchs
 
 **Texture test (field lesson, 2026-11-28):** palette changes do not hide texture sameness. Five builds shipped with the same surface kit (flat fills, 2px solid borders, hard offset shadows, monospace micro-labels, dashed separators) under five palettes and five worlds, and the user read them as one family. Run `scripts/convergence.py --check` (it fingerprints material traits now) and ask: cover the logo and ignore color; could this surface treatment belong to the last project? Same depth + edge + geometry answers = FAIL. The fix is a different material system from `references/material-system.md`, derived from this project's references, recorded in DESIGN.md.
 
+## The rigidity test (field lesson, 2026-11-28)
+
+Builds kept passing every gate and still reading stiff: correct, chosen, and lifeless. Rigid is a third failure beside the two centroids, and it hides inside good scores. Run this test on the screenshot and the live page, beside the centroid test (full playbook: `references/liveness.md`):
+
+1. **Squint:** does the page show rhythm variance, or one spacing value marched down every section?
+2. **Hover sweep:** does every control visibly answer the pointer and the keyboard (hover, focus ring, active state)?
+3. **Motion:** does at least one meaningful thing move (live data, state change, one earned entrance), with the `prefers-reduced-motion` guard present?
+4. **Breakout:** does one element break the grid on purpose (overlap, bleed, rotation, offset) and belong to the product world?
+5. **Scale:** is one element unmistakably dominant, or is everything near one size?
+
+Three or more failures = rigid. The fix is directional (feedback language in the material system, a motion signature, a named breakout, a density plan per section), never more polish on the same stiff layout. The detector carries the mechanical half (`no-hover-feedback`, `no-motion`), design_check carries `hover-feedback-missing` and `rhythm-flat`, deep_scan reports the rigidity flags; this test carries the judgment half.
+
 ## Recording
 
 The gate report names: the screenshots taken (surface, widths), the P0/P1 findings and their fixes or justifications, and the familiar-look check result in one line. "Looked fine" is not evidence.

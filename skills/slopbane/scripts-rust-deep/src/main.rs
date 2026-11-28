@@ -92,6 +92,11 @@ cached!(tw_shadow_rx, r"\bshadow(?:-(?:sm|md|lg|xl|2xl|inner|none))?\b");
 cached!(card_class_rx, r#"(?i)class="([^"]*\bcard\b[^"]*)""#);
 cached!(tag_rx, r"</?([a-zA-Z][a-zA-Z0-9-]*)");
 cached!(section_pad_rx, r#"<section[^>]*class="[^"]*?\b(py-\d+|p-\d+|pt-\d+)\b"#);
+cached!(interactive_rx, r"<button|<a\s|onclick|addEventListener|@click|onClick");
+cached!(js_interactive_rx, r"addEventListener|onclick|@click|onClick");
+cached!(feedback_rx, r":hover|:focus|hover:");
+cached!(motion_rx, r"(?i)transition|animation|@keyframes|prefers-reduced-motion");
+cached!(breakout_rx, r"(?i)rotate\(|margin[^:]*:\s*-|position\s*:\s*absolute|translate\(");
 cached!(word_rx, r"[A-Za-z][A-Za-z'-]*");
 cached!(number_rx, r"\b\d[\d,.]*\b");
 cached!(proper_rx, r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b");
@@ -678,6 +683,17 @@ fn analyze_structure(texts: &[(String, String)]) -> (i64, Vec<String>) {
         }
         let joined_tags = tags.iter().take(400).map(|t| t.to_lowercase()).collect::<Vec<_>>().join(" ");
         let skel_hash = &sha1_hex(joined_tags.as_bytes())[..10];
+        // Rigidity flags (findings only; the detector rules carry the score).
+        let interactive = interactive_rx().find_iter(text).count();
+        if interactive >= 3 && low.contains("<style") && !feedback_rx().is_match(text) {
+            findings.push(format!("{base}: rigid - {interactive} interactive elements with no hover/focus feedback; controls must answer the pointer"));
+        }
+        if js_interactive_rx().is_match(text) && !motion_rx().is_match(text) {
+            findings.push(format!("{base}: rigid - JS interactivity with zero transition/animation; state changes snap, nothing moves"));
+        }
+        if kinds.len() >= 4 && !breakout_rx().is_match(text) {
+            findings.push(format!("{base}: rigid - no element breaks the grid (no overlap, rotation, negative margin or offset); one deliberate breakout keeps a page alive"));
+        }
         findings.push(format!("{base}: skeleton fingerprint {skel_hash} ({} tags, {} sections)", tags.len(), kinds.len()));
     }
     (clamp(score as f64), findings)
