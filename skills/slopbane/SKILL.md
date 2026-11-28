@@ -12,6 +12,15 @@ Generated work betrays itself three ways: the interface uses the category defaul
 
 It is a filter plus a direction engine. The filter rejects technique without purpose. The direction engine stops the sterile default that a filter alone leaves behind.
 
+## Prime directive
+
+The point of this skill is one test: **an audience looking at the result must not guess an AI made it.** Anti-slop, anti-template, anti-mainstream. Build as modern, as good, and as creative as possible without reading as AI-made. Everything else in this skill is a heuristic in service of that test, not a law.
+
+- Rules are tells, not bans. Gradient, glass, rounded corners, pills, glow, dark mode: none of these is slop by itself. Each is slop only when it arrives as the default costume, unchosen and unfinished. A deliberate, well-executed choice in any of these directions beats a flat, timid page that obeys every ban and still reads generated.
+- Flat is also slop. Restraint without identity (no material decision, no signature move, no imagery, no depth) produces the washed-out look audiences also recognize as AI. If the result looks boring, it failed the test even at detector 0.
+- The user's eye outranks every score. When the user calls a result slop, flat, or mainstream, that verdict is data: ask what direction they want (or take their reference) instead of defending with numbers or rebuilding the same direction harder.
+- Modern means current platform craft (OKLCH, fluid type, container queries, native dialog, view transitions) AND current visual energy when the audience expects it (rich imagery, color blocking, depth, motion with meaning). Pick per audience, record the pick in DESIGN.md, execute it fully.
+
 ## Setup (once per session)
 
 1. Start or resume the session. The skill runs five phases, START to STOP, each holding modes with choice points (full catalog in `references/modes.md`). Run `python3 scripts/mode.py init <project>` once, then move with `mode.py set`, present numbered options at each choice point, and record every pick with `mode.py choose` before acting. `gas`, `lanjut` or `terserah` means take the recommended option and record it as delegated. Announce `slopbane active: <phase>/<mode>.` once. Session styles inside BUILD: `during` (build with the rules, close with the gate) and `after` (numbered audit first, edit only approved numbers).
