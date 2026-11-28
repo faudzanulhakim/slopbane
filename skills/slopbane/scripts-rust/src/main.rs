@@ -92,7 +92,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "nested-cards", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "card inside a card (same container class nested)", check: None },
             Rule { id: "sparkle-icon", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(Sparkles|Wand2|Magic|Bot|Cpu|Zap|Star|Diamond|Rocket|Orb)\b.{0,30}(icon|Icon|size)|<(Sparkles|Wand2|Bot|Zap|Rocket)\b", message: "generic AI glyph used as a feature icon", check: None },
             Rule { id: "emoji-icon", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "[\u{1F300}-\u{1FAFF}\u{2728}\u{1F680}\u{26A1}\u{1F512}\u{2705}]", message: "emoji standing in for an icon or decoration", check: None },
-            Rule { id: "bounce-easing", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"cubic-bezier\([^)]*1\.[5-9]|bounce|elastic|animate-bounce", message: "bounce or overshoot easing", check: None },
+            Rule { id: "bounce-easing", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"cubic-bezier\([^)]*1\.[5-9]|\bbounce\b|\belastic\b|animate-bounce", message: "bounce or overshoot easing", check: None },
             Rule { id: "fade-up-everywhere", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "same fade-up entrance repeated on many blocks", check: None },
             Rule { id: "marquee", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"marquee|animate-\[marquee", message: "infinite marquee strip", check: None },
             Rule { id: "pulsing-dot", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"animate-ping|pulsing-dot", message: "pulsing status dot decoration", check: None },

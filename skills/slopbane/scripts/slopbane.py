@@ -79,7 +79,7 @@ RULES = [
      r"[\U0001F300-\U0001FAFF✨🚀⚡🔒✅]",
      "emoji standing in for an icon or decoration"),
     ("bounce-easing", "ui", "advisory", UI_EXT,
-     r"cubic-bezier\([^)]*1\.[5-9]|bounce|elastic|animate-bounce",
+     r"cubic-bezier\([^)]*1\.[5-9]|\bbounce\b|\belastic\b|animate-bounce",
      "bounce or overshoot easing"),
     ("fade-up-everywhere", "ui", "advisory", UI_EXT, None,
      "same fade-up entrance repeated on many blocks"),

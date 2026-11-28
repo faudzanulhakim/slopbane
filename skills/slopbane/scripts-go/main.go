@@ -76,7 +76,7 @@ var rules = []*Rule{
 	{"nested-cards", "ui", "purpose", uiExt, "", "card inside a card (same container class nested)", nil, nil},
 	{"sparkle-icon", "ui", "purpose", uiExt, `(Sparkles|Wand2|Magic|Bot|Cpu|Zap|Star|Diamond|Rocket|Orb)\b.{0,30}(icon|Icon|size)|<(Sparkles|Wand2|Bot|Zap|Rocket)\b`, "generic AI glyph used as a feature icon", nil, nil},
 	{"emoji-icon", "ui", "purpose", uiExt, `[\x{1F300}-\x{1FAFF}✨🚀⚡🔒✅]`, "emoji standing in for an icon or decoration", nil, nil},
-	{"bounce-easing", "ui", "advisory", uiExt, `cubic-bezier\([^)]*1\.[5-9]|bounce|elastic|animate-bounce`, "bounce or overshoot easing", nil, nil},
+	{"bounce-easing", "ui", "advisory", uiExt, `cubic-bezier\([^)]*1\.[5-9]|\bbounce\b|\belastic\b|animate-bounce`, "bounce or overshoot easing", nil, nil},
 	{"fade-up-everywhere", "ui", "advisory", uiExt, "", "same fade-up entrance repeated on many blocks", nil, nil},
 	{"marquee", "ui", "advisory", uiExt, `marquee|animate-\[marquee`, "infinite marquee strip", nil, nil},
 	{"pulsing-dot", "ui", "advisory", uiExt, `animate-ping|pulsing-dot`, "pulsing status dot decoration", nil, nil},

@@ -93,7 +93,7 @@ A finding is not done when it is understood. It is done when the code changed or
 ## The zero loop
 
 1. Run the line detector and deep_scan. Record both scores.
-2. Fix findings in severity order (hard, purpose, quality, advisory), batching by rule using the recipes above.
+2. Run `scripts/autofix.py --write <paths>` first: it applies the mechanical fixes (em-dash, throat-clearing, arrow-link, emoji-bullet, tiny-text) and reports each one. Then fix the remaining findings in severity order (hard, purpose, quality, advisory), batching by rule using the recipes above.
 3. Rerun both scanners. A round is done when the scores move; if a round does not move them, the fix was cosmetic, revisit the recipe.
 4. Stop at detector 0 blocking findings and deep vibe score at or under the gate threshold (default 40, or the project threshold in DESIGN.md), or after 5 rounds with the remaining findings justified one by one in the gate report.
 5. Never reach zero by suppression comments, baseline edits or deleting the check. Suppression is for a justified exception with a written reason, and it is reported.

@@ -339,6 +339,23 @@ def main():
         check("character_sheet generates a full sheet", sheet_ok, r.stdout[:120])
         r = run([sys.executable, os.path.join(skill, "scripts", "icon_fetch.py"), "--help"])
         check("icon_fetch CLI loads", r.returncode == 0 and "slugs" in r.stdout, r.stdout[:80])
+        bounce_probe = os.path.join(td, "bounce.html")
+        with open(bounce_probe, "w") as f:
+            f.write('<div class="debounce-handler">x</div>')
+        r = run(det + ["--json", bounce_probe])
+        try:
+            bounce_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+        except (ValueError, KeyError, TypeError):
+            bounce_ids = {"parse-error"}
+        check("bounce-easing ignores debounce", "bounce-easing" not in bounce_ids, ",".join(sorted(bounce_ids)))
+        fix_probe = os.path.join(td, "fixme.html")
+        with open(fix_probe, "w") as f:
+            f.write("<p>Here's the thing: it works — mostly.</p><a href=\"/x\">Go →</a>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "autofix.py"), "--write", fix_probe])
+        fixed_text = open(fix_probe).read()
+        check("autofix applies mechanical fixes",
+              "Here's the thing" not in fixed_text and "—" not in fixed_text and "→" not in fixed_text,
+              fixed_text[:100])
         gate_proj = os.path.join(td, "gateproj")
         os.makedirs(gate_proj)
         r = run([sys.executable, os.path.join(skill, "scripts", "gate_install.py"), gate_proj, "--baseline"])

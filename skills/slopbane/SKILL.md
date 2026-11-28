@@ -81,11 +81,12 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - `scripts-go/bin/slopbane` fast detector (Go, stdlib only, source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`): same 84 rules, parallel scan, `--json`, `--sarif`, `--list-rules`, `--baseline`, `--fail-over`, `--cache`, `--jobs`, exit 0 clean, 2 findings, 1 error. Prebuilt binaries for linux/amd64, windows/amd64, darwin arm64 and amd64.
 - `scripts-rust/bin/slopbane` fastest detector (Rust, source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`): identical rules, findings, flags and exit codes as the Go build (parity-tested on fixtures and a generated corpus), roughly 4x faster than Go in local benchmarks, smaller binary. Prebuilt for linux/amd64; other platforms build from source with a Rust toolchain.
 - `scripts/slopbane.py` the same detector in Python 3 stdlib, for machines without a matching binary
-- `scripts/selftest.py` install verification: binaries, three-way detector parity, WASM parity, deep parity, known scores, deep_scan discrimination, mode lifecycle, seed determinism (40 checks)
+- `scripts/selftest.py` install verification: binaries, three-way detector parity, WASM parity, deep parity, known scores, deep_scan discrimination, mode lifecycle, seed determinism (42 checks)
 - `scripts/catalog_search.py` searchable design catalog: style, palette and type candidates per project kind (`--kind`, `--mood`, `--search`); query before the direction round
 - `scripts/character_sheet.py` deterministic character sheet per project (temperament, material, motion, signature, forbidden moves); record in DESIGN.md
 - `scripts/icon_fetch.py` real brand marks from pinned CC0 sources (full-colour logos, simple-icons) with `icons-credits.json`; nominative use only
 - `scripts/gate_install.py` installs the CI + pre-commit gate into a project (`templates/github-actions/`, `templates/pre-commit/`, `templates/githooks/`); `--baseline` for legacy projects
+- `scripts/autofix.py` mechanical auto-fixes for the zero loop (em-dash, throat-clearing, arrow-link, emoji-bullet, tiny-text); dry-run by default, `--write` applies
 - `scripts/deep_scan.py` system-level scan: design-token discipline, page-skeleton fingerprint vs canonical templates, copy genericness index, Python AST + JS/TS code analysis, screenshot palette via `--shot` (stdlib PNG decode). Prints a vibe score with subscores; `--json`, `--fail-over`, `--score-only`
 - `scripts/mode.py` session state: init, menu, set, choose, next, status, stop, resume (prints the mode character and entry line)
 - `scripts/concept_seed.py` anti-convergence direction assignment, 36-world catalog, `--reroll`, `--register safer|bolder`, `--surface`, `--mix`, `--avoid-used`, `--register-used`
