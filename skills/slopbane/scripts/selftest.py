@@ -6,6 +6,9 @@
 # slopbane-disable numbered-name: probe fixtures below contain numbered names on purpose
 # slopbane-disable empty-test: probe fixtures below contain an empty test on purpose
 # slopbane-disable console-log: the WASM parity probe prints via console.log on purpose
+# slopbane-disable buzzword-comment: probe fixtures below contain a buzzword comment on purpose
+# slopbane-disable print-banner: probe fixtures below contain a print banner on purpose
+# slopbane-disable stub-implementation: probe fixtures below contain a stub on purpose
 """selftest.py - verify a slopbane install end to end (stdlib only).
 
 Checks: detector binary present and versioned, Go/Python finding parity on
@@ -329,6 +332,20 @@ def main():
         check("emoji-bullet + arrow-link probe (python)",
               {"emoji-bullet", "arrow-link"} <= hand_ids,
               ",".join(sorted(hand_ids)))
+        code_probe = os.path.join(td, "codeprobe.py")
+        with open(code_probe, "w") as f:
+            f.write("# Initialize the robust parser to leverage the cache\n"
+                    "def parse_invoice():\n"
+                    "    print('=' * 40)\n"
+                    "    pass  # TODO: implement\n")
+        r = run(det + ["--json", code_probe])
+        try:
+            code_ids = {f["rule"] for res in json.loads(r.stdout)["results"] for f in res["findings"]}
+        except (ValueError, KeyError, TypeError):
+            code_ids = set()
+        check("code fingerprint rules probe (python)",
+              {"ai-comment", "buzzword-comment", "print-banner", "stub-implementation"} <= code_ids,
+              ",".join(sorted(code_ids)))
         r = run([sys.executable, os.path.join(skill, "scripts", "character_sheet.py"),
                  "--project", "Probe", "--kind", "software", "--json"])
         try:

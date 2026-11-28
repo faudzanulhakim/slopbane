@@ -581,6 +581,24 @@ def py_analysis(path, text):
     if funcs and tries > len(funcs):
         score += 8
         findings.append(f"{os.path.basename(path)}: defensive boilerplate ({tries} try blocks for {len(funcs)} functions) - enterprise wrapping on every helper")
+    fn_only = [n for n in funcs if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    if len(fn_only) >= 4:
+        docs = [ast.get_docstring(n) for n in fn_only]
+        with_doc = [d for d in docs if d]
+        if len(with_doc) / len(fn_only) >= 0.85:
+            avg_doc = sum(d.count("\n") + 1 for d in with_doc) / len(with_doc)
+            if avg_doc >= 3:
+                score += 10
+                findings.append(f"{os.path.basename(path)}: docstring carpet ({len(with_doc)}/{len(fn_only)} functions documented, avg {avg_doc:.0f} lines) - every function explained, nothing trusted to read")
+    if len(fn_only) >= 6:
+        lengths = [n.end_lineno - n.lineno + 1 for n in fn_only if n.end_lineno]
+        if len(lengths) >= 6:
+            mean = sum(lengths) / len(lengths)
+            var = sum((x - mean) ** 2 for x in lengths) / len(lengths)
+            cv = (var ** 0.5) / mean if mean else 0
+            if cv < 0.3:
+                score += 10
+                findings.append(f"{os.path.basename(path)}: metronome functions ({len(lengths)} functions, length spread {cv:.2f}) - uniform shape, problems are not uniform")
     return clamp(score), findings
 
 

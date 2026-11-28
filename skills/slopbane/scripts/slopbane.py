@@ -226,7 +226,7 @@ RULES = [
      r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar",
      "generated placeholder avatar shipped as a real person"),
     ("ai-comment", "code", "advisory", CODE_EXT,
-     r"(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures)",
+     r"(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures|Initialize the|Set up the|Define the|Create the|Fetch the|Handle the)",
      "AI narration comment explaining what the code already says, delete it or state the why"),
     ("commented-code", "code", "advisory", CODE_EXT,
      r"^\s*(//|#)\s*(const|let|var|function|return|import|export|if\s*\(|for\s*\(|while\s*\(|class\s+\w+|def\s+\w+)",
@@ -278,6 +278,15 @@ RULES = [
     ("arrow-link", "copy", "advisory", COPY_EXT,
      r">[^<]{2,40}\s*(→|➜|⟶)\s*</a>",
      "arrow parked after link text, the generated link costume; the words should carry it"),
+    ("buzzword-comment", "code", "advisory", CODE_EXT,
+     r"(//|#|/\*|\"\"\")[^\n]{0,80}\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\b",
+     "buzzword in a comment or docstring, marketing voice where a plain reason belongs"),
+    ("print-banner", "code", "advisory", CODE_EXT,
+     r"(print|console\.log)\(\s*[\"'](=|-|\*|#)[\"']\s*\*|(print|console\.log)\(\s*[\"'](={10,}|-{10,}|\*{10,})[\"']",
+     "decorative console banner, generated CLI ceremony; print the fact or nothing"),
+    ("stub-implementation", "code", "quality", CODE_EXT,
+     r"(pass|raise NotImplementedError)\s*#\s*(TODO|implement|stub)|//\s*TODO:?\s*implement\b",
+     "stub shipped as finished, label it a stub in the report or implement it"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}

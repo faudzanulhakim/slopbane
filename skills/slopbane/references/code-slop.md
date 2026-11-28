@@ -87,6 +87,25 @@ cleanup is auditable, not silent.
 - No test that only mirrors the implementation line by line. Test the contract, the edge case and the failure mode.
 - Run the build, the linter and the tests before claiming done. Report the actual output summary, never an invented pass.
 
+## The AI code fingerprint (2026-11-28)
+
+Beyond single tells, generated code has a fingerprint a reviewer recognizes in seconds. Hunt the whole pattern, not just the parts:
+
+- **Scaffolding nobody asked for**: every script opens with the same argparse + `logging.basicConfig` + `main()` + `if __name__` ceremony, every project ships a kitchen-sink `.gitignore`, a badge-row README with Features/Installation/Usage/Contributing sections, and dependencies nothing imports. Write the smallest entry point the problem needs; delete unused imports and deps.
+- **Uniformity**: every function the same length, every file the same shape, a docstring on every function including the trivial ones (deep_scan: docstring carpet, metronome functions), type hints on locals, formatting so perfect the file has no idiosyncrasy at all. Real code is uneven because the problems are uneven. Keep the unevenness that comes from the problem; never fake it.
+- **Over-defense**: try/except carpet (deep_scan flags more try blocks than functions), re-validating the same input in every layer, None checks on values the caller just built, `isinstance` guards inside trusted code. Validate at the boundary, then trust.
+- **Idiom tells**: explicit `return None` at the end of every function, `else:` after a `return`, `dict()`/`list()` constructors where literals belong, f-strings with nothing interpolated, comprehensions where a loop reads clearer (and vice versa), `pass  # TODO: implement` stubs shipped as finished (`stub-implementation`).
+- **Voice in comments**: buzzwords in comments and docstrings (leverage, robust, seamless, utilize, delve, streamline: `buzzword-comment`), narration verbs at comment start ("Initialize the...", "Fetch the...", "Handle the...": `ai-comment`), decorative `print("=" * 40)` console banners (`print-banner`). A comment says why, in the team's plain words, or it goes.
+- **Demo-data realism**: fake users, round numbers, "John Doe" fixtures and plausible-looking stub returns wired as if real. Sample data is labeled sample where a user can see it; stubs say stub.
+
+## Write like the team, checklist before delivery
+
+1. Read two neighboring files first. Match their idiom, naming, comment density and error style before applying any personal preference. Consistency with the repo beats every rule in this file.
+2. Names from the domain, structure from the problem, scaffolding only what the problem asked for.
+3. Comments: why only, one line, plain words. Delete narration, banners, buzzwords.
+4. Run the detector and `deep_scan.py` on the touched files. Zero hard findings; advisory findings fixed or justified in the gate report.
+5. Swap test (below), then the reviewer test: read the diff cold and ask "would I guess a model wrote this?" If yes, find the fingerprint item that gives it away and fix that, not the formatting.
+
 ## The swap test for code
 
 If the domain nouns were swapped out, would this file still read as written for this product? If yes, it is generic. Rewrite the names, the structure or the comments until the domain is visible, without changing behavior.
