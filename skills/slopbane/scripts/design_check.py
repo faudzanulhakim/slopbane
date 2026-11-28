@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Design rules checker: the measurable half of references/design-rules.md.
+
+Checks:
+  spacing-off-scale   margin/padding/gap values not on the 4px scale
+  line-height-tight   line-height under 1.35 on text rules
+  uppercase-no-tracking  text-transform uppercase without letter-spacing
+  heading-order       skipped heading levels or more than one h1
+  touch-target-small  button/input estimated height under 40px
+  contrast-pair       color + background in one rule below WCAG ratio
+Exit 0 clean, 2 findings. Stdlib only.
+"""
+import argparse
+import os
+import re
+import sys
+
+EXTS = (".css", ".scss", ".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte")
+SPACING = re.compile(r"\b(margin|padding|gap|row-gap|column-gap)(-(top|bottom|left|right))?\s*:\s*([^;}{]+)")
+PXVAL = re.compile(r"(-?\d+(?:\.\d+)?)px")
+LINEH = re.compile(r"line-height\s*:\s*([\d.]+)")
+UPPER = re.compile(r"text-transform\s*:\s*uppercase")
+TRACKING = re.compile(r"letter-spacing\s*:")
+HEADING = re.compile(r"<h([1-6])\b", re.IGNORECASE)
+BTN_RULE = re.compile(r"([^{}]*\b(button|\.btn|input|select|textarea)[^{}]*)\{([^{}]*)\}", re.IGNORECASE)
+COLOR = re.compile(r"(?<![-\w])color\s*:\s*(#[0-9a-fA-F]{6})")
+BG = re.compile(r"background(?:-color)?\s*:\s*(#[0-9a-fA-F]{6})")
+FONTSZ = re.compile(r"font-size\s*:\s*([\d.]+)px")
+PADV = re.compile(r"padding\s*:\s*([\d.]+)px(?:\s+[\d.]+px)?")
+
+
+def lum(hexs):
+    c = [int(hexs[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def ratio(a, b):
+    la, lb = lum(a), lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def check_file(path, text):
+    out = []
+    lines = text.splitlines()
+
+    def line_of(pos):
+        return text.count("\n", 0, pos) + 1
+
+    off = 0
+    total_sp = 0
+    for m in SPACING.finditer(text):
+        for v in PXVAL.findall(m.group(4)):
+            total_sp += 1
+            if float(v) % 4 != 0:
+                off += 1
+    if total_sp >= 10 and off / total_sp > 0.25:
+        out.append((1, "spacing-off-scale", f"{off}/{total_sp} spacing values off the 4px scale"))
+    for block in re.finditer(r"\{([^{}]*)\}", text):
+        body = block.group(1)
+        lh = LINEH.search(body)
+        if lh and float(lh.group(1)) < 1.35:
+            fs = FONTSZ.search(body)
+            if not fs or float(fs.group(1)) < 24:
+                out.append((line_of(block.start()), "line-height-tight", f"line-height {lh.group(1)} under 1.35"))
+        if UPPER.search(body) and not TRACKING.search(body):
+            out.append((line_of(block.start()), "uppercase-no-tracking", "uppercase text without letter-spacing"))
+        fg, bg = COLOR.search(body), BG.search(body)
+        if fg and bg:
+            r = ratio(fg.group(1), bg.group(1))
+            if r < 4.5:
+                out.append((line_of(block.start()), "contrast-pair", f"{fg.group(1)} on {bg.group(1)} = {r:.1f}:1, under 4.5"))
+    heads = [int(h) for h in HEADING.findall(text)]
+    if heads:
+        if heads.count(1) > 1:
+            out.append((1, "heading-order", f"{heads.count(1)} h1 elements; one page, one h1"))
+        prev = 0
+        for h in heads:
+            if prev and h > prev + 1:
+                out.append((1, "heading-order", f"heading level skips h{prev} -> h{h}"))
+                break
+            prev = h
+    for m in BTN_RULE.finditer(text):
+        body = m.group(2)
+        fs = FONTSZ.search(body)
+        pad = PADV.search(body)
+        if fs and pad:
+            est = float(fs.group(1)) * 1.4 + 2 * float(pad.group(1))
+            if est < 40:
+                out.append((line_of(m.start()), "touch-target-small",
+                            f"control height ~{est:.0f}px under 40px (font {fs.group(1)}px, padding {pad.group(1)}px)"))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paths", nargs="+")
+    args = ap.parse_args()
+    total = 0
+    for p in args.paths:
+        files = []
+        if os.path.isdir(p):
+            for root, dirs, fs in os.walk(p):
+                dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "dist", "build")]
+                files += [os.path.join(root, f) for f in fs if f.lower().endswith(EXTS)]
+        elif os.path.isfile(p):
+            files = [p]
+        for f in files:
+            try:
+                text = open(f, encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            for line, rule, msg in check_file(f, text):
+                print(f"{f}:{line} [{rule}] {msg}")
+                total += 1
+    if total == 0:
+        print("design check: clean")
+        return 0
+    print(f"design check: {total} finding(s)")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

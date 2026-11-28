@@ -379,6 +379,11 @@ def main():
         check("icon check flags family drift", "icon-grid-drift" in r.stdout, r.stdout[:120])
         r = run([sys.executable, os.path.join(skill, "scripts", "state_check.py"), audit_probe])
         check("state check flags missing states", r.returncode == 2, r.stdout[:120])
+        design_probe = os.path.join(td, "design.html")
+        with open(design_probe, "w") as f:
+            f.write('<style>.a{line-height:1.2;text-transform:uppercase;color:#bbbbbb;background:#ffffff}</style><h1>a</h1><h1>b</h1>')
+        r = run([sys.executable, os.path.join(skill, "scripts", "design_check.py"), design_probe])
+        check("design check flags rule breaks", "contrast-pair" in r.stdout and "heading-order" in r.stdout, r.stdout[:120])
         gate_proj = os.path.join(td, "gateproj")
         os.makedirs(gate_proj)
         r = run([sys.executable, os.path.join(skill, "scripts", "gate_install.py"), gate_proj, "--baseline"])
