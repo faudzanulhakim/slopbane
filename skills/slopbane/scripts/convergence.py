@@ -39,7 +39,7 @@ FONT_RX = re.compile(r"font-family\s*:\s*([^;}{]+)|font-\[([^\]]+)\]")
 
 SHADOW_RX = re.compile(r"box-shadow\s*:\s*([^;}{]+)")
 RADIUS_RX = re.compile(r"border-radius\s*:\s*(\d+)px")
-BORDER_RX = re.compile(r"border(?:-[a-z]+)?\s*:")
+BORDER_RX = re.compile(r"border(?!-radius)(?:-[a-z]+)?\s*:\s*(?!0\b|none)")
 
 
 def material_traits(texts):
@@ -47,8 +47,8 @@ def material_traits(texts):
     radii = []
     for _path, text in texts:
         for m in SHADOW_RX.findall(text):
-            parts = re.findall(r"-?\d+px", m)
-            if len(parts) >= 3 and parts[2] == "0px":
+            parts = re.findall(r"-?\d+(?:px)?", m)
+            if len(parts) >= 3 and parts[2] in ("0", "0px"):
                 hard += 1
             elif len(parts) >= 3:
                 soft += 1
