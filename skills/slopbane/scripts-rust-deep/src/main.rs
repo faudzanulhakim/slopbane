@@ -1,9 +1,10 @@
 // slopbane-deep: Rust port of scripts/deep_scan.py.
 //
-// Ports tokens, structure, copy and the JS/TS code analysis with the
-// same subscores, findings text and JSON shape. The Python-AST code
-// analysis and the PNG screenshot analysis stay in deep_scan.py
-// (Python files contribute no code subscore here; --shot is rejected).
+// Ports tokens, structure, copy, the JS/TS code analysis and the PNG
+// screenshot analysis (incl. centroid detection) with the same
+// subscores, findings text and JSON shape. The Python-AST code
+// analysis stays in deep_scan.py (Python files contribute no code
+// subscore here).
 //
 // Usage: slopbane-deep <path...> [--json] [--fail-over N] [--score-only]
 // Exit codes: 0 pass, 2 over threshold, 1 usage error.
@@ -923,12 +924,235 @@ fn analyze_code(texts: &[(String, String)]) -> (i64, Vec<String>) {
     (clamp((avg + 6 * lib_jobs) as f64), findings)
 }
 
+// PNG screenshot analysis (port of deep_scan.py decode_png/analyze_shot).
+
+struct PngImage {
+    width: usize,
+    height: usize,
+    channels: usize,
+    colortype: u8,
+    palette: Vec<(u8, u8, u8)>,
+    rows: Vec<Vec<u8>>,
+}
+
+fn decode_png(path: &str) -> Result<PngImage, String> {
+    use std::io::Read;
+    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    if data.len() < 8 || &data[..8] != b"\x89PNG\r\n\x1a\n" {
+        return Err("not a PNG".to_string());
+    }
+    let mut pos = 8usize;
+    let mut idat: Vec<u8> = Vec::new();
+    let (mut width, mut height, mut bitdepth, mut colortype) = (0usize, 0usize, 0u8, 0u8);
+    let mut palette: Vec<(u8, u8, u8)> = Vec::new();
+    while pos + 8 <= data.len() {
+        let length = u32::from_be_bytes(data[pos..pos + 4].try_into().unwrap()) as usize;
+        let ctype = &data[pos + 4..pos + 8];
+        let chunk = &data[pos + 8..(pos + 8 + length).min(data.len())];
+        match ctype {
+            b"IHDR" => {
+                width = u32::from_be_bytes(chunk[0..4].try_into().unwrap()) as usize;
+                height = u32::from_be_bytes(chunk[4..8].try_into().unwrap()) as usize;
+                bitdepth = chunk[8];
+                colortype = chunk[9];
+            }
+            b"PLTE" => {
+                for i in (0..chunk.len()).step_by(3) {
+                    if i + 2 < chunk.len() {
+                        palette.push((chunk[i], chunk[i + 1], chunk[i + 2]));
+                    }
+                }
+            }
+            b"IDAT" => idat.extend_from_slice(chunk),
+            b"IEND" => break,
+            _ => {}
+        }
+        pos += 12 + length;
+    }
+    if bitdepth != 8 || !matches!(colortype, 0 | 2 | 3 | 6) {
+        return Err(format!("unsupported PNG (bitdepth={bitdepth} colortype={colortype})"));
+    }
+    let channels = match colortype {
+        0 | 3 => 1,
+        2 => 3,
+        _ => 4,
+    };
+    let mut raw: Vec<u8> = Vec::new();
+    flate2::read::ZlibDecoder::new(&idat[..])
+        .read_to_end(&mut raw)
+        .map_err(|e| e.to_string())?;
+    let stride = width * channels;
+    let mut rows: Vec<Vec<u8>> = Vec::with_capacity(height);
+    let mut prev = vec![0u8; stride];
+    let mut i = 0usize;
+    for _ in 0..height {
+        if i >= raw.len() {
+            break;
+        }
+        let ftype = raw[i];
+        i += 1;
+        let mut line = raw[i..(i + stride).min(raw.len())].to_vec();
+        line.resize(stride, 0);
+        i += stride;
+        match ftype {
+            1 => {
+                for x in channels..stride {
+                    line[x] = line[x].wrapping_add(line[x - channels]);
+                }
+            }
+            2 => {
+                for x in 0..stride {
+                    line[x] = line[x].wrapping_add(prev[x]);
+                }
+            }
+            3 => {
+                for x in 0..stride {
+                    let a = if x >= channels { line[x - channels] } else { 0 };
+                    line[x] = line[x].wrapping_add(((a as u16 + prev[x] as u16) >> 1) as u8);
+                }
+            }
+            4 => {
+                for x in 0..stride {
+                    let a = if x >= channels { line[x - channels] } else { 0 } as i32;
+                    let b = prev[x] as i32;
+                    let c = if x >= channels { prev[x - channels] } else { 0 } as i32;
+                    let p = a + b - c;
+                    let (pa, pb, pc) = ((p - a).abs(), (p - b).abs(), (p - c).abs());
+                    let pred = if pa <= pb && pa <= pc { a } else if pb <= pc { b } else { c };
+                    line[x] = line[x].wrapping_add(pred as u8);
+                }
+            }
+            _ => {}
+        }
+        prev = line.clone();
+        rows.push(line);
+    }
+    Ok(PngImage { width, height, channels, colortype, palette, rows })
+}
+
+fn pct(x: f64) -> String {
+    format!("{:.0}%", x * 100.0)
+}
+
+fn round3(x: f64) -> f64 {
+    (x * 1000.0).round_ties_even() / 1000.0
+}
+
+fn analyze_shot(path: &str) -> (i64, Vec<String>, serde_json::Value) {
+    let mut findings: Vec<String> = Vec::new();
+    let mut score: i64 = 0;
+    let img = match decode_png(path) {
+        Ok(v) => v,
+        Err(e) => {
+            let base = Path::new(path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            return (0, vec![format!("shot: cannot decode {base} ({e})")], serde_json::json!({}));
+        }
+    };
+    let step = ((img.width * img.height) / 200000).max(1);
+    let mut counts: HashMap<(u8, u8, u8), i64> = HashMap::new();
+    let (mut total, mut seen) = (0i64, 0usize);
+    for row in &img.rows {
+        for x in 0..img.width {
+            seen += 1;
+            if seen % step != 0 {
+                continue;
+            }
+            let off = x * img.channels;
+            if off >= row.len() {
+                continue;
+            }
+            let rgb: (u8, u8, u8) = match img.colortype {
+                3 => img.palette.get(row[off] as usize).copied().unwrap_or((row[off], row[off], row[off])),
+                0 => (row[off], row[off], row[off]),
+                _ => (row[off], *row.get(off + 1).unwrap_or(&0), *row.get(off + 2).unwrap_or(&0)),
+            };
+            *counts.entry((rgb.0 / 16, rgb.1 / 16, rgb.2 / 16)).or_default() += 1;
+            total += 1;
+        }
+    }
+    if total == 0 {
+        return (0, findings, serde_json::json!({}));
+    }
+    let dominant = counts.values().max().copied().unwrap_or(0);
+    let dominant_share = dominant as f64 / total as f64;
+    let unique_buckets = counts.len();
+    findings.push(format!(
+        "shot: {}x{}, {} color buckets, dominant color covers {} of pixels",
+        img.width, img.height, unique_buckets, pct(dominant_share)
+    ));
+    if dominant_share < 0.15 && unique_buckets > 900 {
+        score += 15;
+        findings.push("shot: palette is noisy - no dominant surface color, everything shouts at once".to_string());
+    }
+    let grays: i64 = counts.iter().filter(|((r, g, b), _)| (*r as i32 - *g as i32).abs() <= 1 && (*g as i32 - *b as i32).abs() <= 1).map(|(_, c)| *c).sum();
+    let gray_share = grays as f64 / total as f64;
+    if gray_share > 0.75 {
+        score += 15;
+        findings.push(format!("shot: {} near-gray pixels - the washed-out generated look, no committed color", pct(gray_share)));
+    }
+    let mut neon: i64 = 0;
+    for ((r, g, b), c) in &counts {
+        let mx = (*r).max(*g).max(*b);
+        let mn = (*r).min(*g).min(*b);
+        if mx == 0 {
+            continue;
+        }
+        let sat = (mx - mn) as f64 / mx as f64;
+        let light = mx as f64 / 15.0;
+        if sat > 0.85 && light >= 0.8 && (*c as f64 / total as f64) > 0.01 {
+            neon += c;
+        }
+    }
+    let neon_share = neon as f64 / total as f64;
+    if neon_share > 0.02 {
+        score += 15;
+        findings.push(format!("shot: {} flat neon-saturated surface in the render - saturation doing identity's job", pct(neon_share)));
+    }
+    // automated centroid test (visual-verify): glow vs washed
+    let (mut dark, mut violet, mut saturated) = (0i64, 0i64, 0i64);
+    for ((r, g, b), c) in &counts {
+        let mx = (*r).max(*g).max(*b);
+        let mn = (*r).min(*g).min(*b);
+        if mx <= 4 {
+            dark += c;
+        }
+        if mx > 0 && (mx - mn) as f64 / mx as f64 > 0.5 {
+            saturated += c;
+            if *b >= 8 && *r >= 5 && (*g as i32) <= (*b as i32) - 3 && (*g as i32) <= (*r as i32) - 2 {
+                violet += c;
+            }
+        }
+    }
+    let dark_share = dark as f64 / total as f64;
+    let violet_share = violet as f64 / total as f64;
+    let sat_share = saturated as f64 / total as f64;
+    if dark_share > 0.55 && violet_share > 0.03 {
+        score += 15;
+        findings.push(format!(
+            "shot: GLOW CENTROID - {} dark pixels with {} violet/fuchsia; the dark+violet generated look",
+            pct(dark_share), pct(violet_share)
+        ));
+    }
+    if gray_share > 0.75 && sat_share < 0.02 {
+        score += 10;
+        findings.push("shot: WASHED CENTROID - near-gray render with almost no committed color; restraint without identity".to_string());
+    }
+    let meta = serde_json::json!({
+        "unique_buckets": unique_buckets,
+        "dominant_share": round3(dominant_share),
+        "gray_share": round3(gray_share),
+        "neon_share": round3(neon_share),
+    });
+    (clamp(score as f64), findings, meta)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut paths: Vec<String> = Vec::new();
     let mut as_json = false;
     let mut score_only = false;
     let mut fail_over: i64 = 40;
+    let mut shot_path: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -945,8 +1169,14 @@ fn main() {
                 }
             }
             "--shot" => {
-                eprintln!("error: --shot (PNG analysis) stays in deep_scan.py; use the Python build for screenshots");
-                exit(1);
+                i += 1;
+                match args.get(i) {
+                    Some(v) => shot_path = Some(v.clone()),
+                    None => {
+                        eprintln!("error: --shot needs a PNG path");
+                        exit(1);
+                    }
+                }
             }
             other => {
                 if !other.starts_with("--") {
@@ -977,28 +1207,46 @@ fn main() {
     let (str_score, str_f) = analyze_structure(&texts);
     let (copy_score, copy_f, copy_meta) = analyze_copy(&texts);
     let (code_score, code_f) = analyze_code(&texts);
+    let (shot_score, shot_f, shot_meta) = match &shot_path {
+        Some(p) => analyze_shot(p),
+        None => (0, Vec::new(), serde_json::json!({})),
+    };
 
-    let vibe = clamp(
-        tok_score as f64 * 0.3 + str_score as f64 * 0.25 + copy_score as f64 * 0.25 + code_score as f64 * 0.2,
-    );
+    let vibe = if shot_path.is_some() {
+        clamp(
+            tok_score as f64 * 0.25 + str_score as f64 * 0.2 + copy_score as f64 * 0.2 + code_score as f64 * 0.2 + shot_score as f64 * 0.15,
+        )
+    } else {
+        clamp(
+            tok_score as f64 * 0.3 + str_score as f64 * 0.25 + copy_score as f64 * 0.25 + code_score as f64 * 0.2,
+        )
+    };
 
     if score_only {
         println!("{vibe}");
     } else if as_json {
+        let mut subscores = serde_json::json!({"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score});
+        if shot_path.is_some() {
+            subscores["shot"] = serde_json::json!(shot_score);
+        }
         let result = serde_json::json!({
             "vibe_score": vibe,
-            "subscores": {"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score},
+            "subscores": subscores,
             "files_scanned": files.len(),
             "tokens_meta": tok_meta,
             "copy_meta": copy_meta,
-            "shot_meta": {},
-            "findings": {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": []},
+            "shot_meta": shot_meta,
+            "findings": {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": shot_f},
         });
         println!("{}", serde_json::to_string_pretty(&result).unwrap());
     } else {
         println!("deep scan: {} files", files.len());
-        println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score})");
-        for (name, list) in [("tokens", &tok_f), ("structure", &str_f), ("copy", &copy_f), ("code", &code_f)] {
+        if shot_path.is_some() {
+            println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score}, shot {shot_score})");
+        } else {
+            println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score})");
+        }
+        for (name, list) in [("tokens", &tok_f), ("structure", &str_f), ("copy", &copy_f), ("code", &code_f), ("shot", &shot_f)] {
             for f in list {
                 println!("  [{name}] {f}");
             }

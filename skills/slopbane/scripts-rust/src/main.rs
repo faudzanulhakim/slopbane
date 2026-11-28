@@ -788,8 +788,291 @@ fn key_of(path: &str, f: &Finding) -> String {
     format!("{}|{}|{}|{}", rel, f.rule, f.line, f.snippet)
 }
 
+// Subcommands: apca / design-check / design-gate (ports of the Python tools).
+
+fn hex_rgb(h: &str) -> Option<(u8, u8, u8)> {
+    let h = h.trim_start_matches('#');
+    let h = if h.len() == 3 {
+        h.chars().flat_map(|c| [c, c]).collect::<String>()
+    } else {
+        h.to_string()
+    };
+    if h.len() != 6 {
+        return None;
+    }
+    Some((
+        u8::from_str_radix(&h[0..2], 16).ok()?,
+        u8::from_str_radix(&h[2..4], 16).ok()?,
+        u8::from_str_radix(&h[4..6], 16).ok()?,
+    ))
+}
+
+fn lum_hex(hexs: &str) -> f64 {
+    let (r, g, b) = hex_rgb(hexs).unwrap_or((0, 0, 0));
+    let f = |v: u8| {
+        let c = v as f64 / 255.0;
+        if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+}
+
+fn wcag_ratio(a: &str, b: &str) -> f64 {
+    let (la, lb) = (lum_hex(a), lum_hex(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+fn apca_lc(fg: &str, bg: &str) -> f64 {
+    fn y(c: (u8, u8, u8)) -> f64 {
+        let (r, g, b) = (c.0 as f64 / 255.0, c.1 as f64 / 255.0, c.2 as f64 / 255.0);
+        let mut yy = r.powf(2.4) * 0.2126729 + g.powf(2.4) * 0.7151522 + b.powf(2.4) * 0.0721750;
+        if yy <= 0.022 {
+            yy += (0.022 - yy).powf(1.414);
+        }
+        yy
+    }
+    let (txt_y, bg_y) = (y(hex_rgb(fg).unwrap_or((0, 0, 0))), y(hex_rgb(bg).unwrap_or((0, 0, 0))));
+    if (bg_y - txt_y).abs() < 0.0005 {
+        return 0.0;
+    }
+    if bg_y > txt_y {
+        let sapc = (bg_y.powf(0.56) - txt_y.powf(0.57)) * 1.14;
+        if sapc < 0.1 { 0.0 } else { (sapc - 0.027) * 100.0 }
+    } else {
+        let sapc = (bg_y.powf(0.65) - txt_y.powf(0.62)) * 1.14;
+        if sapc > -0.1 { 0.0 } else { (sapc + 0.027) * 100.0 }
+    }
+}
+
+fn cmd_apca(args: &[String]) -> i32 {
+    if args.len() < 2 {
+        eprintln!("usage: slopbane apca <#fg> <#bg>");
+        return 1;
+    }
+    let (fg, bg) = (&args[0], &args[1]);
+    let r = wcag_ratio(fg, bg);
+    let lc = apca_lc(fg, bg);
+    let verdict = if lc.abs() >= 75.0 {
+        "body text OK"
+    } else if lc.abs() >= 60.0 {
+        "large text OK"
+    } else if lc.abs() >= 45.0 {
+        "UI components only"
+    } else {
+        "too low - do not ship text on this pair"
+    };
+    println!("{fg} on {bg}: WCAG {r:.1}:1, APCA Lc {lc:.1} ({verdict})");
+    0
+}
+
+fn line_of(text: &str, pos: usize) -> usize {
+    text[..pos].matches('\n').count() + 1
+}
+
+fn design_check_file(text: &str) -> Vec<(usize, &'static str, String)> {
+    let mut out: Vec<(usize, &'static str, String)> = Vec::new();
+    let spacing = Regex::new(r"\b(margin|padding|gap|row-gap|column-gap)(-(top|bottom|left|right))?\s*:\s*([^;}{]+)").unwrap();
+    let pxval = Regex::new(r"(-?\d+(?:\.\d+)?)px").unwrap();
+    let lineh = Regex::new(r"line-height\s*:\s*([\d.]+)").unwrap();
+    let upper = Regex::new(r"text-transform\s*:\s*uppercase").unwrap();
+    let tracking = Regex::new(r"letter-spacing\s*:").unwrap();
+    let heading = Regex::new(r"(?i)<h([1-6])\b").unwrap();
+    let btn_rule = Regex::new(r"(?i)([^{}]*\b(button|\.btn|input|select|textarea)[^{}]*)\{([^{}]*)\}").unwrap();
+    let color = Regex::new(r"(?:^|[^-a-zA-Z0-9_])color\s*:\s*(#[0-9a-fA-F]{6})").unwrap();
+    let bgre = Regex::new(r"background(?:-color)?\s*:\s*(#[0-9a-fA-F]{6})").unwrap();
+    let fontsz = Regex::new(r"font-size\s*:\s*([\d.]+)px").unwrap();
+    let clampmax = Regex::new(r"font-size\s*:\s*clamp\([^)]*?([\d.]+)px\s*\)").unwrap();
+    let padv = Regex::new(r"padding\s*:\s*([\d.]+)px(?:\s+[\d.]+px)?").unwrap();
+    let block = Regex::new(r"([^{}]*)\{([^{}]*)\}").unwrap();
+    let hsel = Regex::new(r"\bh[1-6]\b").unwrap();
+
+    let (mut off, mut total_sp) = (0i64, 0i64);
+    for m in spacing.find_iter(text) {
+        let cap = spacing.captures_at(text, m.start()).unwrap();
+        for v in pxval.find_iter(cap.get(4).map(|g| g.as_str()).unwrap_or("")) {
+            total_sp += 1;
+            let val: f64 = pxval.captures(v.as_str()).and_then(|c| c.get(1)).and_then(|g| g.as_str().parse().ok()).unwrap_or(0.0);
+            if val % 4.0 != 0.0 {
+                off += 1;
+            }
+        }
+    }
+    if total_sp >= 10 && (off as f64 / total_sp as f64) > 0.25 {
+        out.push((1, "spacing-off-scale", format!("{off}/{total_sp} spacing values off the 4px scale")));
+    }
+    for cap in block.captures_iter(text) {
+        let m = cap.get(0).unwrap();
+        let selector = cap.get(1).map(|g| g.as_str()).unwrap_or("");
+        let body = cap.get(2).map(|g| g.as_str()).unwrap_or("");
+        if let Some(lh) = lineh.captures(body) {
+            let v: f64 = lh.get(1).unwrap().as_str().parse().unwrap_or(0.0);
+            if v < 1.35 {
+                let big = fontsz.captures(body).and_then(|c| c.get(1)).and_then(|g| g.as_str().parse::<f64>().ok()).map(|x| x >= 24.0).unwrap_or(false)
+                    || clampmax.captures(body).and_then(|c| c.get(1)).and_then(|g| g.as_str().parse::<f64>().ok()).map(|x| x >= 24.0).unwrap_or(false);
+                if !hsel.is_match(selector) && !big {
+                    out.push((line_of(text, m.start()), "line-height-tight", format!("line-height {} under 1.35", lh.get(1).unwrap().as_str())));
+                }
+            }
+        }
+        if upper.is_match(body) && !tracking.is_match(body) {
+            out.push((line_of(text, m.start()), "uppercase-no-tracking", "uppercase text without letter-spacing".to_string()));
+        }
+        if let (Some(fg), Some(bg)) = (color.captures(body), bgre.captures(body)) {
+            let (fgs, bgs) = (fg.get(1).unwrap().as_str(), bg.get(1).unwrap().as_str());
+            let r = wcag_ratio(fgs, bgs);
+            let lc = apca_lc(fgs, bgs).abs();
+            if r < 4.5 {
+                out.push((line_of(text, m.start()), "contrast-pair", format!("{fgs} on {bgs} = {r:.1}:1 WCAG, APCA Lc {lc:.0}, under 4.5")));
+            } else if lc < 45.0 {
+                out.push((line_of(text, m.start()), "contrast-apca", format!("{fgs} on {bgs} passes WCAG {r:.1}:1 but APCA Lc {lc:.0} under 45 - saturated-color trap")));
+            }
+        }
+    }
+    let heads: Vec<i64> = heading.captures_iter(text).filter_map(|c| c.get(1)).filter_map(|g| g.as_str().parse().ok()).collect();
+    if !heads.is_empty() {
+        let h1 = heads.iter().filter(|h| **h == 1).count();
+        if h1 > 1 {
+            out.push((1, "heading-order", format!("{h1} h1 elements; one page, one h1")));
+        }
+        let mut prev = 0i64;
+        for h in &heads {
+            if prev != 0 && *h > prev + 1 {
+                out.push((1, "heading-order", format!("heading level skips h{prev} -> h{h}")));
+                break;
+            }
+            prev = *h;
+        }
+    }
+    for cap in btn_rule.captures_iter(text) {
+        let m = cap.get(0).unwrap();
+        let body = cap.get(3).map(|g| g.as_str()).unwrap_or("");
+        if let (Some(fs), Some(pad)) = (fontsz.captures(body), padv.captures(body)) {
+            let fsv: f64 = fs.get(1).unwrap().as_str().parse().unwrap_or(0.0);
+            let padv_v: f64 = pad.get(1).unwrap().as_str().parse().unwrap_or(0.0);
+            let est = fsv * 1.4 + 2.0 * padv_v;
+            if est < 40.0 {
+                out.push((line_of(text, m.start()), "touch-target-small",
+                    format!("control height ~{est:.0}px under 40px (font {}px, padding {}px)", fs.get(1).unwrap().as_str(), pad.get(1).unwrap().as_str())));
+            }
+        }
+    }
+    out
+}
+
+fn cmd_design_check(args: &[String]) -> i32 {
+    const EXTS: [&str; 8] = [".css", ".scss", ".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"];
+    let mut total = 0usize;
+    for p in args {
+        let mut files: Vec<String> = Vec::new();
+        let path = Path::new(p);
+        if path.is_dir() {
+            let mut stack = vec![path.to_path_buf()];
+            while let Some(d) = stack.pop() {
+                if let Ok(rd) = std::fs::read_dir(&d) {
+                    for e in rd.flatten() {
+                        let ep = e.path();
+                        let name = e.file_name().to_string_lossy().to_string();
+                        if ep.is_dir() {
+                            if !matches!(name.as_str(), "node_modules" | ".git" | "dist" | "build") {
+                                stack.push(ep);
+                            }
+                        } else if EXTS.iter().any(|x| name.to_lowercase().ends_with(x)) {
+                            files.push(ep.to_string_lossy().to_string());
+                        }
+                    }
+                }
+            }
+            files.sort();
+        } else if path.is_file() {
+            files.push(p.clone());
+        }
+        for f in &files {
+            let text = match std::fs::read_to_string(f) {
+                Ok(t) => t,
+                Err(_) => continue,
+            };
+            for (line, rule, msg) in design_check_file(&text) {
+                println!("{f}:{line} [{rule}] {msg}");
+                total += 1;
+            }
+        }
+    }
+    if total == 0 {
+        println!("design check: clean");
+        0
+    } else {
+        println!("design check: {total} finding(s)");
+        2
+    }
+}
+
+fn cmd_design_gate(args: &[String]) -> i32 {
+    if args.is_empty() {
+        eprintln!("usage: slopbane design-gate <project> [--strict]");
+        return 1;
+    }
+    let project = &args[0];
+    let strict = args.iter().any(|a| a == "--strict");
+    let path = Path::new(project).join("DESIGN.md");
+    if !path.is_file() {
+        println!("DESIGN GATE FAIL: no DESIGN.md in {project}");
+        return 2;
+    }
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let lower = text.to_lowercase();
+    let url_re = Regex::new(r"https?://[^\s)]+").unwrap();
+    let vt_re = Regex::new(r"(?im)^##.*visual traits").unwrap();
+    let ms_re = Regex::new(r"(?im)^##.*material system").unwrap();
+    let tok_re = Regex::new(r"(?im)^##.*token").unwrap();
+    let checks: [(&str, bool); 5] = [
+        ("reference URLs (>=3)", url_re.find_iter(&text).count() >= 3),
+        ("Visual traits section", vt_re.is_match(&text)),
+        ("Material system section", ms_re.is_match(&text)),
+        ("taken/developed/refused record",
+            ["taken", "developed", "refused"].iter().all(|w| lower.contains(w))
+                || ["diambil", "dikembangkan", "ditolak"].iter().all(|w| lower.contains(w))),
+        ("tokens table", tok_re.is_match(&text) || (text.matches('#').count() >= 6 && text.contains('|'))),
+    ];
+    let mut failed: Vec<&str> = Vec::new();
+    for (name, ok) in &checks {
+        println!("  {}  {}", if *ok { "PASS" } else { "FAIL" }, name);
+        if !ok {
+            failed.push(name);
+        }
+    }
+    let refs = Path::new(project).join(".slopbane").join("refs");
+    let mut shots = 0usize;
+    if refs.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(&refs) {
+            shots = rd.flatten().filter(|e| {
+                let n = e.file_name().to_string_lossy().to_lowercase();
+                n.ends_with(".png") || n.ends_with(".jpg") || n.ends_with(".jpeg") || n.ends_with(".webp")
+            }).count();
+        }
+    }
+    if shots > 0 {
+        println!("  PASS  reference screenshots in .slopbane/refs ({shots})");
+    } else {
+        println!("  WARN  no reference screenshots in .slopbane/refs/ (view real products, save shots there)");
+        if strict {
+            failed.push("reference screenshots");
+        }
+    }
+    if !failed.is_empty() {
+        println!("DESIGN GATE FAIL: missing {}", failed.join(", "));
+        return 2;
+    }
+    println!("DESIGN GATE PASS");
+    0
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(|s| s.as_str()) {
+        Some("apca") => exit(cmd_apca(&args[1..])),
+        Some("design-check") => exit(cmd_design_check(&args[1..])),
+        Some("design-gate") => exit(cmd_design_gate(&args[1..])),
+        _ => {}
+    }
     let has = |flag: &str| args.iter().any(|a| a == flag);
     if has("--version") {
         println!("slopbane {VERSION}");

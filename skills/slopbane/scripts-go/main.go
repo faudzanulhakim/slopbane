@@ -23,6 +23,7 @@ import (
 	"hash/fnv"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -632,8 +633,89 @@ type cacheFile struct {
 	Entries      map[string]cacheEntry `json:"entries"`
 }
 
+// apca subcommand (port of the Python APCA 0.98G + WCAG pair check).
+
+func hexRGB(h string) (int, int, int) {
+	h = strings.TrimPrefix(h, "#")
+	if len(h) == 3 {
+		h = string([]byte{h[0], h[0], h[1], h[1], h[2], h[2]})
+	}
+	if len(h) != 6 {
+		return 0, 0, 0
+	}
+	v := func(s string) int {
+		n, _ := strconv.ParseInt(s, 16, 32)
+		return int(n)
+	}
+	return v(h[0:2]), v(h[2:4]), v(h[4:6])
+}
+
+func lumHex(hexs string) float64 {
+	r, g, b := hexRGB(hexs)
+	f := func(v int) float64 {
+		c := float64(v) / 255.0
+		if c <= 0.03928 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b)
+}
+
+func apcaLc(fg, bg string) float64 {
+	y := func(hexs string) float64 {
+		r, g, b := hexRGB(hexs)
+		yy := math.Pow(float64(r)/255.0, 2.4)*0.2126729 + math.Pow(float64(g)/255.0, 2.4)*0.7151522 + math.Pow(float64(b)/255.0, 2.4)*0.0721750
+		if yy <= 0.022 {
+			yy += math.Pow(0.022-yy, 1.414)
+		}
+		return yy
+	}
+	txtY, bgY := y(fg), y(bg)
+	if math.Abs(bgY-txtY) < 0.0005 {
+		return 0
+	}
+	if bgY > txtY {
+		sapc := (math.Pow(bgY, 0.56) - math.Pow(txtY, 0.57)) * 1.14
+		if sapc < 0.1 {
+			return 0
+		}
+		return (sapc - 0.027) * 100
+	}
+	sapc := (math.Pow(bgY, 0.65) - math.Pow(txtY, 0.62)) * 1.14
+	if sapc > -0.1 {
+		return 0
+	}
+	return (sapc + 0.027) * 100
+}
+
+func cmdApca(args []string) int {
+	if len(args) < 2 {
+		fmt.Fprintln(os.Stderr, "usage: slopbane apca <#fg> <#bg>")
+		return 1
+	}
+	fg, bg := args[0], args[1]
+	la, lb := lumHex(fg), lumHex(bg)
+	ratio := (math.Max(la, lb) + 0.05) / (math.Min(la, lb) + 0.05)
+	lc := apcaLc(fg, bg)
+	verdict := "too low - do not ship text on this pair"
+	switch {
+	case math.Abs(lc) >= 75:
+		verdict = "body text OK"
+	case math.Abs(lc) >= 60:
+		verdict = "large text OK"
+	case math.Abs(lc) >= 45:
+		verdict = "UI components only"
+	}
+	fmt.Printf("%s on %s: WCAG %.1f:1, APCA Lc %.1f (%s)\n", fg, bg, ratio, lc, verdict)
+	return 0
+}
+
 func main() {
 	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "apca" {
+		os.Exit(cmdApca(args[1:]))
+	}
 	has := func(flag string) bool {
 		for _, a := range args {
 			if a == flag {

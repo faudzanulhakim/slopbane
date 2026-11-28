@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!-- slopbane-disable ai-gradient: the textarea sample below is a deliberate slop fixture for the demo -->
+<!-- slopbane-disable gradient-text: deliberate slop fixture in the demo sample -->
+<!-- slopbane-disable glow-shadow: deliberate slop fixture in the demo sample -->
+<!-- slopbane-disable lorem: deliberate slop fixture in the demo sample -->
+<!-- slopbane-disable placeholder-identity: deliberate slop fixture in the demo sample -->
+<!-- slopbane-disable overused-font: deliberate slop fixture in the demo sample -->
+<!-- slopbane-disable side-tab: deliberate slop fixture in the demo sample; the score divider is a structural black border in the hard-offset system -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta property="og:title" content="slopbane demo - paste code, get the slop score">
+<meta property="og:description" content="The 87-rule anti-slop detector compiled to WebAssembly. Runs 100% in your browser.">
+<meta property="og:image" content="https://raw.githubusercontent.com/faudzanulhakim/slopbane/main/docs/img/after-monitoring.png">
+<title>slopbane demo - paste code, get the slop score</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #111; font-family: Archivo, Helvetica, Arial, sans-serif; }
+  header { border-bottom: 3px solid #111; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .wm { font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: .02em; }
+  .wm span { background: #ffc700; border: 3px solid #111; padding: 2px 8px; box-shadow: 3px 3px 0 #111; }
+  .tag { font-size: 13px; font-weight: 700; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 34px; line-height: 1.05; text-transform: uppercase; margin: 8px 0 8px; }
+  .sub { font-size: 15px; line-height: 1.5; max-width: 640px; margin: 0 0 20px; }
+  .panel { border: 3px solid #111; box-shadow: 6px 6px 0 #111; padding: 16px; background: #fff; }
+  label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 220px; border: 3px solid #111; padding: 12px; font-family: "Space Mono", monospace; font-size: 13px; line-height: 1.5; resize: vertical; }
+  .row { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  input[type="text"] { border: 3px solid #111; padding: 10px 12px; font-size: 14px; font-weight: 700; width: 200px; }
+  button { background: #1f4fd6; color: #fff; border: 3px solid #111; box-shadow: 4px 4px 0 #111; padding: 12px 28px; font-size: 15px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
+  button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #111; }
+  button:disabled { background: #888; }
+  #status { font-size: 13px; font-weight: 700; }
+  #result { margin-top: 24px; display: none; }
+  .scorebar { display: flex; align-items: stretch; gap: 0; border: 3px solid #111; box-shadow: 6px 6px 0 #111; margin-bottom: 16px; }
+  .score-num { background: #ffc700; border-right: 3px solid #111; padding: 14px 20px; font-size: 40px; font-weight: 800; line-height: 1; }
+  .score-txt { padding: 12px 16px; font-size: 14px; line-height: 1.45; }
+  .score-txt b { text-transform: uppercase; }
+  .finding { border: 3px solid #111; padding: 10px 14px; margin-bottom: 10px; background: #fff; }
+  .finding .meta { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+  .sev-hard { background: #e03131; color: #fff; padding: 1px 6px; }
+  .sev-purpose { background: #1f4fd6; color: #fff; padding: 1px 6px; }
+  .sev-quality { background: #ffc700; padding: 1px 6px; }
+  .sev-advisory { background: #eee; padding: 1px 6px; }
+  .finding code { display: block; margin-top: 6px; font-family: "Space Mono", monospace; font-size: 12px; background: #f4f4f4; border: 2px solid #111; padding: 6px 8px; overflow-x: auto; white-space: pre; }
+  footer { border-top: 3px solid #111; padding: 16px 20px; font-size: 13px; font-weight: 700; }
+  @media (max-width: 640px) { h1 { font-size: 26px; } .score-num { font-size: 30px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wm">slop<span>bane</span></div>
+  <div class="tag">87 rules · runs 100% in your browser (WASM)</div>
+</header>
+<main>
+  <h1>Paste code. Get the slop score.</h1>
+  <p class="sub">The same deterministic detector that ships as a skill for 17 coding agents, compiled to WebAssembly. Nothing leaves this page. A finding is not a verdict: justify it in one line or change it.</p>
+  <div class="panel">
+    <label for="code">Your HTML / CSS / JS</label>
+    <textarea id="code" spellcheck="false">&lt;style&gt;
+.hero h1 { background: linear-gradient(90deg,#3b82f6,#ec4899); background-clip: text; font-family: Inter, sans-serif; }
+.card { backdrop-filter: blur(12px); border-left: 4px solid #8b5cf6; border-radius: 9999px; box-shadow: 0 0 24px #a855f7; }
+&lt;/style&gt;
+&lt;h1&gt;Welcome to our platform&lt;/h1&gt;
+&lt;p&gt;Lorem ipsum dolor sit amet. John Doe, john@example.com&lt;/p&gt;</textarea>
+    <div class="row">
+      <input type="text" id="fname" value="index.html" aria-label="file name">
+      <button id="scan" disabled>Loading detector…</button>
+      <span id="status"></span>
+    </div>
+  </div>
+  <section id="result" aria-live="polite">
+    <div class="scorebar">
+      <div class="score-num" id="scorenum">–</div>
+      <div class="score-txt" id="scoretxt"></div>
+    </div>
+    <div id="findings"></div>
+  </section>
+</main>
+<footer>slopbane - anti-slop skill for AI coding agents · <a href="https://github.com/faudzanulhakim/slopbane">github.com/faudzanulhakim/slopbane</a></footer>
+<script type="module">
+  import { loadSlopbane } from "../../skills/slopbane/scripts-rust/wasm/slopbane.js";
+  const btn = document.getElementById("scan");
+  const status = document.getElementById("status");
+  let sb = null;
+  try {
+    sb = await loadSlopbane("../../skills/slopbane/scripts-rust/wasm/slopbane.wasm");
+    btn.disabled = false;
+    btn.textContent = "Scan";
+  } catch (e) {
+    status.textContent = "detector failed to load: " + e.message;
+  }
+  btn.addEventListener("click", () => {
+    if (!sb) return;
+    const name = document.getElementById("fname").value || "index.html";
+    const text = document.getElementById("code").value;
+    const r = sb.scan(name, text);
+    const list = (r.results && r.results[0] && r.results[0].findings) || [];
+    document.getElementById("result").style.display = "block";
+    document.getElementById("scorenum").textContent = r.score;
+    document.getElementById("scoretxt").innerHTML =
+      "<b>Slop score " + r.score + "/100</b> · " + list.length + " finding(s) in " + name +
+      (r.score === 0 ? "<br>Clean. No rule fired." : "<br>Each finding names the rule that fired and the exact line.");
+    const box = document.getElementById("findings");
+    box.innerHTML = "";
+    for (const f of list) {
+      const d = document.createElement("div");
+      d.className = "finding";
+      const sev = document.createElement("span");
+      sev.className = "sev-" + f.severity;
+      sev.textContent = f.severity;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.append(sev, document.createTextNode(" " + f.rule + " · line " + f.line + " · " + f.category));
+      const msg = document.createElement("div");
+      msg.textContent = f.message;
+      const code = document.createElement("code");
+      code.textContent = f.snippet;
+      d.append(meta, msg, code);
+      box.append(d);
+    }
+  });
+</script>
+</body>
+</html>

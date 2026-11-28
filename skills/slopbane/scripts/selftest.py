@@ -409,6 +409,40 @@ def main():
         r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "mcp_server.py")],
                            input=mcp_in, capture_output=True, text=True, timeout=60)
         check("mcp_server answers initialize + tools/list", '"slopbane"' in r.stdout and "slopbane_detect" in r.stdout, r.stdout[:80])
+        rust_bin = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        go_bin = os.path.join(skill, "scripts-go", "bin", "slopbane")
+        if os.path.isfile(rust_bin):
+            r = run([rust_bin, "apca", "#000000", "#ffffff"])
+            check("rust apca subcommand Lc 106.0", "Lc 106.0" in r.stdout, r.stdout[:80])
+            r = run([rust_bin, "design-gate", dg])
+            check("rust design-gate matches python verdict", r.returncode == 2, r.stdout[:80])
+            r = run([rust_bin, "design-check", dr])
+            check("rust design-check runs", r.returncode in (0, 2) and "design check:" in r.stdout, r.stdout[:80])
+        if os.path.isfile(go_bin):
+            r = run([go_bin, "apca", "#767676", "#ffffff"])
+            check("go apca subcommand Lc 71.6", "Lc 71.6" in r.stdout, r.stdout[:80])
+        deep_bin = os.path.join(skill, "scripts-rust-deep", "bin", "slopbane-deep")
+        if os.path.isfile(deep_bin):
+            import struct as _st, zlib as _zl
+            def _chunk(t, d):
+                c = _st.pack(">I", len(d)) + t + d
+                return c + _st.pack(">I", _zl.crc32(t + d) & 0xffffffff)
+            _rows = b""
+            for _y in range(60):
+                _row = b""
+                for _x in range(80):
+                    _row += bytes([139, 92, 246]) if 20 < _x < 60 and 15 < _y < 45 else bytes([10, 10, 18])
+                _rows += b"\x00" + _row
+            _png = os.path.join(td, "glow.png")
+            open(_png, "wb").write(b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", _st.pack(">IIBBBBB", 80, 60, 8, 2, 0, 0, 0)) + _chunk(b"IDAT", _zl.compress(_rows)) + _chunk(b"IEND", b""))
+            _probe = os.path.join(td, "shotprobe")
+            os.makedirs(_probe, exist_ok=True)
+            open(os.path.join(_probe, "a.html"), "w").write("<html><body>x</body></html>")
+            rp = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), _probe, "--shot", _png])
+            rr = run([deep_bin, _probe, "--shot", _png])
+            check("rust deep --shot parity incl. GLOW CENTROID", "GLOW CENTROID" in rr.stdout and rp.stdout.splitlines()[1] == rr.stdout.splitlines()[1], rr.stdout[:100])
+        r = run([sys.executable, os.path.join(skill, "scripts", "fuzz_parity.py"), "--n", "6", "--seed", "1"])
+        check("fuzz parity harness: 4 implementations agree", r.returncode == 0 and "0 mismatch" in r.stdout, r.stdout[-100:])
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"), "--png", os.path.join(skill, "examples", "shot.png")]) if os.path.isfile(os.path.join(skill, "examples", "shot.png")) else run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py")])
         check("reference_analyze runs", r.returncode in (0, 1), r.stdout[:80])
         bounce_probe = os.path.join(td, "bounce.html")

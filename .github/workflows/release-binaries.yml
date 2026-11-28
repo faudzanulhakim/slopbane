@@ -1,0 +1,64 @@
+# Release binaries: build the Rust detector + deep scan for every
+# platform on tag push and attach them to the GitHub release.
+# (Go prebuilts for the same platforms ship in scripts-go/bin/.)
+name: release-binaries
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            suffix: linux-x86_64
+            ext: ""
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            suffix: macos-arm64
+            ext: ""
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            suffix: macos-x86_64
+            ext: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            suffix: windows-x86_64
+            ext: ".exe"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build detector
+        working-directory: skills/slopbane/scripts-rust
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Build deep scan
+        working-directory: skills/slopbane/scripts-rust-deep
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Stage artifacts
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp skills/slopbane/scripts-rust/target/${{ matrix.target }}/release/slopbane${{ matrix.ext }} dist/slopbane-${{ matrix.suffix }}${{ matrix.ext }}
+          cp skills/slopbane/scripts-rust-deep/target/${{ matrix.target }}/release/slopbane-deep${{ matrix.ext }} dist/slopbane-deep-${{ matrix.suffix }}${{ matrix.ext }}
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+      - name: Upload workflow artifacts
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: slopbane-${{ matrix.suffix }}
+          path: dist/*

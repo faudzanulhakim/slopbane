@@ -111,7 +111,7 @@ def check_file(path, text):
                 break
             prev = h
     for m in BTN_RULE.finditer(text):
-        body = m.group(2)
+        body = m.group(3)
         fs = FONTSZ.search(body)
         pad = PADV.search(body)
         if fs and pad:
