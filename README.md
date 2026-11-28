@@ -104,13 +104,27 @@ The skill also scans itself: its own `SKILL.md`, references, and scripts report 
 
 ## Before / after
 
-Three English test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. The first is deliberate slop (detector 100/100): gradient hero, glass cards, emoji icons, lorem copy, a placeholder testimonial. The other two were built under the full flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed - and score 0:
+Same product, built twice. The test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. **Before** is what an unguided model ships (detector 100/100): gradient hero, glass cards, emoji icons, lorem copy. **After** is the same product built under the full slopbane flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed (detector 0/100).
 
-![before: Nexora, a deliberate-slop landing page (detector 100/100)](docs/img/before-slop-sample.png)
+### Pair 1: Trailhead, a travel-gear shop
 
-![after: Watchtower, log and network monitoring built from viewed Grafana/Netdata references (detector 0)](docs/img/after-monitoring.png)
+Before (100/100):
 
-![after: Trailhead, commerce in clean neo-brutalism, hard-offset material family (detector 0)](docs/img/after-commerce.png)
+![before: Trailhead as generic AI slop - gradient, glass cards, emoji icons, lorem specs](docs/img/before-commerce.png)
+
+After (0/100):
+
+![after: Trailhead in clean neo-brutalism, hard-offset material family](docs/img/after-commerce.png)
+
+### Pair 2: Watchtower, log and network monitoring
+
+Before (100/100):
+
+![before: Watchtower as generic AI slop - glow tiles, gradient bars, emoji status](docs/img/before-monitoring.png)
+
+After (0/100):
+
+![after: Watchtower built from viewed Grafana/Netdata references - gauges, pressure charts, dense tables](docs/img/after-monitoring.png)
 
 ## Repository layout
 

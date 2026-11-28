@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trailhead - Elevate Your Adventure</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, Roboto, sans-serif; background: #0b0b14; color: #e5e7eb; }
+  .glow { position: fixed; width: 700px; height: 700px; border-radius: 9999px; background: radial-gradient(circle, rgba(139,92,246,.4), transparent 65%); top: -250px; right: -150px; pointer-events: none; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 18px 36px; position: relative; z-index: 2; }
+  .logo { font-weight: 800; font-size: 22px; background: linear-gradient(90deg,#8b5cf6,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  nav a { color: #c4b5fd; text-decoration: none; margin-left: 22px; font-size: 14px; }
+  .cartbtn { background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 11px 24px; font-weight: 700; box-shadow: 0 0 24px rgba(168,85,247,.55); cursor: pointer; }
+  .hero { text-align: center; padding: 70px 24px 40px; position: relative; z-index: 2; }
+  .hero h1 { font-size: 50px; line-height: 1.1; margin: 0 0 14px; background: linear-gradient(90deg,#818cf8,#e879f9,#f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { font-size: 17px; color: #a5b4fc; max-width: 600px; margin: 0 auto 28px; line-height: 1.6; }
+  .hero .btn { background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 14px 34px; font-weight: 700; font-size: 15px; box-shadow: 0 0 28px rgba(168,85,247,.6); cursor: pointer; animation: bounce 1.6s cubic-bezier(.68,-0.55,.27,1.55) infinite; }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .strip { display: flex; justify-content: center; gap: 36px; flex-wrap: wrap; padding: 18px; color: #c4b5fd; font-size: 14px; font-weight: 600; }
+  main { max-width: 1120px; margin: 0 auto; padding: 10px 24px 70px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 22px; }
+  .card { background: rgba(255,255,255,.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.12); border-left: 4px solid #8b5cf6; border-radius: 20px; padding: 24px; box-shadow: 0 0 30px rgba(139,92,246,.22); }
+  .icon { width: 50px; height: 50px; border-radius: 9999px; background: linear-gradient(135deg,#6366f1,#ec4899); display: flex; align-items: center; justify-content: center; font-size: 23px; margin-bottom: 14px; }
+  .name { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
+  .spec { color: #9ca3af; font-size: 13px; line-height: 1.6; margin-bottom: 14px; }
+  .price { font-size: 20px; font-weight: 800; background: linear-gradient(90deg,#818cf8,#f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .was { font-size: 13px; color: #6b7280; text-decoration: line-through; -webkit-text-fill-color: #6b7280; }
+  .add { margin-top: 14px; width: 100%; background: linear-gradient(90deg,#6366f1,#a855f7); color: #fff; border: 0; border-radius: 9999px; padding: 11px; font-weight: 700; cursor: pointer; }
+  footer { text-align: center; padding: 24px; color: #6b7280; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<header>
+  <div class="logo">Trailhead</div>
+  <nav><a href="#">Shop</a><a href="#">Collections</a><a href="#">About</a><button class="cartbtn">Cart (0) 🛒</button></nav>
+</header>
+<section class="hero">
+  <h1>Elevate Your Adventure to New Heights</h1>
+  <p>It's not just gear — it's a lifestyle. Leverage our seamless, cutting-edge collection to unlock limitless possibilities on every journey.</p>
+  <button class="btn">Shop Now →</button>
+</section>
+<div class="strip"><span>✅ Free Shipping</span><span>✅ Premium Quality</span><span>✅ 24/7 Support</span><span>✅ Easy Returns</span></div>
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+<footer>© 2026 Trailhead. All rights reserved. Made with ❤️ for explorers everywhere.</footer>
+<script>
+  // Initialize the seamless shopping experience
+  console.log("Trailhead store loaded successfully!");
+  const PRODUCTS = [
+    { name: "Ridgeline 40L Pack", icon: "🎒", spec: "Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor.", price: 148, was: 185 },
+    { name: "Dryline Stuff Sack Trio", icon: "👜", spec: "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi.", price: 34, was: 0 },
+    { name: "Sierra 2P Tent", icon: "⛺", spec: "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore.", price: 289, was: 340 },
+    { name: "Groundsheet HD", icon: "🧺", spec: "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.", price: 27, was: 0 },
+    { name: "Ember Pocket Stove", icon: "🔥", spec: "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium.", price: 46, was: 59 },
+    { name: "Titan Cook Set 0.9L", icon: "🍳", spec: "Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit.", price: 58, was: 0 },
+    { name: "Beam 400 Headlamp", icon: "🔦", spec: "Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet consectetur.", price: 39, was: 49 },
+    { name: "Lantern Mini 200", icon: "🏮", spec: "At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis.", price: 24, was: 0 },
+  ];
+  const grid = document.getElementById("grid");
+  for (const p of PRODUCTS) {
+    const d = document.createElement("div");
+    d.className = "card";
+    d.innerHTML = '<div class="icon">' + p.icon + '</div><div class="name">' + p.name + '</div><div class="spec">' + p.spec + '</div><div class="price">$' + p.price + (p.was ? ' <span class="was">$' + p.was + '</span>' : '') + '</div><button class="add">Add to Cart →</button>';
+    grid.append(d);
+  }
+  function checkout() { return null; }
+</script>
+</body>
+</html>
