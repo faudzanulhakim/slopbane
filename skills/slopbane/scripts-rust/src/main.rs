@@ -1064,7 +1064,19 @@ fn cmd_design_gate(args: &[String]) -> i32 {
     let vt_re = Regex::new(r"(?im)^##.*visual traits").unwrap();
     let ms_re = Regex::new(r"(?im)^##.*material system").unwrap();
     let tok_re = Regex::new(r"(?im)^##.*token").unwrap();
-    let checks: [(&str, bool); 5] = [
+    let section_body = |title: &str| -> String {
+        let re = Regex::new(&format!(r"(?ims)^##.*{title}.*?$(.*?)(?:^##|\z)")).unwrap();
+        re.captures(&text).and_then(|c| c.get(1)).map(|g| g.as_str().to_string()).unwrap_or_default()
+    };
+    let sig_body = section_body("signature decisions");
+    let sig_bullets = sig_body.lines().filter(|l| {
+        let t = l.trim_start();
+        (t.starts_with("- ") || t.starts_with("* ")) && t.len() > 2
+    }).count();
+    let seed_body = section_body("seed layout consequence");
+    let refskel_body = section_body("reference skeletons");
+    let refskel_re = Regex::new(r"(?m)^\s*[-*]\s*[\w .-]+:\s*\S+").unwrap();
+    let checks: [(&str, bool); 8] = [
         ("reference URLs (>=3)", url_re.find_iter(&text).count() >= 3),
         ("Visual traits section", vt_re.is_match(&text)),
         ("Material system section", ms_re.is_match(&text)),
@@ -1072,6 +1084,9 @@ fn cmd_design_gate(args: &[String]) -> i32 {
             ["taken", "developed", "refused"].iter().all(|w| lower.contains(w))
                 || ["diambil", "dikembangkan", "ditolak"].iter().all(|w| lower.contains(w))),
         ("tokens table", tok_re.is_match(&text) || (text.matches('#').count() >= 6 && text.contains('|'))),
+        ("Signature decisions (>=3)", sig_bullets >= 3),
+        ("Seed layout consequence", seed_body.lines().any(|l| !l.trim().is_empty())),
+        ("Reference skeletons", refskel_re.is_match(&refskel_body)),
     ];
     let mut failed: Vec<&str> = Vec::new();
     for (name, ok) in &checks {

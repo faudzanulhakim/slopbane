@@ -30,14 +30,15 @@ Use several source kinds, not one search. Each kind answers a different question
 3. Record the extraction in DESIGN.md under "Category references": reference name, what was taken (grammar), what was NOT taken (their look, their brand). References set the craft bar and the grammar, never the clothes. Never clone a named product's overall look unless the user explicitly asks.
 4. Run the seed round after, with the category grammar as a constraint: challengers supply form and surface language; the category supplies layout plus density plus semantics. For Operate surfaces, reject any direction that breaks the five-second rule (the top of the screen must answer the surface's main question).
 
-## The category-first rule (Operate surfaces)
+## The category rule (Operate surfaces, softened 2026-11-28)
 
-Grammar is not only layout order. It includes the visual system operators expect: theme (dark or light) plus density plus type class plus chart types plus panel anatomy. On Operate surfaces the category visual grammar outranks the seed world:
+Convergence audit finding: when the category decided theme, density, type class, chart types AND panel anatomy, builds landed on the category centroid by construction (a finance dashboard that was Mercury's skeleton in different colors). The category now decides less, and the layout must diverge:
 
-- The category decides: theme darkness / density / type class (sans for consoles, never display serif) / chart and panel types / status semantics / table anatomy.
-- The seed world supplies only naming plus label style, one accent hue, and micro-details (a tick style, a label format). It never supplies the ground or the type class or the density when those fight the category.
-- Generate color with `palette.py --category-first --surface <surface>`: ground, surface, ink, muted and line come from the category profile; the world supplies the accent only.
-- A direction whose screenshot could not be mistaken for the category's real tools is rejected before code. Field lesson (2026-11-27): a monitoring page built on cream apothecary paper with serif headings passed every detector and still read as wrong, because real consoles are dark and dense and sans and chart-first. The world was a costume; the category is the usability.
+- The category decides: data semantics / status meaning / table anatomy / density floor / type class (sans for consoles, never display serif). Operators must read the surface in five seconds; that part is usability, not taste.
+- The shell and layout skeleton must diverge from the flagship reference. Record each reference's region order in DESIGN.md (Reference skeletons) and run `scripts/skeleton_gate.py --check`: 70%+ skeleton similarity to a reference or a previous build fails. Same region order in new colors is a clone, not a design.
+- The seed world must produce at least one layout consequence (Seed layout consequence in DESIGN.md): a region order change, a panel anatomy change, a data treatment that reshapes a panel. Naming and figures alone do not count.
+- Generate color with `palette.py --category-first --surface <surface>` as a starting point; the world and the direction pick may move the accent and one surface.
+- A direction whose screenshot could not be operated by the category's users in five seconds is rejected before code. Field lesson (2026-11-27): a monitoring page built on cream apothecary paper with serif headings passed every detector and still read as wrong, because real consoles are dark and dense and sans and chart-first. The world was a costume; the category is the usability. The opposite failure (2026-11-28): a finance page that copied the flagship's skeleton exactly and read as generated. Usability from the category, layout from the direction.
 
 ## Category visual profiles (researched 2026-11-27)
 

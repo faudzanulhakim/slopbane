@@ -368,9 +368,37 @@ def main():
         dg = os.path.join(td, "dgprobe")
         os.makedirs(os.path.join(dg, ".slopbane", "refs"), exist_ok=True)
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
-            f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n")
+            f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
+                    "## Signature decisions\n- one\n- two\n- three\n"
+                    "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
+                    "## Reference skeletons\n- refa: sidebar hero panel table\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
         check("design_gate passes a complete DESIGN.md", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
+        sk_env = dict(os.environ, SLOPBANE_SKELETON_REGISTRY=os.path.join(td, "skel.json"))
+        def run_env(cmd):
+            return subprocess.run(cmd, capture_output=True, text=True, env=sk_env)
+        sk1 = os.path.join(td, "skclone")
+        os.makedirs(sk1, exist_ok=True)
+        with open(os.path.join(sk1, "index.html"), "w") as f:
+            f.write('<html><body><aside></aside><main><section class="hero"></section>'
+                    '<div class="chart"></div><div class="accounts"></div><div class="actions"></div>'
+                    '<section class="panel"></section><table></table></main></body></html>')
+        r = run_env([sys.executable, os.path.join(skill, "scripts", "skeleton_gate.py"), "--register", sk1])
+        sk2 = os.path.join(td, "skclone2")
+        os.makedirs(sk2, exist_ok=True)
+        with open(os.path.join(sk2, "index.html"), "w") as f:
+            f.write('<html><body><aside></aside><main><section class="hero"></section>'
+                    '<div class="chart"></div><div class="accounts"></div><div class="actions"></div>'
+                    '<section class="panel"></section><table></table></main></body></html>')
+        r = run_env([sys.executable, os.path.join(skill, "scripts", "skeleton_gate.py"), "--check", sk2])
+        check("skeleton gate fails a cloned layout", r.returncode == 2 and "FAIL" in r.stdout, r.stdout[:120])
+        sk3 = os.path.join(td, "skdiv")
+        os.makedirs(sk3, exist_ok=True)
+        with open(os.path.join(sk3, "index.html"), "w") as f:
+            f.write('<html><body><header></header><main><form></form><article></article>'
+                    '<ul class="list"></ul><div class="grid"></div></main><footer></footer></body></html>')
+        r = run_env([sys.executable, os.path.join(skill, "scripts", "skeleton_gate.py"), "--check", sk3])
+        check("skeleton gate passes a divergent layout", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:120])
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\nthin record\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])

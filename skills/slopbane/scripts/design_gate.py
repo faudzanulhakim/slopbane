@@ -9,6 +9,12 @@ the gate when the record is missing its load-bearing sections:
   - a Visual traits section (from actually viewed screenshots/demos)
   - a Material system section (depth/edge/geometry/surface/type)
   - taken / developed / refused record
+  - Signature decisions: at least 3 screenshot-visible decisions that
+    appear in no reference (identity presence, not just absence of tells)
+  - Seed layout consequence: how the seed world changed the layout
+    itself, not only labels or figures
+  - Reference skeletons: region order of each viewed reference, so the
+    skeleton gate can measure layout divergence
   - reference screenshots present in .slopbane/refs/ (warn if absent)
 
 Usage: design_gate.py <project> [--strict]
@@ -20,12 +26,36 @@ import os
 import re
 import sys
 
+def section_body(text, title_rx):
+    m = re.search(r"^##.*" + title_rx + r".*?$(.*?)(?=^##|\Z)", text, re.I | re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def signature_ok(text):
+    body = section_body(text, r"signature decisions")
+    bullets = [ln for ln in body.splitlines() if re.match(r"\s*[-*]\s+\S", ln)]
+    return len(bullets) >= 3
+
+
+def seed_layout_ok(text):
+    body = section_body(text, r"seed layout consequence")
+    return len([ln for ln in body.splitlines() if ln.strip()]) >= 1
+
+
+def ref_skeletons_ok(text):
+    body = section_body(text, r"reference skeletons")
+    return bool(re.search(r"^\s*[-*]\s*[\w .-]+:\s*\S+", body, re.M))
+
+
 CHECKS = [
     ("reference URLs (>=3)", lambda t: len(re.findall(r"https?://[^\s)]+", t)) >= 3),
     ("Visual traits section", lambda t: bool(re.search(r"^##.*visual traits", t, re.I | re.M))),
     ("Material system section", lambda t: bool(re.search(r"^##.*material system", t, re.I | re.M))),
     ("taken/developed/refused record", lambda t: all(w in t.lower() for w in ("taken", "developed", "refused")) or all(w in t.lower() for w in ("diambil", "dikembangkan", "ditolak"))),
     ("tokens table", lambda t: bool(re.search(r"^##.*token", t, re.I | re.M)) or t.count("#") >= 6 and "|" in t),
+    ("Signature decisions (>=3)", signature_ok),
+    ("Seed layout consequence", seed_layout_ok),
+    ("Reference skeletons", ref_skeletons_ok),
 ]
 
 
