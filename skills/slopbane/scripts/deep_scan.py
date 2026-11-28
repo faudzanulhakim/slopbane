@@ -780,12 +780,15 @@ def analyze_shot(path):
             continue
         sat = (mx - mn) / mx
         light = mx / 15
-        if sat > 0.85 and 0.45 <= light <= 1.0:
+        # Flat neon surfaces only: electric brightness in one concentrated
+        # bucket. Scattered photo pixels and deep brand colors are content,
+        # not neon chrome (field lesson: photo-led commerce, 2026-11-28).
+        if sat > 0.85 and light >= 0.8 and c / total > 0.01:
             neon += c
     neon_share = neon / total
     if neon_share > 0.02:
         score += 15
-        findings.append(f"shot: {neon_share:.0%} neon-saturated pixels in the render - saturation doing identity's job")
+        findings.append(f"shot: {neon_share:.0%} flat neon-saturated surface in the render - saturation doing identity's job")
     return clamp(score), findings, {"unique_buckets": unique_buckets,
                                      "dominant_share": round(dominant_share, 3),
                                      "gray_share": round(gray_share, 3),
