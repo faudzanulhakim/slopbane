@@ -26,6 +26,7 @@ BTN_RULE = re.compile(r"([^{}]*\b(button|\.btn|input|select|textarea)[^{}]*)\{([
 COLOR = re.compile(r"(?<![-\w])color\s*:\s*(#[0-9a-fA-F]{6})")
 BG = re.compile(r"background(?:-color)?\s*:\s*(#[0-9a-fA-F]{6})")
 FONTSZ = re.compile(r"font-size\s*:\s*([\d.]+)px")
+CLAMPMAX = re.compile(r"font-size\s*:\s*clamp\([^)]*?([\d.]+)px\s*\)")
 PADV = re.compile(r"padding\s*:\s*([\d.]+)px(?:\s+[\d.]+px)?")
 
 
@@ -61,8 +62,10 @@ def check_file(path, text):
         lh = LINEH.search(body)
         if lh and float(lh.group(1)) < 1.35:
             fs = FONTSZ.search(body)
+            cm = CLAMPMAX.search(body)
+            big = (fs and float(fs.group(1)) >= 24) or (cm and float(cm.group(1)) >= 24)
             is_heading = bool(re.search(r"\bh[1-6]\b", selector))
-            if not is_heading and (not fs or float(fs.group(1)) < 24):
+            if not is_heading and not big:
                 out.append((line_of(block.start()), "line-height-tight", f"line-height {lh.group(1)} under 1.35"))
         if UPPER.search(body) and not TRACKING.search(body):
             out.append((line_of(block.start()), "uppercase-no-tracking", "uppercase text without letter-spacing"))

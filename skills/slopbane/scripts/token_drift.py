@@ -16,6 +16,11 @@ import re
 import sys
 
 HEX = re.compile(r"#[0-9a-fA-F]{6}\b")
+OKLCH = re.compile(r"oklch\([^)]+\)")
+
+
+def norm_oklch(s):
+    return re.sub(r"\s+", "", s.lower())
 SIZE = re.compile(r"font-size\s*:\s*(\d+(?:\.\d+)?px)")
 EXTS = (".css", ".scss", ".html", ".jsx", ".tsx", ".vue", ".svelte")
 
@@ -30,10 +35,10 @@ def main():
         print(f"token drift: no {args.design} in project; scaffold one with mode.py init")
         return 1
     dtext = open(design, encoding="utf-8", errors="replace").read()
-    tokens = {h.lower() for h in HEX.findall(dtext)}
+    tokens = {h.lower() for h in HEX.findall(dtext)} | {norm_oklch(o) for o in OKLCH.findall(dtext)}
     sizes = {s for s in SIZE.findall(dtext)}
     if not tokens:
-        print("token drift: DESIGN.md lists no hex tokens; fill the token table first")
+        print("token drift: DESIGN.md lists no color tokens; fill the token table first")
         return 1
     drift = collections.Counter()
     size_drift = collections.Counter()
@@ -52,6 +57,9 @@ def main():
             for h in HEX.findall(text):
                 if h.lower() not in tokens:
                     drift[h.lower()] += 1
+            for o in OKLCH.findall(text):
+                if norm_oklch(o) not in tokens:
+                    drift[norm_oklch(o)] += 1
             if sizes:
                 for s in SIZE.findall(text):
                     if s not in sizes:
