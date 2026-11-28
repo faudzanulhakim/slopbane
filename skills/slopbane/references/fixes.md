@@ -81,6 +81,9 @@ A finding is not done when it is understood. It is done when the code changed or
 - **emoji-comment**: remove the emoji. A comment earns its place with a reason, not decoration.
 - **placeholder-identity**: replace with the real name, company and domain from PRODUCT.md, or label the data as sample where users can see it. Placeholder people ship nowhere.
 - **stock-icon-lib**: draw one icon family for this product (24x24 grid, one stroke weight, objects from the product world, per `references/assets.md`). A library may stay only as an internal-tool exception, subset and restyled, never as the identity.
+- **buzzword-comment**: rewrite the comment to name the concrete constraint or behavior. Words like leverage, robust, seamless, utilize and streamline in a comment say nothing a teammate can act on.
+- **print-banner**: delete the decorative print banner. Startup output states the version, the port and the ready state in plain lines, or goes through the project logger.
+- **stub-implementation**: implement the function, or delete it and its callers. A body that only returns null, raises NotImplemented or prints TODO is a promise the code does not keep; if the work is genuinely deferred, track it as a task outside the shipped code.
 
 ## Deep scan subscores
 
