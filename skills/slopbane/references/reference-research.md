@@ -24,6 +24,12 @@ Field lesson (2026-11-28): builds that skip internet research converge on the bu
 - **tool/app**: "<task> app UI", component.gallery for component behavior. Extract: core task flow, empty states, keyboard model.
 - **docs**: leading docs sites (Stripe, MDN, framework docs). Extract: nav/search/code-block grammar.
 
+## Named gallery sources (checked 2026-11-28)
+
+- **devault.design** - library of complete published DESIGN.md documents with token sets (palette hex + CSS vars, WCAG contrast tables, type scale, spacing, components, do/don't, signature element, layout notes), across web and mobile designs incl. commerce. Use: extract grammar and token candidates for the token table. Never adopt one wholesale: a published design system copied intact is convergence with extra steps, and the skeleton gate cannot see token-level cloning. Record what was taken/developed/refused like any reference.
+- **inspora.design** - curated archive of recent visual design (best design posts from X, refreshed daily), filtered by discipline (web, branding, product, motion, 3D, print) plus a Websites section with category/theme/color filters. Use: visual range on Persuade surfaces and direction-card material. It is a moodboard feed, not product grammar: entries are shots, so pair it with live-product references for Operate surfaces.
+- **saaspo.com** - hand-curated SaaS website gallery filtered by page type (landing, pricing, product, integrations, changelog...), industry (~80 verticals) and stack. Use: survey how many products solve one page type before designing it (pricing pages especially). Screenshots only - no tokens, fonts or code - and Cloudflare challenges automated fetching, so browse it in the browser and record structure notes by eye; do not scrape it.
+
 ## What counts as done
 
 DESIGN.md contains: the 3-5 references with URLs, the visual traits from actually viewed screenshots/demos, the extracted grammar per reference, the shared-grammar list, your identity decisions (palette/type/signature) with the seed world as surface language only, and the taken/developed/refused record. No URLs in DESIGN.md = research was not done = direction round incomplete. The gate report names the references and the reference-distance result.
