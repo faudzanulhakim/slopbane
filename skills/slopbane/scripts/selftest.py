@@ -356,6 +356,17 @@ def main():
         check("autofix applies mechanical fixes",
               "Here's the thing" not in fixed_text and "—" not in fixed_text and "→" not in fixed_text,
               fixed_text[:100])
+        comp_probe = os.path.join(td, "comp.html")
+        with open(comp_probe, "w") as f:
+            f.write('<div role="dialog"><button><svg></svg></button><input type="text"></div>')
+        r = run([sys.executable, os.path.join(skill, "scripts", "component_lint.py"), comp_probe])
+        check("component lint flags behavior gaps", r.returncode == 2 and "modal-no-esc" in r.stdout, r.stdout[:120])
+        r = run([sys.executable, os.path.join(skill, "scripts", "convergence.py"), "--check", td])
+        check("convergence check runs", r.returncode in (0, 2), r.stdout[:120])
+        mode_proj = os.path.join(td, "modeproj")
+        os.makedirs(mode_proj)
+        r = run([sys.executable, os.path.join(skill, "scripts", "mode.py"), "init", mode_proj])
+        check("mode init scaffolds DESIGN.md", os.path.isfile(os.path.join(mode_proj, "DESIGN.md")), r.stdout[:120])
         gate_proj = os.path.join(td, "gateproj")
         os.makedirs(gate_proj)
         r = run([sys.executable, os.path.join(skill, "scripts", "gate_install.py"), gate_proj, "--baseline"])

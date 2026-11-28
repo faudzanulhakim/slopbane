@@ -755,9 +755,23 @@ def analyze_shot(path):
     if gray_share > 0.75:
         score += 15
         findings.append(f"shot: {gray_share:.0%} near-gray pixels - the washed-out generated look, no committed color")
+    neon = 0
+    for (r, g, b), c in counts.items():
+        mx, mn = max(r, g, b), min(r, g, b)
+        if mx == 0:
+            continue
+        sat = (mx - mn) / mx
+        light = mx / 15
+        if sat > 0.85 and 0.45 <= light <= 1.0:
+            neon += c
+    neon_share = neon / total
+    if neon_share > 0.02:
+        score += 15
+        findings.append(f"shot: {neon_share:.0%} neon-saturated pixels in the render - saturation doing identity's job")
     return clamp(score), findings, {"unique_buckets": unique_buckets,
                                      "dominant_share": round(dominant_share, 3),
-                                     "gray_share": round(gray_share, 3)}
+                                     "gray_share": round(gray_share, 3),
+                                     "neon_share": round(neon_share, 3)}
 
 
 # Main

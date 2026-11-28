@@ -197,6 +197,32 @@ def cmd_init(args):
         "history": [{"phase": "START", "mode": "start", "at": now()}],
     }
     save(project, state)
+    design = os.path.join(project, "DESIGN.md")
+    if not os.path.exists(design):
+        sheet = ""
+        try:
+            import subprocess as _sp
+            out = _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "character_sheet.py"),
+                           "--project", state["project"], "--kind", args.kind or "software"],
+                          capture_output=True, text=True, timeout=10)
+            sheet = out.stdout.strip()
+        except Exception:
+            sheet = ""
+        with open(design, "w", encoding="utf-8") as f:
+            f.write(f"# DESIGN: {state['project']}\n\n"
+                    "## Surface\n- Kind: (landing / dashboard / commerce / docs / tool)\n"
+                    "- Mode: (Persuade / Operate / Read / Experience)\n"
+                    "- Category grammar references: (3-5 real references + extracted grammar)\n\n"
+                    "## Character sheet\n" + (sheet + "\n" if sheet else
+                    "- Temperament:\n- Material:\n- Motion temperament:\n- Signature move:\n- Forbidden moves:\n") +
+                    "\n## Identity layer (freshness)\n- Signature data treatment:\n"
+                    "- Material decision + reason:\n- Motion signature:\n\n"
+                    "## Tokens\n| Role | Value | Job |\n|---|---|---|\n"
+                    "| ground | | |\n| surface | | |\n| ink | | |\n| accent | | |\n\n"
+                    "## Type\n- Pairing + one-line reason:\n- Ladder (max 7 steps):\n\n"
+                    "## Flow map (existing projects)\n- Screens, order, primary path, states:\n\n"
+                    "## Decisions log\n- (date) decision + reason; deviations from spec are recorded here, never silent.\n")
+        print(f"DESIGN.md scaffolded: {design}")
     print(f"session created: {state_path(project)}")
     print("phase START, mode start (The Doorman)")
     print(f"entry: {character_of('start')[1]}")

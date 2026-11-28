@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+// Real-browser gate: loads the page in headless Chromium at four widths
+// and checks what a screenshot cannot show: console errors, horizontal
+// overflow, broken images, dead controls. Optionally captures
+// screenshots for regression diffing (scripts/shot_diff.py).
+//
+// Usage:
+//   node browser_gate.mjs <url-or-file> [--shots <dir>] [--widths 1440,1024,768,390]
+// Exit 0 clean, 2 findings, 1 infra error (no Chromium found).
+// Chromium discovery: $CHROME_BIN, puppeteer/playwright caches, system paths.
+// Install one with: npx @puppeteer/browsers install chrome-headless-shell
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+
+const WIDTHS = [1440, 1024, 768, 390];
+const HEIGHT = 900;
+
+function findChrome() {
+  if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
+  const roots = [
+    join(homedir(), "workspace/tools/browsers"),
+    join(homedir(), ".cache/puppeteer"),
+    join(homedir(), ".cache/ms-playwright"),
+  ];
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    const stack = [root];
+    while (stack.length) {
+      const d = stack.pop();
+      let entries = [];
+      try { entries = readdirSync(d, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        const p = join(d, e.name);
+        if (e.isDirectory()) stack.push(p);
+        else if (e.name === "chrome-headless-shell" || e.name === "chrome" || e.name === "chromium") return p;
+      }
+    }
+  }
+  for (const p of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
+    if (existsSync(p)) return p;
+  }
+  return null;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+  const args = process.argv.slice(2);
+  const target = args.find((a) => !a.startsWith("--"));
+  const shotsIdx = args.indexOf("--shots");
+  const shotsDir = shotsIdx >= 0 ? args[shotsIdx + 1] : null;
+  const widthsIdx = args.indexOf("--widths");
+  const widths = widthsIdx >= 0 ? args[widthsIdx + 1].split(",").map(Number) : WIDTHS;
+  if (!target) { console.error("usage: browser_gate.mjs <url-or-file> [--shots <dir>] [--widths a,b,c]"); process.exit(1); }
+  const url = target.startsWith("http") || target.startsWith("file://") ? target : "file://" + (target.startsWith("/") ? target : join(process.cwd(), target));
+  const chrome = findChrome();
+  if (!chrome) {
+    console.error("browser_gate: no Chromium found. Install: npx @puppeteer/browsers install chrome-headless-shell, or set CHROME_BIN.");
+    process.exit(1);
+  }
+  const port = 9333;
+  const proc = spawn(chrome, [
+    "--headless", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${port}`,
+    "--remote-debugging-address=127.0.0.1", "about:blank",
+  ], { stdio: "ignore" });
+  const findings = [];
+  try {
+    let version = null;
+    for (let i = 0; i < 50; i++) {
+      try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; }
+      catch { await sleep(200); }
+    }
+    if (!version) throw new Error("chromium did not start");
+    const ws = new WebSocket(version.webSocketDebuggerUrl);
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+    let id = 0;
+    const pending = new Map();
+    const events = [];
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+      else if (msg.method) events.push(msg);
+    };
+    const send = (method, params = {}, sessionId) => new Promise((res) => {
+      const mid = ++id;
+      pending.set(mid, res);
+      ws.send(JSON.stringify({ id: mid, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+    const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
+    const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
+    const S = (method, params) => send(method, params, sessionId);
+    await S("Page.enable");
+    await S("Runtime.enable");
+    await S("Log.enable");
+    if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+    for (const w of widths) {
+      events.length = 0;
+      await S("Emulation.setDeviceMetricsOverride", { width: w, height: HEIGHT, deviceScaleFactor: 1, mobile: w < 500 });
+      await S("Page.navigate", { url });
+      await sleep(1800);
+      const errs = events.filter((e) =>
+        (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") ||
+        (e.method === "Log.entryAdded" && e.params.entry.level === "error") ||
+        e.method === "Runtime.exceptionThrown");
+      for (const e of errs.slice(0, 5)) {
+        const text = e.params.entry?.text || e.params.exceptionDetails?.text || "console error";
+        findings.push(`[${w}px] console error: ${String(text).slice(0, 140)}`);
+      }
+      const probe = await S("Runtime.evaluate", {
+        expression: `(() => {
+          const de = document.scrollingElement;
+          const overflow = de.scrollWidth > de.clientWidth + 1;
+          const offenders = [];
+          if (overflow) {
+            for (const el of document.querySelectorAll("*")) {
+              const r = el.getBoundingClientRect();
+              if (r.right > de.clientWidth + 1 && r.width > 0) offenders.push(el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.split(" ")[0] : ""));
+              if (offenders.length >= 3) break;
+            }
+          }
+          const broken = [...document.images].filter(i => i.complete && i.naturalWidth === 0).map(i => i.src.slice(-60));
+          const dead = [...document.querySelectorAll("a")].filter(a => ["#", "", "javascript:void(0)"].includes(a.getAttribute("href") || "")).length;
+          return JSON.stringify({ overflow, offenders, broken, dead });
+        })()`,
+        returnByValue: true,
+      });
+      const r = JSON.parse(probe.result?.result?.value || "{}");
+      if (r.overflow) findings.push(`[${w}px] horizontal overflow (${(r.offenders || []).join(", ") || "unknown element"})`);
+      for (const b of (r.broken || []).slice(0, 3)) findings.push(`[${w}px] broken image: ${b}`);
+      if (r.dead > 0) findings.push(`[${w}px] ${r.dead} dead link(s) (href="#" or empty)`);
+      if (shotsDir) {
+        const shot = await S("Page.captureScreenshot", { format: "png" });
+        if (shot.result?.data) writeFileSync(join(shotsDir, `shot-${w}.png`), Buffer.from(shot.result.data, "base64"));
+      }
+    }
+    ws.close();
+  } finally {
+    proc.kill("SIGKILL");
+  }
+  if (findings.length === 0) {
+    console.log(`browser gate: clean at ${widths.join("/")}px (no console errors, no overflow, no broken images, no dead links)`);
+    process.exit(0);
+  }
+  console.log("browser gate findings:");
+  for (const f of findings) console.log("  " + f);
+  process.exit(2);
+}
+
+main().catch((e) => { console.error("browser_gate infra error:", e.message); process.exit(1); });

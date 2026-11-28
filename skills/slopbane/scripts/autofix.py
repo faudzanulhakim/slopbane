@@ -10,6 +10,11 @@ Fixes applied (each reported, never silent):
   arrow-link       -> arrow stripped from link text
   emoji-bullet     -> emoji bullet stripped from list items
   tiny-text        -> font-size under 12px bumped to 12px (px only)
+  side-tab         -> colored left-border stripe classes removed
+  gradient-text    -> bg-clip-text/text-transparent/gradient classes removed
+  pill-everything  -> rounded-full on non-interactive elements -> rounded-md
+  buzzword         -> REPORT ONLY: listed with line numbers; a person
+                      writes the specific claim (never auto-rewritten)
   scaffold-title   -> NOT fixed (needs the real title; reported only)
 
 Usage:
@@ -33,6 +38,10 @@ ARROW_LINK = re.compile(r"(>[^<]{2,40}?)\s*(→|➜|⟶)\s*(</a>)")
 EMOJI_BULLET = re.compile(r"(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)\s*")
 TINY = re.compile(r"(font-size\s*:\s*)([0-9]|1[01])(\.\d+)?px")
 EMDASH = re.compile(r"\s*—\s*")
+SIDE_TAB = re.compile(r"\s*\bborder-l-(2|4|8)\b|\s*\bborder-l-[a-z]+-\d+\b")
+GRAD_TEXT = re.compile(r"\s*\b(bg-clip-text|text-transparent|bg-gradient-to-[a-z]+|from-[a-z]+-\d+|via-[a-z]+-\d+|to-[a-z]+-\d+)\b")
+PILL = re.compile(r"(<(div|section|article|li|span|p)[^>]*class=\"[^\"]*?)\brounded-full\b")
+BUZZ = re.compile(r"\b(seamless|revolutionary|cutting-edge|game-changer|supercharge|unlock|elevate|empower|effortless|ultimate|powerful|intelligent|delve|leverage|robust|streamline|transformative|holistic|world-class|state-of-the-art|synergy|reimagine|unleash|harness|turbocharge)\b", re.IGNORECASE)
 
 
 def fix_emdash(text):
@@ -65,7 +74,13 @@ def fix_file(path, write):
         ("arrow-link", lambda t: ARROW_LINK.sub(r"\1\3", t)),
         ("emoji-bullet", lambda t: EMOJI_BULLET.sub(lambda m: m.group(1), t)),
         ("tiny-text", lambda t: TINY.sub(r"\g<1>12px", t)),
+        ("side-tab", lambda t: SIDE_TAB.sub("", t)),
+        ("gradient-text", lambda t: GRAD_TEXT.sub("", t)),
+        ("pill-everything", lambda t: PILL.sub(r"\1rounded-md", t)),
     ]
+    buzz_lines = [i + 1 for i, line in enumerate(text.splitlines()) if BUZZ.search(line)]
+    if buzz_lines:
+        fixes.append(f"buzzword (report only, lines {','.join(map(str, buzz_lines[:5]))})")
     for rule, fn in steps:
         new = fn(text)
         if new != text:
