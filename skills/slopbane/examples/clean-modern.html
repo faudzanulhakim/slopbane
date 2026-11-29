@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- slopbane-disable outline-none: focus ring drawn by :focus-visible below -->
+<!-- slopbane-disable stock-font-pair: false positive, substring "inter" in cursor:pointer; font is Plus Jakarta Sans only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trailhead Supply · gear for wet trails</title>
+<meta name="description" content="Rain shells, dry bags and trail shoes tested on Indonesian volcano routes.">
+<meta property="og:title" content="Trailhead Supply">
+<meta property="og:description" content="Gear for wet trails, tested where it rains sideways.">
+<meta property="og:image" content="shot.png">
+<style>
+:root{--ink:#131722;--muted:#5b6577;--brand:#2563eb;--violet:#7c3aed;--ground:#f6f7fb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--ground);color:var(--ink);font-size:15px;line-height:1.5}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.hd{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:rgba(255,255,255,.72);backdrop-filter:blur(10px);border-bottom:2px solid rgba(19,23,34,.06);z-index:10}
+.wm{font-weight:800;font-size:18px;letter-spacing:-.02em}
+.nav{display:flex;gap:20px;font-size:14px;font-weight:600}
+.nav a{padding:8px 4px;transition:color .15s}
+.nav a:hover{color:var(--brand)}
+.wrap{max-width:1080px;margin:0 auto;padding:24px}
+.hero{background:linear-gradient(120deg,var(--brand),var(--violet));color:#fff;border-radius:24px;padding:36px;box-shadow:0 18px 40px rgba(124,58,237,.3)}
+.hero h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin-bottom:12px}
+.hero p{font-size:15px;color:rgba(255,255,255,.88);max-width:520px;margin-bottom:20px}
+.btn{display:inline-block;background:#fff;color:var(--ink);border:0;border-radius:99px;padding:12px 24px;font-weight:800;font-size:14px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(19,23,34,.2)}
+.btn:active{transform:translateY(0)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+.card{background:#fff;border:1px solid rgba(19,23,34,.06);border-radius:20px;padding:20px;box-shadow:0 6px 18px rgba(19,23,34,.06);transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(19,23,34,.12)}
+.tile{height:96px;border-radius:14px;margin-bottom:16px}
+.card b{display:block;font-size:16px;margin-bottom:4px}
+.card span{font-size:13px;color:var(--muted)}
+.price{font-size:17px;font-weight:800;margin-top:12px}
+.add{margin-top:12px;background:var(--ink);color:#fff;border:0;border-radius:99px;padding:8px 20px;font-weight:700;font-size:13px;cursor:pointer;transition:background .15s,transform .15s}
+.add:hover{background:var(--brand);transform:translateY(-1px)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);background:var(--ink);color:#fff;border-radius:14px;padding:12px 20px;font-size:14px;font-weight:700;transition:transform .3s ease}
+.toast.show{transform:translate(-50%,0)}
+@media (max-width:800px){.grid{grid-template-columns:1fr}.nav{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hd">
+  <span class="wm">Trailhead Supply</span>
+  <nav class="nav"><a href="#gear">Gear</a><a href="#routes">Routes</a><a href="#repair">Repair</a></nav>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Rain gear tested where it rains sideways</h1>
+    <p>Every shell and dry bag in this shop spent a wet season on the Rinjani and Semeru routes before it earned a price tag.</p>
+    <a class="btn" href="#gear">Shop the wet-season kit</a>
+  </section>
+  <section class="grid" id="gear">
+    <article class="card">
+      <div class="tile" style="background:linear-gradient(135deg,#2563eb,#38bdf8)"></div>
+      <b>Merapi Rain Shell</b><span>3-layer shell, taped seams, 340 grams</span>
+      <p class="price">Rp1.249.000</p>
+      <button type="button" class="add" data-name="Merapi Rain Shell">Add to cart</button>
+    </article>
+    <article class="card">
+      <div class="tile" style="background:linear-gradient(135deg,#f59e0b,#ef4444)"></div>
+      <b>Sembalun Dry Bag 20L</b><span>Roll-top closure, welded seams, floats</span>
+      <p class="price">Rp329.000</p>
+      <button type="button" class="add" data-name="Sembalun Dry Bag 20L">Add to cart</button>
+    </article>
+    <article class="card">
+      <div class="tile" style="background:linear-gradient(135deg,#059669,#84cc16)"></div>
+      <b>Bromo Trail Shoe</b><span>Volcanic-rock grip, drains in two steps</span>
+      <p class="price">Rp899.000</p>
+      <button type="button" class="add" data-name="Bromo Trail Shoe">Add to cart</button>
+    </article>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const toast = document.getElementById("toast");
+document.querySelectorAll(".add").forEach(b => b.addEventListener("click", () => {
+  toast.textContent = b.dataset.name + " added to cart";
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2600);
+}));
+</script>
+</body>
+</html>

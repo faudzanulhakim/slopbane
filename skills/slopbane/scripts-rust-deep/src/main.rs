@@ -1142,8 +1142,10 @@ fn analyze_shot(path: &str) -> (i64, Vec<String>, serde_json::Value) {
     let dark_share = dark as f64 / total as f64;
     let violet_share = violet as f64 / total as f64;
     let sat_share = saturated as f64 / total as f64;
+    let mut centroid: Option<&str> = None;
     if dark_share > 0.55 && violet_share > 0.03 {
         score += 15;
+        centroid = Some("glow");
         findings.push(format!(
             "shot: GLOW CENTROID - {} dark pixels with {} violet/fuchsia; the dark+violet generated look",
             pct(dark_share), pct(violet_share)
@@ -1151,6 +1153,7 @@ fn analyze_shot(path: &str) -> (i64, Vec<String>, serde_json::Value) {
     }
     if gray_share > 0.75 && sat_share < 0.02 {
         score += 10;
+        centroid = Some("washed");
         findings.push("shot: WASHED CENTROID - near-gray render with almost no committed color; restraint without identity".to_string());
     }
     let meta = serde_json::json!({
@@ -1158,6 +1161,7 @@ fn analyze_shot(path: &str) -> (i64, Vec<String>, serde_json::Value) {
         "dominant_share": round3(dominant_share),
         "gray_share": round3(gray_share),
         "neon_share": round3(neon_share),
+        "centroid": centroid,
     });
     (clamp(score as f64), findings, meta)
 }
@@ -1268,5 +1272,15 @@ fn main() {
             }
         }
     }
-    exit(if vibe > fail_over { 2 } else { 0 });
+    let centroid_hit = if shot_path.is_some() {
+        shot_meta.get("centroid").and_then(|v| v.as_str())
+    } else {
+        None
+    };
+    if let Some(c) = centroid_hit {
+        if !score_only {
+            println!("CENTROID FAIL: render sits on the {c} centroid; change the direction, not the tint");
+        }
+    }
+    exit(if vibe > fail_over || centroid_hit.is_some() { 2 } else { 0 });
 }

@@ -38,6 +38,11 @@ MATERIALS = [
     ("canvas and thread", "stitched, patched, repairable"),
     ("concrete and paint", "industrial, one signal color"),
     ("wood and brass", "warm, weighted, slow"),
+    ("screen and light", "emissive surfaces, color from content"),
+    ("plastic and neon", "molded, saturated, one electric accent"),
+    ("chrome and glass", "reflective, precise, cold highlights"),
+    ("pixel and vector", "drawn on a grid, crisp at any size"),
+    ("poster ink", "flat saturated fields, type as image"),
 ]
 
 MOTIONS = [

@@ -24,6 +24,10 @@ Two projects in a row must not share the same answers to 4+ of the 5. `scripts/c
 - **Dark instrument**: dark ground, surface steps instead of shadows, tabular numerals, status color discipline. Fits: consoles, monitoring, pro tools.
 - **Clay/soft 3D**: inflated shapes, inner shadows, pastel depth. Fits: kids, casual games, friendly onboarding.
 - **Brutalist raw**: exposed grid, default fonts used deliberately, thick rules, no radius. Fits: portfolios, experimental brands. Deliberate only.
+- **Vivid pop**: flat saturated color fields meeting edge to edge, chunky type, prices and numbers oversized, no shadow. Fits: youth commerce, events, food, games. Color blocks must sort or rank something real.
+- **App-native**: mobile app grammar on any viewport: greeting by name, named pockets or cards with saturated fills, pill actions, shortcut grids, amounts with eye toggles. Fits: fintech, consumer tools, anything phone-first. One badge maximum.
+
+Anti-default warning: soft elevation, hairline minimal, and print/grain are the three families agents reach for first, and this skill's older examples skew toward them. Choosing one of the three requires naming why it fits this product better than vivid pop, app-native, hard offset, or glass. "It looked clean" is not a reason.
 
 ## Derivation procedure
 

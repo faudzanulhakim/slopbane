@@ -812,16 +812,20 @@ def analyze_shot(path):
             if b >= 8 and r >= 5 and g <= b - 3 and g <= r - 2:
                 violet += c
     dark_share, violet_share, sat_share = dark / total, violet / total, saturated / total
+    centroid = None
     if dark_share > 0.55 and violet_share > 0.03:
         score += 15
+        centroid = "glow"
         findings.append(f"shot: GLOW CENTROID - {dark_share:.0%} dark pixels with {violet_share:.0%} violet/fuchsia; the dark+violet generated look")
     if gray_share > 0.75 and sat_share < 0.02:
         score += 10
+        centroid = "washed"
         findings.append("shot: WASHED CENTROID - near-gray render with almost no committed color; restraint without identity")
     return clamp(score), findings, {"unique_buckets": unique_buckets,
                                      "dominant_share": round(dominant_share, 3),
                                      "gray_share": round(gray_share, 3),
-                                     "neon_share": round(neon_share, 3)}
+                                     "neon_share": round(neon_share, 3),
+                                     "centroid": centroid}
 
 
 # Main
@@ -877,7 +881,10 @@ def main():
         for name in ("tokens", "structure", "copy", "code", "shot"):
             for f in findings[name]:
                 print(f"  [{name}] {f}")
-    return 2 if vibe > args.fail_over else 0
+    centroid_hit = shot_meta.get("centroid") if args.shot else None
+    if centroid_hit and not args.score_only:
+        print(f"CENTROID FAIL: render sits on the {centroid_hit} centroid; change the direction, not the tint")
+    return 2 if (vibe > args.fail_over or centroid_hit) else 0
 
 
 if __name__ == "__main__":

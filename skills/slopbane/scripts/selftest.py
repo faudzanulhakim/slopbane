@@ -107,6 +107,7 @@ def main():
     det = [py, os.path.join(scripts, "slopbane.py")]
     check("slop-sample scores 100", score(det, os.path.join(examples, "slop-sample.html")) == 100)
     check("clean-sample scores 0", score(det, os.path.join(examples, "clean-sample.html")) == 0)
+    check("clean-modern scores 0", score(det, os.path.join(examples, "clean-modern.html")) == 0)
     check("vibe-fixed scores 0", score(det, os.path.join(examples, "vibe-fixed.html")) == 0)
 
     # 4. deep_scan discrimination
@@ -469,6 +470,15 @@ def main():
             rp = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), _probe, "--shot", _png])
             rr = run([deep_bin, _probe, "--shot", _png])
             check("rust deep --shot parity incl. GLOW CENTROID", "GLOW CENTROID" in rr.stdout and rp.stdout.splitlines()[1] == rr.stdout.splitlines()[1], rr.stdout[:100])
+            check("centroid fail exits 2 (python + rust)", rp.returncode == 2 and rr.returncode == 2 and "CENTROID FAIL" in rp.stdout and "CENTROID FAIL" in rr.stdout, f"py {rp.returncode} rs {rr.returncode}")
+            _wrows = b""
+            for _y in range(60):
+                _wrows += b"\x00" + bytes([242, 240, 235]) * 80
+            _wpng = os.path.join(td, "washed.png")
+            open(_wpng, "wb").write(b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", _st.pack(">IIBBBBB", 80, 60, 8, 2, 0, 0, 0)) + _chunk(b"IDAT", _zl.compress(_wrows)) + _chunk(b"IEND", b""))
+            wp = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), _probe, "--shot", _wpng])
+            wr = run([deep_bin, _probe, "--shot", _wpng])
+            check("washed centroid fails (python + rust)", wp.returncode == 2 and wr.returncode == 2 and "WASHED CENTROID" in wp.stdout and "WASHED CENTROID" in wr.stdout, f"py {wp.returncode} rs {wr.returncode}")
         r = run([sys.executable, os.path.join(skill, "scripts", "fuzz_parity.py"), "--n", "6", "--seed", "1"])
         check("fuzz parity harness: 4 implementations agree", r.returncode == 0 and "0 mismatch" in r.stdout, r.stdout[-100:])
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"), "--png", os.path.join(skill, "examples", "shot.png")]) if os.path.isfile(os.path.join(skill, "examples", "shot.png")) else run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py")])

@@ -20,6 +20,64 @@ import html
 import sys
 
 FAMILIES = {
+    "modern": {
+        "name": "Modern popular",
+        "answers": "depth: layered soft shadow + gradient hero · edge: 1px tinted · geometry: round 20px, pill CTAs · surface: glass header, rich imagery · type: rounded grotesk, oversized numerals",
+        "css": """
+          .c{background:#f6f7fb;color:#131722;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:rgba(255,255,255,.7);backdrop-filter:blur(8px);border-bottom:1px solid rgba(19,23,34,.06)}
+          .c .wm{font-weight:800;font-size:17px}
+          .c .hero{background:linear-gradient(120deg,ACCENT,#7c3aed);color:#fff;border-radius:20px;margin:16px 18px 0;padding:20px;box-shadow:0 14px 30px rgba(124,58,237,.28)}
+          .c .hero h3{font-size:22px;line-height:1.15;margin-bottom:6px}
+          .c .hero p{font-size:13px;color:rgba(255,255,255,.85);margin-bottom:14px}
+          .c .btn{background:#fff;color:#131722;border:0;border-radius:99px;padding:11px 22px;font-weight:800;font-size:13px}
+          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
+          .c .card{flex:1;background:#fff;border:1px solid rgba(19,23,34,.06);border-radius:18px;padding:14px;box-shadow:0 6px 18px rgba(19,23,34,.06)}
+          .c .card b{display:block;font-size:14px;margin-bottom:3px}
+          .c .card span{font-size:12px;color:#5b6577}
+          .c input{width:100%;border:1px solid rgba(19,23,34,.1);background:#fff;border-radius:99px;padding:10px 14px;font-size:13px;margin-top:10px}
+        """,
+    },
+    "vivid": {
+        "name": "Vivid pop (color-block)",
+        "answers": "depth: flat color fields, no shadow · edge: none, color meets color · geometry: big blocks, square-ish · surface: saturated sections · type: chunky grotesque, prices oversized",
+        "css": """
+          .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:ACCENT;color:#fff}
+          .c .wm{font-weight:900;font-size:18px;letter-spacing:-.02em}
+          .c .hero{background:#ffd400;margin:0;padding:22px 18px}
+          .c .hero h3{font-size:26px;line-height:1.05;font-weight:900;margin-bottom:6px}
+          .c .hero p{font-size:13px;color:#111;margin-bottom:14px}
+          .c .btn{background:#111;color:#fff;border:0;border-radius:8px;padding:12px 22px;font-weight:900;font-size:13px}
+          .c .row{display:flex;gap:0;margin:0}
+          .c .card{flex:1;padding:16px 18px}
+          .c .card:first-child{background:#7dd3fc}
+          .c .card:last-child{background:#fda4af}
+          .c .card b{display:block;font-size:15px;font-weight:900;margin-bottom:3px}
+          .c .card span{font-size:12px;color:#111}
+          .c input{width:100%;border:2px solid #111;background:#fff;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:10px}
+        """,
+    },
+    "app": {
+        "name": "App-native (mobile grammar)",
+        "answers": "depth: soft shadow under pockets · edge: borderless fills · geometry: radius 20px, pills · surface: warm ground, saturated pockets · type: rounded grotesque, greeting + oversized numerals",
+        "css": """
+          .c{background:#fff9f0;color:#1d1a12;font-family:Helvetica,Arial,sans-serif}
+          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:linear-gradient(180deg,#fde68a,#fff9f0)}
+          .c .wm{font-weight:900;font-size:17px}
+          .c .hero{background:#23211d;color:#f7f3e8;border-radius:22px;margin:6px 18px 0;padding:20px}
+          .c .hero h3{font-size:24px;line-height:1.15;margin-bottom:6px}
+          .c .hero p{font-size:13px;color:#cbbf9f;margin-bottom:14px}
+          .c .btn{background:#f59e0b;color:#1d1a12;border:0;border-radius:99px;padding:11px 22px;font-weight:900;font-size:13px}
+          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
+          .c .card{flex:1;border-radius:18px;padding:14px}
+          .c .card:first-child{background:#ddd6fe}
+          .c .card:last-child{background:#7dd3fc}
+          .c .card b{display:block;font-size:14px;margin-bottom:3px}
+          .c .card span{font-size:12px;color:#1d1a12}
+          .c input{width:100%;border:0;background:#fff;border-radius:99px;padding:10px 14px;font-size:13px;margin-top:10px}
+        """,
+    },
     "soft": {
         "name": "Soft elevation",
         "answers": "depth: soft layered shadow · edge: borderless · geometry: round 20px · surface: matte steps · type: grotesque calm",
