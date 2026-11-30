@@ -748,6 +748,59 @@ def main():
     r = run([sys.executable, os.path.join(skill, "scripts", "repo_check.py"), skill])
     check("repo_check consistent on the skill itself", r.returncode == 0, r.stdout[:120])
 
+    # 12. Comp-led tools: comp_gate, comp_spec, build_phase state machine.
+    def write_png(path, w, h, pixel):
+        import struct, zlib as _z
+        raw = b""
+        for y in range(h):
+            raw += b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(w))
+        def chunk(tag, data):
+            c = struct.pack(">I", len(data)) + tag + data
+            return c + struct.pack(">I", _z.crc32(tag + data) & 0xFFFFFFFF)
+        png = (b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", _z.compress(raw))
+               + chunk(b"IEND", b""))
+        open(path, "wb").write(png)
+
+    with tempfile.TemporaryDirectory() as td:
+        comp = os.path.join(td, "comp.png")
+        same = os.path.join(td, "same.png")
+        diff = os.path.join(td, "diff.png")
+        write_png(comp, 64, 48, lambda x, y: (240, 240, 240) if y < 24 else (30, 30, 30))
+        write_png(same, 64, 48, lambda x, y: (240, 240, 240) if y < 24 else (30, 30, 30))
+        write_png(diff, 64, 48, lambda x, y: (30, 30, 30) if y < 24 else (240, 240, 240))
+        r = run([sys.executable, os.path.join(skill, "scripts", "comp_gate.py"), comp, same])
+        check("comp_gate passes identical shots", r.returncode == 0 and "COMP PASS" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "comp_gate.py"), comp, diff])
+        check("comp_gate fails inverted shots", r.returncode == 2 and "COMP FAIL" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "comp_gate.py"), comp, diff,
+                 "--mask", "0,0,64,48"])
+        check("comp_gate mask excludes regions", r.returncode == 0, r.stdout[:80])
+
+        r = run([sys.executable, os.path.join(skill, "scripts", "comp_spec.py"), comp, "--json"])
+        try:
+            s = json.loads(r.stdout)
+            ok = s["roles"]["ground"] == "#f0f0f0" and len(s["layout_bands"]) >= 2
+        except Exception:
+            ok = False
+        check("comp_spec measures palette and bands", ok, r.stdout[:80])
+
+        proj = os.path.join(td, "proj")
+        os.makedirs(proj)
+        bp = os.path.join(skill, "scripts", "build_phase.py")
+        r1 = run([sys.executable, bp, "init", proj, "--comp", comp])
+        r2 = run([sys.executable, bp, "advance", proj])
+        r3 = run([sys.executable, bp, "advance", proj])
+        r4 = run([sys.executable, bp, "advance", proj, "--shot", diff])
+        r5 = run([sys.executable, bp, "advance", proj, "--shot", diff])
+        r6 = run([sys.executable, bp, "advance", proj, "--shot", same])
+        check("build_phase gates hero on comp_gate",
+              r1.returncode == 0 and r2.returncode == 0 and r3.returncode == 0
+              and r4.returncode == 0 and r5.returncode == 2 and r6.returncode == 0
+              and "hero -> sections" in r6.stdout,
+              (r5.stdout + r6.stdout)[:120])
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 
