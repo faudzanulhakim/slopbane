@@ -4,13 +4,13 @@
 
 slopbane keeps generated interfaces, source code, and product copy from reading as AI templates. It settles a product-specific direction before building, holds every visual and structural choice to a purpose test, verifies the result with two deterministic scanners, and closes with a PASS/FAIL gate report backed by evidence.
 
-Everything runs offline. No API key, no network, no dependencies: Python 3 standard library for the scripts, plus a prebuilt Go detector binary for speed.
+Everything runs offline. No API key, no network, no dependencies: Python 3 standard library for the scripts, plus prebuilt Rust and Go detector binaries for speed (all builds produce identical findings, parity-tested).
 
 ## What it does
 
 - **Direction before building.** A one-line Design Read (surface, audience, visual language, ENERGY/RHYTHM/MOTION dials, visitor mode), an anti-convergence round that excludes the category default and its predictable opposite, and `PRODUCT.md` + `DESIGN.md` written into the project from templates.
-- **A session flow with choices.** Five phases (START, DIRECTION, BUILD, VERIFY, STOP) holding 32 modes. Every mode ends at a choice point with numbered options; picks are recorded in `<project>/.slopbane/session.json` so any agent can resume the session. Every mode has a character: a behavioral contract for voice, signature move, and hard refusals.
-- **Two deterministic scanners.** A 71-rule line detector (Go binary, Python fallback, identical findings) covering UI tells, code shape, and copy. A deep scanner measuring design-token discipline, page-skeleton match against canonical templates, copy genericness, code AST shape, and screenshot palette.
+- **A session flow with choices.** Five phases (START, DIRECTION, BUILD, VERIFY, STOP) holding 31 modes. Every mode ends at a choice point with numbered options; picks are recorded in `<project>/.slopbane/session.json` so any agent can resume the session. Every mode has a character: a behavioral contract for voice, signature move, and hard refusals.
+- **Two deterministic scanners.** An 89-rule line detector (Rust, Go, and Python builds, identical findings including baseline keys) covering UI tells, code shape, and copy. A deep scanner measuring design-token discipline, page-skeleton match against canonical templates, copy genericness, code AST shape, and screenshot palette.
 - **A fix loop to zero.** Every rule has a concrete fix recipe. The `zero` mode loops scan, fix, rescan until there are 0 blocking findings and the deep vibe score is under threshold (max 5 rounds; suppression comments never count as a fix).
 - **Redesign of finished projects.** Inventory first, preserve-or-replace stated in one line, migration in per-commit slices with rollback, baseline gating so legacy findings outside the slice do not block it, and a regression pass before reporting.
 - **Honesty rules.** No invented statistics, testimonials, customers, or proof. Stand-ins are labeled in code and in the report. No check is claimed unless it ran.
@@ -49,7 +49,7 @@ cp -r skills/slopbane ~/.codex/skills/               # Codex
 python3 skills/slopbane/scripts/selftest.py
 ```
 
-12 checks: detector binary, Go/Python parity, known fixture scores, deep-scan discrimination, mode lifecycle, seed determinism, project audit. Exit 0 means the install is healthy.
+110 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit. Exit 0 means the install is healthy.
 
 ## Usage
 
@@ -102,13 +102,23 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts-rust/wasm/slopbane.wasm` + `slopbane.js` | The same detector compiled to WebAssembly for the browser. `loadSlopbane(url)` then `scan(name, text)` returns the CLI `--json` shape (parity-tested). Rebuild with `scripts-rust/build-wasm.sh`. |
 | `scripts-rust-deep/bin/slopbane-deep` | Rust port of the deep scan: tokens, structure, copy and JS code subscores identical to `deep_scan.py`, about 3-4x faster. Python-AST code analysis and `--shot` PNG analysis stay in `deep_scan.py`. Source in `scripts-rust-deep/src/main.rs`, rebuild with `scripts-rust-deep/build.sh`. |
 | `scripts-go/bin/slopbane` | Fast detector, 89 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
-| `scripts/slopbane.py` | The same 71-rule detector in Python 3 stdlib, for machines without a matching binary. |
+| `scripts/slopbane.py` | The same 89-rule detector in Python 3 stdlib, for machines without a matching binary. |
 | `scripts/deep_scan.py` | System-level scan: token discipline, skeleton fingerprint, copy genericness index, Python AST and JS/TS code analysis, screenshot palette. Prints a vibe score with subscores. |
 | `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. |
-| `scripts/concept_seed.py` | Anti-convergence direction assignment from a 24-world catalog. `--reroll`, `--register safer\|bolder`, `--json`. |
+| `scripts/concept_seed.py` | Anti-convergence direction assignment from a 46-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |
 | `scripts/project_audit.py` | Existing-project inventory: stack, pages, components, fonts, colors, detector score per file. |
 | `scripts/install.py` | Multi-agent folder installer: `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
-| `scripts/selftest.py` | Install verification, 12 checks. |
+| `scripts/selftest.py` | Install verification, 110 checks. |
+| `scripts/kickoff.py` | One-command build start: rolls the seed, prints the reference hunt plan, scaffolds DESIGN.md, runs the strict design gate. |
+| `scripts/design_gate.py` | Fails a build whose DESIGN.md lacks viewed references, visual traits, material system, tokens, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
+| `scripts/design_check.py` | Measurable design rules on the built surface: spacing scale, type hierarchy, contrast (incl. APCA), touch targets, rhythm. |
+| `scripts/skeleton_gate.py` | Page-skeleton similarity against previously shipped builds; fails near-clones. |
+| `scripts/divergence.py` | Distance of a build from the slop corpus; fails template-close results. |
+| `scripts/comp_spec.py` + `capture_spec.mjs` + `comp_gate.py` + `build_phase.py` | Comp-led path: measure a supplied example (image or live page), build in gated phases, verify with SSIM + masked mismatch + region veto. |
+| `scripts/render_check.mjs` | Rendered-truth geometry checks in a real browser engine (overflow, overlap, orphan lines). |
+| `scripts/taste_profile.py` | Records accepted/rejected direction families per user; the seed roll warns on conflicts. |
+| `scripts/finish_review.py` | Cold finish-review ledger: ship / fix / rebuild verdicts with fix items carried forward. |
+| `scripts/repo_check.py` + `ignore_audit.py` + `wiring.py` | Repo self-lint: version lockstep, stale suppression (waiver rot) audit, lost-connection detection after edits. |
 
 ## Examples
 
@@ -119,7 +129,7 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `examples/vibe-fixed.html` (the same product after the zero loop) | 0/100, 0 findings | 5 |
 | `examples/clean-sample.html` | 0/100 | 0 |
 
-The skill also scans itself: its own `SKILL.md`, references, and scripts report 0 findings (examples excluded as intentional fixtures; docs that must name banned words carry justified suppression reasons).
+The skill also scans itself: this repo gates on `.slopbane-baseline.json`, so CI fails only on findings that are new against the baseline. The recorded baseline covers intentional fixtures and docs that must name the banned words they hunt; every suppression carries a one-line justification, and `ignore_audit.py` flags suppressions that no longer match anything.
 
 ## Before / after
 
@@ -148,7 +158,11 @@ After (0/100):
 ## Repository layout
 
 ```text
-skills/slopbane/        the skill (SKILL.md, references/, scripts/, scripts-go/, scripts-rust/, templates/, examples/)
+skills/slopbane/        the skill (SKILL.md, references/, scripts/, scripts-go/, scripts-rust/, scripts-rust-deep/, templates/, examples/, commands/)
+commands/               slash command files for the plugin route (main entry + per-mode)
+docs/                   showcase builds (before/after test webs) and the WASM demo
+cli/                    npm bin entry for the plugin shell
+hooks/                  post-edit advisory hook (Claude Code plugin route)
 install.py              multi-agent folder installer
 plugin.json             Muse plugin manifest
 package.json            Pi / Cline package fields

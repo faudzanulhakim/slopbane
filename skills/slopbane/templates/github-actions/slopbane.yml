@@ -29,7 +29,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/slopbane.zip" -d "$RUNNER_TEMP/slopbane-dist"
           chmod +x "$RUNNER_TEMP/slopbane-dist/slopbane/skills/slopbane/scripts-rust/bin/slopbane" "$RUNNER_TEMP/slopbane-dist/slopbane/skills/slopbane/scripts-rust-deep/bin/slopbane-deep" || true
 
-      - name: Detector (84 rules, SARIF to code scanning)
+      - name: Detector (89 rules, SARIF to code scanning)
         run: |
           DET="$RUNNER_TEMP/slopbane-dist/slopbane/skills/slopbane/scripts-rust/bin/slopbane"
           EXTRA=""

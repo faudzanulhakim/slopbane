@@ -25,7 +25,7 @@ An honest capability comparison against comparable open skills in the field. Cla
 | Per-rule fix recipes | Partial | Partial | No | Yes, every rule (references/fixes.md) |
 | Fix-until-zero loop with thresholds | Delivery Gate | Critique + polish | Gates A-G | Yes (zero mode, 5-round cap, no suppression) |
 | Redesign of finished projects | Partial | Partial | No | Yes: inventory, slices, rollback, baseline gating |
-| Session modes start to stop with choices | during/after | 24 commands | 8 steps | 32 modes, 5 phases, recorded choices |
+| Session modes start to stop with choices | during/after | 24 commands | 8 steps | 31 modes, 5 phases, recorded choices |
 | Mode characters (behavioral contracts) | No | No | No | Yes, 32 characters |
 | Multi-agent installer | Yes | Yes | No | Yes, 17 agents + plugin manifests |
 | Runs offline, no API key | Yes | Detector needs npx | Yes | Yes, stdlib only |
@@ -45,7 +45,7 @@ An honest capability comparison against comparable open skills in the field. Cla
 4. **A copy genericness index**: buzzword density, specificity ratio, AI openers, triads, sentence-length variance, combined into a subscore.
 5. **Screenshot palette from the render**: dominant color share and gray-share from a PNG, stdlib only.
 6. **A closed loop to zero**: every rule has a fix recipe, the zero mode iterates detector plus deep_scan to thresholds, and suppression never counts as a fix.
-7. **Session state with characters**: 32 modes across five phases, each with a behavioral contract, choices recorded in `<project>/.slopbane/session.json`, resumable across agents.
+7. **Session state with characters**: 31 modes across five phases, each with a behavioral contract, choices recorded in `<project>/.slopbane/session.json`, resumable across agents.
 
 ## Honesty notes
 
