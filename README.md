@@ -123,17 +123,17 @@ The skill also scans itself: its own `SKILL.md`, references, and scripts report 
 
 ## Before / after
 
-Same product, built twice. The test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. **Before** was built the default way, with no slopbane rules applied: a straightforward first pass, exactly what an unguided model ships. **After** is the same product built under the full slopbane flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed (detector 0/100).
+Same product, built twice. The test webs live in [docs/showcase/](docs/showcase/) - open them in a browser. **Before** was built the default way, with no slopbane rules applied: a straightforward first pass, exactly what an unguided model ships. **After** is the same product built under the full slopbane flow - reference screenshots viewed and measured, DESIGN.md gate passed, material system committed.
 
-### Pair 1: Trailhead, a travel-gear shop
+### Pair 1: Panggung, an event ticketing platform
 
-Before (60/100, 12 findings):
+Before (100/100, 21 findings):
 
-![before: Trailhead built the default way - gradient hero, emoji product art, soft cards](docs/img/before-commerce.png)
+![before: Panggung built the default way - purple gradient hero, emoji icons, countdown, strikethrough prices](docs/img/before-ticketing.png)
 
-After (0/100):
+After (23/100: 2 false positives on embedded poster data, 3 advisories, 0 purpose or quality findings):
 
-![after: Trailhead in clean neo-brutalism, hard-offset material family](docs/img/after-commerce.png)
+![after: Panggung rebuilt from viewed DICE/Eventbrite/Songkick references - pure black, one accent with two jobs, square posters, price last](docs/img/after-ticketing.png)
 
 ### Pair 2: Watchtower, log and network monitoring
 

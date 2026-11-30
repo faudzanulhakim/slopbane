@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panggung - Platform Tiket Event #1 di Indonesia 🎫</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',sans-serif; background:#f8fafc; color:#1e293b; }
+  .topbar { background:linear-gradient(90deg,#7c3aed,#db2777,#f59e0b); color:#fff; text-align:center; padding:10px; font-size:14px; font-weight:600; }
+  header { background:#fff; box-shadow:0 2px 20px rgba(0,0,0,.08); padding:16px 40px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10; }
+  .logo { font-size:28px; font-weight:900; background:linear-gradient(90deg,#7c3aed,#db2777); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  nav a { margin:0 14px; text-decoration:none; color:#475569; font-weight:500; font-size:15px; }
+  .btn { background:linear-gradient(90deg,#7c3aed,#db2777); color:#fff; border:none; padding:12px 28px; border-radius:999px; font-weight:700; cursor:pointer; font-size:15px; box-shadow:0 8px 20px rgba(219,39,119,.35); }
+  .btn-ghost { background:#fff; color:#7c3aed; border:2px solid #7c3aed; padding:10px 24px; border-radius:999px; font-weight:700; cursor:pointer; }
+  .hero { background:linear-gradient(135deg,#4c1d95 0%,#7c3aed 45%,#db2777 100%); color:#fff; text-align:center; padding:80px 20px 70px; }
+  .hero .badge { display:inline-block; background:rgba(255,255,255,.18); padding:8px 18px; border-radius:999px; font-size:13px; font-weight:600; margin-bottom:22px; backdrop-filter:blur(6px); }
+  .hero h1 { font-size:56px; font-weight:900; line-height:1.1; max-width:820px; margin:0 auto 18px; }
+  .hero h1 span { color:#fde68a; }
+  .hero p { font-size:18px; opacity:.9; max-width:640px; margin:0 auto 32px; }
+  .searchbar { background:#fff; border-radius:999px; padding:8px; display:flex; max-width:720px; margin:0 auto; box-shadow:0 20px 40px rgba(0,0,0,.25); }
+  .searchbar input { flex:1; border:none; outline:none; padding:12px 20px; font-size:15px; border-radius:999px; }
+  .searchbar button { background:linear-gradient(90deg,#7c3aed,#db2777); color:#fff; border:none; padding:12px 32px; border-radius:999px; font-weight:700; cursor:pointer; }
+  .countdown { margin-top:34px; font-size:15px; }
+  .countdown b { background:rgba(0,0,0,.25); padding:6px 12px; border-radius:8px; margin:0 3px; font-variant-numeric:tabular-nums; }
+  .stats { display:flex; justify-content:center; gap:60px; padding:36px 20px; background:#fff; }
+  .stat { text-align:center; }
+  .stat b { font-size:32px; font-weight:900; color:#7c3aed; display:block; }
+  .stat span { color:#64748b; font-size:14px; }
+  .section { max-width:1200px; margin:0 auto; padding:56px 24px; }
+  .section h2 { font-size:34px; font-weight:800; text-align:center; margin-bottom:10px; }
+  .section .sub { text-align:center; color:#64748b; margin-bottom:36px; }
+  .cats { display:flex; gap:12px; justify-content:center; margin-bottom:40px; flex-wrap:wrap; }
+  .cat { background:#fff; border:1px solid #e2e8f0; padding:10px 22px; border-radius:999px; font-weight:600; cursor:pointer; font-size:14px; }
+  .cat.active { background:linear-gradient(90deg,#7c3aed,#db2777); color:#fff; border:none; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:26px; }
+  .card { background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(15,23,42,.08); }
+  .poster { height:180px; display:flex; align-items:center; justify-content:center; font-size:64px; position:relative; }
+  .p1{background:linear-gradient(135deg,#f59e0b,#ef4444)} .p2{background:linear-gradient(135deg,#06b6d4,#3b82f6)}
+  .p3{background:linear-gradient(135deg,#8b5cf6,#ec4899)} .p4{background:linear-gradient(135deg,#10b981,#84cc16)}
+  .p5{background:linear-gradient(135deg,#f97316,#eab308)} .p6{background:linear-gradient(135deg,#6366f1,#a855f7)}
+  .disc { position:absolute; top:12px; left:12px; background:#ef4444; color:#fff; font-size:12px; font-weight:800; padding:5px 10px; border-radius:999px; }
+  .hot { position:absolute; top:12px; right:12px; background:#f59e0b; color:#fff; font-size:12px; font-weight:800; padding:5px 10px; border-radius:999px; }
+  .card-body { padding:20px; }
+  .card-body .date { color:#db2777; font-weight:700; font-size:13px; text-transform:uppercase; letter-spacing:.5px; }
+  .card-body h3 { font-size:20px; margin:6px 0 4px; }
+  .card-body .venue { color:#64748b; font-size:14px; margin-bottom:14px; }
+  .price-row { display:flex; align-items:baseline; gap:8px; margin-bottom:14px; }
+  .price { font-size:20px; font-weight:800; color:#7c3aed; }
+  .was { text-decoration:line-through; color:#94a3b8; font-size:14px; }
+  .stock { font-size:13px; color:#ef4444; font-weight:600; margin-bottom:14px; }
+  .bar { height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden; margin-bottom:16px; }
+  .bar i { display:block; height:100%; background:linear-gradient(90deg,#f59e0b,#ef4444); border-radius:999px; }
+  .card .btn { width:100%; }
+  .why { background:linear-gradient(135deg,#ede9fe,#fce7f3); }
+  .why-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:24px; }
+  .why-card { background:#fff; border-radius:20px; padding:28px 22px; text-align:center; box-shadow:0 8px 24px rgba(15,23,42,.06); }
+  .why-card .ic { font-size:40px; margin-bottom:12px; }
+  .why-card h4 { margin-bottom:8px; }
+  .why-card p { color:#64748b; font-size:14px; line-height:1.6; }
+  .testi { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; }
+  .tcard { background:#fff; border-radius:20px; padding:26px; box-shadow:0 8px 24px rgba(15,23,42,.06); }
+  .stars { color:#f59e0b; margin-bottom:10px; }
+  .tcard p { color:#475569; line-height:1.7; font-size:14px; margin-bottom:14px; }
+  .tuser { display:flex; align-items:center; gap:10px; }
+  .avatar { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#7c3aed,#db2777); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  footer { background:#0f172a; color:#94a3b8; padding:48px 40px; text-align:center; font-size:14px; }
+  footer .logo { margin-bottom:12px; }
+</style>
+</head>
+<body>
+<div class="topbar">🔥 FLASH SALE 12.12 — Diskon hingga 50% + Gratis Ongkir! Berakhir dalam <span id="cd1">04:59:32</span> ⏰</div>
+<header>
+  <div class="logo">Panggung🎫</div>
+  <nav><a href="#">Beranda</a><a href="#">Konser</a><a href="#">Festival</a><a href="#">Teater</a><a href="#">Promo</a><a href="#">Bantuan</a></nav>
+  <div><button class="btn-ghost">Masuk</button> <button class="btn">Daftar Gratis</button></div>
+</header>
+
+<section class="hero">
+  <div class="badge">✨ Platform Tiket Event #1 di Indonesia</div>
+  <h1>Temukan &amp; Beli Tiket Event <span>Favoritmu</span> dalam Sekejap!</h1>
+  <p>Dari konser musik, festival, teater, sampai pameran — semua ada di Panggung. Harga termurah, proses tercepat, dijamin 100% aman dan terpercaya! 🚀</p>
+  <div class="searchbar">
+    <input type="text" placeholder="🔍 Cari konser, artis, atau kota...">
+    <button>Cari Tiket</button>
+  </div>
+  <div class="countdown">⏳ Promo berakhir dalam <b>04</b> : <b>59</b> : <b>32</b> — jangan sampai kehabisan!</div>
+</section>
+
+<section class="stats">
+  <div class="stat"><b>2.500+</b><span>Event Tersedia</span></div>
+  <div class="stat"><b>1,2 Juta</b><span>Pengguna Puas</span></div>
+  <div class="stat"><b>4.9/5.0</b><span>Rating Aplikasi</span></div>
+  <div class="stat"><b>100%</b><span>Transaksi Aman</span></div>
+</section>
+
+<section class="section">
+  <h2>🎉 Event Populer Minggu Ini</h2>
+  <p class="sub">Pilihan event terbaik yang lagi trending dan paling banyak dicari!</p>
+  <div class="cats">
+    <div class="cat active">🎵 Semua</div><div class="cat">🎤 Konser</div><div class="cat">🎪 Festival</div>
+    <div class="cat">🎭 Teater</div><div class="cat">😂 Standup</div><div class="cat">🎨 Pameran</div><div class="cat">🎻 Orkestra</div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="poster p1">🌅<span class="disc">-30%</span><span class="hot">🔥 HOT</span></div>
+      <div class="card-body">
+        <div class="date">📅 19 Des 2026</div><h3>Senja di Jakarta</h3><div class="venue">📍 Istora Senayan, Jakarta</div>
+        <div class="price-row"><span class="price">Rp350.000</span><span class="was">Rp500.000</span></div>
+        <div class="stock">⚠️ Sisa 214 tiket lagi!</div><div class="bar"><i style="width:82%"></i></div>
+        <button class="btn">Beli Tiket Sekarang 🎟️</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="poster p2">🎶<span class="disc">-25%</span></div>
+      <div class="card-body">
+        <div class="date">📅 27–28 Des 2026</div><h3>Arus Musik Fest 2026</h3><div class="venue">📍 JIExpo Kemayoran, Jakarta</div>
+        <div class="price-row"><span class="price">Rp475.000</span><span class="was">Rp633.000</span></div>
+        <div class="stock">⚠️ Sisa 86 tiket lagi!</div><div class="bar"><i style="width:93%"></i></div>
+        <button class="btn">Beli Tiket Sekarang 🎟️</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="poster p3">🎭</div>
+      <div class="card-body">
+        <div class="date">📅 10 Jan 2027</div><h3>Lakon Bumi</h3><div class="venue">📍 Gedung Kesenian Jakarta</div>
+        <div class="price-row"><span class="price">Rp125.000</span><span class="was">Rp200.000</span></div>
+        <div class="stock">⚠️ Sisa 12 tiket lagi!</div><div class="bar"><i style="width:96%"></i></div>
+        <button class="btn">Beli Tiket Sekarang 🎟️</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="poster p4">😂<span class="hot">🔥 HOT</span></div>
+      <div class="card-body">
+        <div class="date">📅 17 Jan 2027</div><h3>Ketawa Dulu</h3><div class="venue">📍 Balai Sarbini, Jakarta</div>
+        <div class="price-row"><span class="price">Rp100.000</span><span class="was">Rp150.000</span></div>
+        <div class="stock">⚠️ Sisa 240 tiket lagi!</div><div class="bar"><i style="width:64%"></i></div>
+        <button class="btn">Beli Tiket Sekarang 🎟️</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="poster p5">🎨</div>
+      <div class="card-body">
+        <div class="date">📅 5–20 Jan 2027</div><h3>Rupa Nusantara</h3><div class="venue">📍 Museum MACAN, Jakarta</div>
+        <div class="price-row"><span class="price">Rp75.000</span><span class="was">Rp120.000</span></div>
+        <div class="stock">⚠️ Sisa 512 tiket lagi!</div><div class="bar"><i style="width:38%"></i></div>
+        <button class="btn">Beli Tiket Sekarang 🎟️</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="poster p6">🎻<span class="disc">-40%</span></div>
+      <div class="card-body">
+        <div class="date">📅 31 Jan 2027</div><h3>Simfoni Malam</h3><div class="venue">📍 Aula Simfonia, Jakarta</div>
+        <div class="price-row"><span class="price">Rp275.000</span><span class="was">Rp458.000</span></div>
+        <div class="stock">⚠️ Sisa 67 tiket lagi!</div><div class="bar"><i style="width:89%"></i></div>
+        <button class="btn">Beli Tiket Sekarang 🎟️</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section why">
+  <h2>💎 Kenapa Harus Panggung?</h2>
+  <p class="sub">Kami memberikan pengalaman membeli tiket terbaik untuk Anda!</p>
+  <div class="why-grid">
+    <div class="why-card"><div class="ic">⚡</div><h4>Proses Super Cepat</h4><p>Beli tiket hanya dalam 3 klik! E-ticket langsung terkirim ke email dan WhatsApp Anda.</p></div>
+    <div class="why-card"><div class="ic">🔒</div><h4>100% Aman &amp; Terpercaya</h4><p>Semua transaksi dilindungi enkripsi tingkat bank. Garansi uang kembali jika event dibatalkan.</p></div>
+    <div class="why-card"><div class="ic">💸</div><h4>Harga Termurah</h4><p>Kami menjamin harga tiket termurah se-Indonesia. Menemukan yang lebih murah? Kami kembalikan selisihnya!</p></div>
+    <div class="why-card"><div class="ic">🎧</div><h4>Support 24/7</h4><p>Tim customer service kami siap membantu Anda kapan pun, di mana pun, 24 jam setiap hari.</p></div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>⭐ Kata Mereka</h2>
+  <p class="sub">Ribuan pengguna telah mempercayakan pengalaman event mereka kepada kami!</p>
+  <div class="testi">
+    <div class="tcard"><div class="stars">★★★★★</div><p>"Aplikasi tiket terbaik yang pernah saya pakai! Prosesnya cepat banget dan harganya jauh lebih murah dari platform lain. Recommended!"</p><div class="tuser"><div class="avatar">R</div><div><b>Rina Amelia</b><br><span style="color:#94a3b8;font-size:13px">Jakarta</span></div></div></div>
+    <div class="tcard"><div class="stars">★★★★★</div><p>"Sudah 5 kali beli tiket konser di sini dan tidak pernah kecewa. E-ticket langsung masuk, masuk venue tinggal scan. Mantap!"</p><div class="tuser"><div class="avatar">D</div><div><b>Dimas Pratama</b><br><span style="color:#94a3b8;font-size:13px">Surabaya</span></div></div></div>
+    <div class="tcard"><div class="stars">★★★★★</div><p>"Customer service-nya fast response banget! Kemarin sempat salah pilih tanggal, langsung dibantu refund tanpa ribet. Top!"</p><div class="tuser"><div class="avatar">S</div><div><b>Sari Wulandari</b><br><span style="color:#94a3b8;font-size:13px">Bandung</span></div></div></div>
+  </div>
+</section>
+
+<footer>
+  <div class="logo">Panggung🎫</div>
+  <p>© 2026 Panggung. Semua hak dilindungi. | Syarat &amp; Ketentuan | Kebijakan Privasi | Hubungi Kami</p>
+  <p style="margin-top:8px">Dibuat dengan ❤️ di Jakarta, Indonesia</p>
+</footer>
+<script>
+  let s = 4*3600 + 59*60 + 32;
+  setInterval(() => { s--; const h=String(Math.floor(s/3600)).padStart(2,'0'), m=String(Math.floor(s%3600/60)).padStart(2,'0'), x=String(s%60).padStart(2,'0');
+    document.getElementById('cd1').textContent = h+':'+m+':'+x; }, 1000);
+</script>
+</body>
+</html>
