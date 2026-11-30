@@ -61,6 +61,34 @@ instead.
     bleed, rotation, oversized numeral) - the thing a template would
     never ship.
 
+## Neat and clean (rapih): the measurable half
+
+Clean is not minimalism; clean is consistency the eye can verify.
+Caps, enforced by the detector:
+
+- Radius scale: at most 4 steps (e.g. 8 / 12 / 16 / pill) as tokens.
+  `radius-sprawl` fires at 5 distinct values.
+- Elevation scale: at most 3 shadows (resting, raised, overlay).
+  `shadow-sprawl` fires at 4 distinct values. Hover reuses the next
+  step up.
+- Type scale: at most 7 sizes with real ratio contrast.
+  `font-size-sprawl` fires at 8 distinct values. Sizes 1px apart are
+  one step typed twice.
+
+Rendered audit (`scripts/tidiness_check.mjs`, run at VERIFY on
+desktop and mobile widths):
+
+- Alignment: top-level blocks share at most 4 distinct left edges.
+  Nested padding indents legitimately; sibling-level blocks must line
+  up on shared edges.
+- Rhythm: sibling gaps land on the 4px grid (within 1px). More than
+  35% off-grid gaps fails.
+- No horizontal overflow past the viewport, ever.
+- Rows: siblings sharing a top edge share a height (spread over 10px
+  and 18% fails).
+- No clipped content: hidden-overflow boxes whose content is taller
+  than the box are findings, not design.
+
 ## Verify
 
 - Detector: zero hard/purpose findings; quality findings justified in

@@ -62,6 +62,12 @@ RULES = [
      "headline and CTAs but zero imagery (no img, svg, video, or background image)"),
     ("stock-section-order", "ui", "advisory", UI_EXT, None,
      "sections in stock template order (features, testimonials, pricing, FAQ)"),
+    ("radius-sprawl", "ui", "quality", UI_EXT, None,
+     "many distinct border-radius values, no radius scale"),
+    ("shadow-sprawl", "ui", "quality", UI_EXT, None,
+     "many distinct box-shadow values, no elevation scale"),
+    ("font-size-sprawl", "ui", "quality", UI_EXT, None,
+     "many distinct font-size values, no type scale"),
     ("side-tab", "ui", "purpose", UI_EXT,
      r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]",
      "colored side stripe on a card or row"),
@@ -400,6 +406,20 @@ def scan_file(path):
             present = [i for i in first if i is not None]
             if len(present) >= 3 and present == sorted(present):
                 add(by_id["stock-section-order"], 1, "sections in stock template order")
+        def distinct_vals(prop):
+            vals = set()
+            for v in re.findall(prop + r"\s*:\s*([^;}{]+)", text, re.I):
+                vals.add(" ".join(v.strip().lower().split()))
+            return vals
+        radii = distinct_vals("border-radius")
+        if len(radii) >= 5:
+            add(by_id["radius-sprawl"], 1, f"{len(radii)} distinct border-radius values")
+        shadows = {v for v in distinct_vals("box-shadow") if v != "none"}
+        if len(shadows) >= 4:
+            add(by_id["shadow-sprawl"], 1, f"{len(shadows)} distinct box-shadow values")
+        sizes = distinct_vals("font-size")
+        if len(sizes) >= 8:
+            add(by_id["font-size-sprawl"], 1, f"{len(sizes)} distinct font-size values")
         tw_colors = len(re.findall(
             r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-"
             r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",

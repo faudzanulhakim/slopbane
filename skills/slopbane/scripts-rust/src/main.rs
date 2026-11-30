@@ -87,6 +87,9 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "centered-hero", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"(<h1[^>]*text-align\s*:\s*center|h1\s*\{[^}]*text-align\s*:\s*center|\.hero[^{]*\{[^}]*text-align\s*:\s*center)", message: "centered hero stack (badge, headline, sub, CTAs) - the stock landing template", check: None },
             Rule { id: "no-imagery", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "headline and CTAs but zero imagery (no img, svg, video, or background image)", check: None },
             Rule { id: "stock-section-order", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "sections in stock template order (features, testimonials, pricing, FAQ)", check: None },
+            Rule { id: "radius-sprawl", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "many distinct border-radius values, no radius scale", check: None },
+            Rule { id: "shadow-sprawl", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "many distinct box-shadow values, no elevation scale", check: None },
+            Rule { id: "font-size-sprawl", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "many distinct font-size values, no type scale", check: None },
             Rule { id: "side-tab", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]", message: "colored side stripe on a card or row", check: None },
             Rule { id: "eyebrow-chip", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1", message: "pill or kicker parked above the headline", check: None },
             Rule { id: "numbered-sections", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*0[123]\s*/|>\s*0[123]\s*</", message: "decorative 01 / 02 / 03 section numbers", check: None },
@@ -378,6 +381,18 @@ fn fade_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"fade[-_ ]?up|FadeUp|data-aos"))
 }
+fn radius_val_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)border-radius\s*:\s*([^;}{]+)").unwrap())
+}
+fn shadow_val_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)box-shadow\s*:\s*([^;}{]+)").unwrap())
+}
+fn font_size_val_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)font-size\s*:\s*([^;}{]+)").unwrap())
+}
 fn h2_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"(?is)<h2[^>]*>(.*?)</h2>").unwrap())
@@ -595,6 +610,24 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             if present.len() >= 3 && present == sorted_present {
                 add(rule_by_id("stock-section-order"), 1, "sections in stock template order", &mut findings);
             }
+        }
+        let distinct_vals = |re: &Regex| -> HashSet<String> {
+            re.captures_iter(&text)
+                .map(|c| c[1].split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase())
+                .collect()
+        };
+        let radii = distinct_vals(radius_val_rx());
+        if radii.len() >= 5 {
+            add(rule_by_id("radius-sprawl"), 1, &format!("{} distinct border-radius values", radii.len()), &mut findings);
+        }
+        let mut shadows = distinct_vals(shadow_val_rx());
+        shadows.remove("none");
+        if shadows.len() >= 4 {
+            add(rule_by_id("shadow-sprawl"), 1, &format!("{} distinct box-shadow values", shadows.len()), &mut findings);
+        }
+        let sizes = distinct_vals(font_size_val_rx());
+        if sizes.len() >= 8 {
+            add(rule_by_id("font-size-sprawl"), 1, &format!("{} distinct font-size values", sizes.len()), &mut findings);
         }
         let tw_colors = tw_color_rx().find_iter(&text).count();
         if tw_colors >= 8 {

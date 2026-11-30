@@ -283,6 +283,33 @@ def main():
         except Exception:
             ids2 = set()
         check("anti-template probe (python)", want2 <= ids2, ",".join(sorted(want2 - ids2)))
+        # sprawl probe: radius/shadow/font-size scales
+        probe3 = os.path.join(td, "probe3.html")
+        open(probe3, "w").write(
+            "<html><head><style>"
+            ".a{border-radius:4px;font-size:11px;box-shadow:0 1px 2px #000}"
+            ".b{border-radius:6px;font-size:12px;box-shadow:0 2px 4px #000}"
+            ".c{border-radius:8px;font-size:13px;box-shadow:0 3px 6px #000}"
+            ".d{border-radius:10px;font-size:14px;box-shadow:0 4px 8px #000}"
+            ".e{border-radius:12px;font-size:15px}.f{border-radius:14px;font-size:16px}"
+            ".g{font-size:17px}.h{font-size:18px}"
+            "</style></head><body><h1>x</h1><svg></svg></body></html>")
+        want3 = {"radius-sprawl", "shadow-sprawl", "font-size-sprawl"}
+        r3 = run([py, os.path.join(scripts, "slopbane.py"), "--json", probe3])
+        try:
+            d3 = json.loads(r3.stdout)
+            ids3 = {f["rule"] for res in d3["results"] for f in res["findings"]}
+        except Exception:
+            ids3 = set()
+        check("sprawl probe (python)", want3 <= ids3, ",".join(sorted(want3 - ids3)))
+        if os.path.isfile(rust_bin):
+            rr3 = run([rust_bin, "--json", probe3])
+            try:
+                dr3 = json.loads(rr3.stdout)
+                rids3 = {f["rule"] for res in dr3["results"] for f in res["findings"]}
+            except Exception:
+                rids3 = set()
+            check("sprawl probe (rust parity)", rids3 == ids3, ",".join(sorted(ids3 ^ rids3)))
         if os.path.isfile(rust_bin):
             rr2 = run([rust_bin, "--json", probe2])
             try:
@@ -801,6 +828,21 @@ def main():
                                 widow, "--widths", "1440"],
                                capture_output=True, text=True, timeout=120, env=env)
             check("render_check catches widow line", r.returncode == 2 and "widow" in r.stdout, r.stdout[:100])
+            messy = os.path.join(td, "messy.html")
+            open(messy, "w").write(
+                "<html><head><style>body{margin:0}.b{background:#eee;padding:10px}</style></head><body>"
+                + "".join(
+                    f'<div class="b" style="margin-left:{13 + i * 17}px;margin-top:{3 + i * 2}px;width:{480 + i * 40}px;height:{50 + i * 9}px">x</div>'
+                    for i in range(7))
+                + "</body></html>")
+            r = subprocess.run([node, os.path.join(skill, "scripts", "tidiness_check.mjs"),
+                                messy, "--widths", "1440"],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("tidiness_check catches messy edges", r.returncode == 2 and "left edges" in r.stdout, r.stdout[:100])
+            r = subprocess.run([node, os.path.join(skill, "scripts", "tidiness_check.mjs"),
+                                os.path.join(skill, "examples", "clean-modern.html"), "--widths", "1440"],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("tidiness_check passes clean example", r.returncode == 0, r.stdout[:100])
 
     r = run([sys.executable, os.path.join(skill, "scripts", "repo_check.py"), skill])
     check("repo_check consistent on the skill itself", r.returncode == 0, r.stdout[:120])

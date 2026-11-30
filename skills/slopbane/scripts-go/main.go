@@ -72,6 +72,9 @@ var rules = []*Rule{
 	{"centered-hero", "ui", "quality", uiExt, `(<h1[^>]*text-align\s*:\s*center|h1\s*\{[^}]*text-align\s*:\s*center|\.hero[^{]*\{[^}]*text-align\s*:\s*center)`, "centered hero stack (badge, headline, sub, CTAs) - the stock landing template", nil, nil},
 	{"no-imagery", "ui", "advisory", uiExt, "", "headline and CTAs but zero imagery (no img, svg, video, or background image)", nil, nil},
 	{"stock-section-order", "ui", "advisory", uiExt, "", "sections in stock template order (features, testimonials, pricing, FAQ)", nil, nil},
+	{"radius-sprawl", "ui", "quality", uiExt, "", "many distinct border-radius values, no radius scale", nil, nil},
+	{"shadow-sprawl", "ui", "quality", uiExt, "", "many distinct box-shadow values, no elevation scale", nil, nil},
+	{"font-size-sprawl", "ui", "quality", uiExt, "", "many distinct font-size values, no type scale", nil, nil},
 	{"side-tab", "ui", "purpose", uiExt, `border-(left|right)\s*:\s*[2-9]px|border-l-[248]`, "colored side stripe on a card or row", nil, nil},
 	{"eyebrow-chip", "ui", "purpose", uiExt, `(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1`, "pill or kicker parked above the headline", nil, nil},
 	{"numbered-sections", "ui", "advisory", copyExt, `>\s*0[123]\s*/|>\s*0[123]\s*</`, "decorative 01 / 02 / 03 section numbers", nil, nil},
@@ -342,6 +345,9 @@ var (
 	jsInteractiveRx = regexp.MustCompile(`addEventListener|onclick|@click|onClick`)
 	feedbackRx = regexp.MustCompile(`:hover|:focus|hover:`)
 	motionRx   = regexp.MustCompile(`(?i)transition|animation|@keyframes|prefers-reduced-motion`)
+	radiusValRx = regexp.MustCompile(`(?i)border-radius\s*:\s*([^;}{]+)`)
+	shadowValRx = regexp.MustCompile(`(?i)box-shadow\s*:\s*([^;}{]+)`)
+	fontSizeValRx = regexp.MustCompile(`(?i)font-size\s*:\s*([^;}{]+)`)
 	h2Rx       = regexp.MustCompile(`(?is)<h2[^>]*>(.*?)</h2>`)
 	stripTagRx = regexp.MustCompile(`<[^>]+>`)
 	genericRx = regexp.MustCompile(`\b(data|item|temp|tmp|helper|utils|manager|handler|result|value|obj)\b`)
@@ -513,6 +519,24 @@ func scanFile(path string, data []byte) FileResult {
 			if len(present) >= 3 && sameOrder {
 				add(byID["stock-section-order"], 1, "sections in stock template order")
 			}
+		}
+		distinctVals := func(rx *regexp.Regexp) map[string]bool {
+			vals := map[string]bool{}
+			for _, m := range rx.FindAllStringSubmatch(text, -1) {
+				vals[strings.Join(strings.Fields(strings.ToLower(m[1])), " ")] = true
+			}
+			return vals
+		}
+		if radii := distinctVals(radiusValRx); len(radii) >= 5 {
+			add(byID["radius-sprawl"], 1, fmt.Sprintf("%d distinct border-radius values", len(radii)))
+		}
+		shadows := distinctVals(shadowValRx)
+		delete(shadows, "none")
+		if len(shadows) >= 4 {
+			add(byID["shadow-sprawl"], 1, fmt.Sprintf("%d distinct box-shadow values", len(shadows)))
+		}
+		if sizes := distinctVals(fontSizeValRx); len(sizes) >= 8 {
+			add(byID["font-size-sprawl"], 1, fmt.Sprintf("%d distinct font-size values", len(sizes)))
 		}
 		twColors := len(twColorRx.FindAllString(text, -1))
 		if twColors >= 8 {
