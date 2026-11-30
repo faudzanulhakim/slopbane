@@ -63,6 +63,25 @@ python3 skills/slopbane/scripts/mode.py set <project> --mode seed
 
 Then invoke the skill in your agent (for example `/slopbane` or by asking for anti-template work) and follow the mode flow. The agent announces the active phase and mode, presents numbered options at each choice point, and records every pick before acting. Answering `gas`, `lanjut`, or `terserah` delegates to the recommended option. Mandatory points (project kind, direction pick, spend approval, preserve or replace, ship or fix) are never auto-picked without you or an explicit delegation.
 
+### Slash commands
+
+Every mode is manually invocable from the slash menu. `install.py` generates the command files in each agent's own format (Claude Code and OpenCode markdown, Cursor/Kilo/Qoder markdown, Gemini CLI TOML, Qwen Code markdown, Copilot `.prompt.md`, Pi prompt templates) at project and global scope; the plugin route ships the same files in `commands/`. Agents that expose skills by name (Antigravity, Cline, Kimi) need no file: `/slopbane` resolves from the skill name. Codex uses `$slopbane` or the `/skills` picker. Amp, DeepSeek and Hermes load the skill by description match.
+
+| Command | What it runs |
+| --- | --- |
+| `/slopbane` | Main entry. First word picks the mode, no mode means `start`. |
+| `/slopbane-start` | Full flow on a new surface: reference research, direction round, build spec, build, gates. |
+| `/slopbane-direction` | Direction round only: research, seed roll, direction cards, user picks, decision recorded. |
+| `/slopbane-build` | Build from an already recorded direction and build spec in DESIGN.md. |
+| `/slopbane-redesign` | Existing project: inventory first, then redesign slice by slice with the preservation list. |
+| `/slopbane-unslop` | Audit an existing UI/code/copy surface and fix findings in tier order. |
+| `/slopbane-code` | Code fingerprint pass only (detector code rules + code-slop reference). |
+| `/slopbane-copy` | Copy pass only (ai_text_scan + copy-slop reference). |
+| `/slopbane-bolder` | Raise the energy of an existing surface without changing its direction. |
+| `/slopbane-quieter` | Lower the energy of an existing surface without changing its direction. |
+| `/slopbane-overdrive` | Maximum-energy pass without changing direction. |
+| `/slopbane-gate` | Run the full gate stack on the target and report PASS/FAIL with evidence. |
+
 Run the scanners directly at any time:
 
 ```bash
