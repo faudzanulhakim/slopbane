@@ -195,23 +195,41 @@ def main():
             "first, verify with the deterministic detector and a rendered "
             "check, close with a PASS/FAIL gate report.")
 
-    def render(fmt):
+    def render(fmt, src_path, body, desc):
         if fmt == "md-args":
-            return open(cmd_src, encoding="utf-8").read()
+            return open(src_path, encoding="utf-8").read()
         if fmt == "toml":
-            body = cmd_body.replace("$ARGUMENTS", "{{args}}").replace('"""', "'''")
-            return f'description = "{DESC}"\nprompt = """\n{body}"""\n'
+            b = body.replace("$ARGUMENTS", "{{args}}").replace('"""', "'''")
+            return f'description = "{desc}"\nprompt = """\n{b}"""\n'
         if fmt == "md-braces":
-            body = cmd_body.replace("$ARGUMENTS", "{{args}}")
-            return f"---\ndescription: {DESC}\n---\n\n{body}"
+            b = body.replace("$ARGUMENTS", "{{args}}")
+            return f"---\ndescription: {desc}\n---\n\n{b}"
         if fmt == "prompt-md":
-            body = cmd_body.replace("$ARGUMENTS", "the task described after this command")
-            return f"---\ndescription: {DESC}\nagent: 'agent'\n---\n\n{body}"
+            b = body.replace("$ARGUMENTS", "the task described after this command")
+            return f"---\ndescription: {desc}\nagent: 'agent'\n---\n\n{b}"
         if fmt == "pi":
-            return (f"---\ndescription: {DESC}\nargument-hint: \"[mode] [target]\"\n"
-                    f"---\n\n{cmd_body}")
-        body = cmd_body.replace("$ARGUMENTS", "the task in this conversation")
-        return f"---\ndescription: {DESC}\n---\n\n{body}"
+            return (f"---\ndescription: {desc}\nargument-hint: \"[target]\"\n"
+                    f"---\n\n{body}")
+        b = body.replace("$ARGUMENTS", "the task in this conversation")
+        return f"---\ndescription: {desc}\n---\n\n{b}"
+
+    # Main command plus one file per mode, so the slash menu lists
+    # /slopbane and /slopbane-<mode> entries side by side.
+    cmd_files = [(cmd_src, cmd_body, DESC, SKILL_NAME)]
+    if source:
+        for m in ["start", "direction", "build", "redesign", "unslop", "code",
+                  "copy", "bolder", "quieter", "overdrive", "gate"]:
+            mp = os.path.join(source, "commands", f"{SKILL_NAME}-{m}.md")
+            if not os.path.isfile(mp):
+                continue
+            raw = open(mp, encoding="utf-8").read()
+            mb = raw.split("---", 2)[2].lstrip("\n") if raw.startswith("---") else raw
+            mdesc = ""
+            for ln in raw.splitlines():
+                if ln.startswith("description:"):
+                    mdesc = ln.split(":", 1)[1].strip().strip('"')
+                    break
+            cmd_files.append((mp, mb, mdesc or DESC, f"{SKILL_NAME}-{m}"))
 
     for a in agents:
         spec = COMMANDS.get(a)
@@ -219,22 +237,24 @@ def main():
             continue
         proj_rel, glob_rel, fname, fmt = spec
         rel = proj_rel if args.scope == "project" else glob_rel
-        cmd_dest = os.path.join(base, rel, fname)
-        if args.remove:
-            if os.path.isfile(cmd_dest):
-                print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {cmd_dest}")
-                if not args.dry_run:
-                    os.remove(cmd_dest)
-            continue
-        if not cmd_body:
-            continue
-        if os.path.isfile(cmd_dest) and not args.force:
-            print(f"exists, skipping (use --force to replace): {cmd_dest}")
-            continue
-        print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {cmd_dest} (/{SKILL_NAME})")
-        if not args.dry_run:
-            os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
-            open(cmd_dest, "w", encoding="utf-8").write(render(fmt))
+        ext = fname[len(SKILL_NAME):]  # ".md", ".toml", ".prompt.md"
+        for src_path, body, desc, cname in cmd_files:
+            cmd_dest = os.path.join(base, rel, cname + ext)
+            if args.remove:
+                if os.path.isfile(cmd_dest):
+                    print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {cmd_dest}")
+                    if not args.dry_run:
+                        os.remove(cmd_dest)
+                continue
+            if not body:
+                continue
+            if os.path.isfile(cmd_dest) and not args.force:
+                print(f"exists, skipping (use --force to replace): {cmd_dest}")
+                continue
+            print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {cmd_dest} (/{cname})")
+            if not args.dry_run:
+                os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
+                open(cmd_dest, "w", encoding="utf-8").write(render(fmt, src_path, body, desc))
 
     # Pointer files (project scope only; global installs load by description).
     if args.scope == "project" and not args.no_pointer:

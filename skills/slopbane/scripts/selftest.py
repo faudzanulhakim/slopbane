@@ -884,7 +884,10 @@ def main():
                 ".github/prompts/slopbane.prompt.md", ".kilo/commands/slopbane.md",
                 ".qoder/commands/slopbane.md", ".pi/prompts/slopbane.md",
                 ".qwen/commands/slopbane.md", ".claude/commands/slopbane.md",
-                ".opencode/commands/slopbane.md"]
+                ".opencode/commands/slopbane.md",
+                ".cursor/commands/slopbane-code.md",
+                ".gemini/commands/slopbane-gate.toml",
+                ".claude/commands/slopbane-unslop.md"]
         r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
                  "--agent", "cursor,gemini,copilot,kilo,qoder,pi,qwen,claude,opencode",
                  "--scope", "project", "--project-dir", td, "--dry-run"])
