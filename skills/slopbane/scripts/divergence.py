@@ -17,7 +17,6 @@ anything of its own.
 Usage: divergence.py <project> [--json]
 Exit 0 far enough, 2 too close to slop, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI checker; printed verdicts are the product
 import argparse
 import json
 import os

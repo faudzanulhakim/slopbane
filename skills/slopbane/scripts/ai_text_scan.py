@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # slopbane-disable placeholder-identity: the patterns below name the placeholders they hunt
-# slopbane-disable ai-comment: the patterns below name the narration they hunt
 """ai_text_scan.py - worklist of AI-voiced text inside code.
 
 Report-only companion to the detector rules ai-comment,

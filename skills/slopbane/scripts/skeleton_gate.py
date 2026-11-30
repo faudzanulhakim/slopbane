@@ -19,7 +19,6 @@ Usage:
   skeleton_gate.py --show <project>
 Exit 0 pass, 2 too similar, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI checker; printed verdicts are the product
 import argparse
 import json
 import os

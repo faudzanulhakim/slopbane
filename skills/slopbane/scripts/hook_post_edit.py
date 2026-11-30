@@ -10,7 +10,6 @@ Usage (wired by hooks/hooks.json in the plugin):
   hook_post_edit.py < payload.json
 Stdlib only.
 """
-# slopbane-disable console-log: hook script; printed findings are the product
 import json
 import os
 import subprocess

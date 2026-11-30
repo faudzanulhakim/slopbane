@@ -21,7 +21,6 @@ families and were rejected as slop themselves. Pass --rows with the
 product's real core-surface content so each card shows the actual
 product surface in that material, not a placeholder mockup. Stdlib only.
 """
-# slopbane-disable console-log: CLI generator; the printed path is the product
 import argparse
 import html
 import sys

@@ -10,7 +10,6 @@ Usage: ignore_audit.py <file-or-dir> [...]
 Exit 0 no stale waivers, 2 stale waivers found, 1 infra error.
 Stdlib only.
 """
-# slopbane-disable console-log: CLI checker; printed verdicts are the product
 import json
 import os
 import re

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# slopbane-disable console-log: CLI emitter; printed CSS is the product
 """Motion recipes: named, production-grade CSS motion, emitted not improvised.
 
 motion_audit.py checks motion; this script *makes* it. Each recipe is a

@@ -169,7 +169,7 @@
     "skills/slopbane/scripts/kickoff.py|vague-todo|45|- Ground: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|46|- Surface: TODO",
     "skills/slopbane/scripts/selftest.py|long-file|1|907 lines",
-    "skills/slopbane/scripts/skeleton_gate.py|patch-script|59|words = cm.group(1).lower().replace(\"-\", \" \").replace(\"_\", \" \").split()",
-    "skills/slopbane/scripts/slopbane.py|buzzword-comment|282|r\"(//|#|/\\*|\\\"\\\"\\\")[^\\n]{0,80}\\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\\b\","
+    "skills/slopbane/scripts/skeleton_gate.py|patch-script|58|words = cm.group(1).lower().replace(\"-\", \" \").replace(\"_\", \" \").split()",
+    "skills/slopbane/scripts/slopbane.py|buzzword-comment|281|r\"(//|#|/\\*|\\\"\\\"\\\")[^\\n]{0,80}\\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\\b\","
   ]
 }

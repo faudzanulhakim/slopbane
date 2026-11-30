@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# slopbane-disable console-log: CLI exporter; printed paths are the product
 """Token export: DESIGN.md tokens -> CSS vars, Tailwind, JSON, Figma.
 
 The DESIGN.md tokens table is the single source of truth; every other

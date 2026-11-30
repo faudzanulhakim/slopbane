@@ -27,7 +27,6 @@ Usage:
 Exit 0 advanced/ok, 2 gate failed or refused, 1 infra error.
 Stdlib only.
 """
-# slopbane-disable console-log: CLI state machine; printed verdicts are the product
 import argparse
 import json
 import os

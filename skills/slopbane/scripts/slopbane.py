@@ -2,7 +2,6 @@
 # slopbane-disable mock-in-prod: this file defines the detection patterns, it ships no mock data
 # slopbane-disable lorem: the lorem rule's own pattern and message live in this file
 # slopbane-disable placeholder-identity: the rule's own pattern names the placeholders it hunts
-# slopbane-disable ai-comment: the rule's own pattern names the narration it hunts
 # slopbane-disable emoji-comment: the rule's own pattern contains the emoji range it hunts
 # slopbane-disable secret-in-client: the rule pattern itself contains the key shapes it hunts
 # slopbane-disable numbered-name: the rule pattern itself contains the numbered names it hunts

@@ -17,7 +17,6 @@ comp_gate.py to verify the build against the comp.
 Usage: comp_spec.py <comp.png> [--json]
 Exit 0 ok, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI analyzer; printed measurements are the product
 import argparse
 import collections
 import json

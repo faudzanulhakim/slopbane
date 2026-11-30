@@ -11,7 +11,6 @@ Usage:
   wiring.py --snapshot <path>         print the inventory as JSON
 Exit 0 nothing lost, 2 wiring lost, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI checker; printed verdicts are the product
 import argparse
 import json
 import os

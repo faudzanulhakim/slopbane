@@ -18,7 +18,6 @@ Usage:
                [--min-ssim 0.72] [--max-mismatch 8] [--json]
 Exit 0 pass, 2 fail, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI gate; printed verdicts are the product
 import argparse
 import json
 import os

@@ -10,7 +10,6 @@ Verifies, mechanically:
 Usage: repo_check.py [repo-root]   (default: the skill root above scripts/)
 Exit 0 consistent, 2 drift found, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI checker; printed verdicts are the product
 import json
 import os
 import re

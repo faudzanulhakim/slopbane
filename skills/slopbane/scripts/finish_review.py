@@ -16,7 +16,6 @@ Usage:
   finish_review.py verdict <project> --verdict ship|fix|rebuild --note "..."
 Exit 0 ok, 1 infra error. Stdlib only.
 """
-# slopbane-disable console-log: CLI tool; printed paths are the product
 import argparse
 import json
 import os

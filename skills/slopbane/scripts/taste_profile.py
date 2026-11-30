@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# slopbane-disable console-log: CLI profile tool; printed verdicts are the product
 """Persistent taste profile: learn the user's verdicts across projects.
 
 Field lesson (2026-11-28): six builds rejected in a row because every
