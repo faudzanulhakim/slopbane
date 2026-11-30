@@ -10,7 +10,7 @@ Project scope folders (global scope uses the same folder name under home, except
 
 - Claude Code: `.claude/skills/`, pointer `CLAUDE.md`
 - Codex: `.codex/skills/`, pointer `AGENTS.md`. Global documented location is `~/.agents/skills/`, the installer uses that at global scope.
-- Antigravity: `.agents/skills/`, pointer `AGENTS.md`. Global is `~/.gemini/config/skills/`.
+- Antigravity: `.agents/skills/`, pointer `AGENTS.md`. Global is `~/.gemini/config/skills/` for the App/IDE and `~/.gemini/antigravity-cli/skills/` for the CLI; `install.py --scope global` installs to both so `/slopbane` resolves on every surface (skills are slash-invocable by name in Antigravity).
 - OpenCode: `.opencode/skills/`, pointer `AGENTS.md`. Global documented is `~/.config/opencode/skills/`.
 - Cursor: `.cursor/skills/`, pointer `AGENTS.md`
 - Cline: `.cline/skills/`, pointer `AGENTS.md`

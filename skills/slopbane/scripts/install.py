@@ -55,6 +55,13 @@ AGENTS = {
            "Pi: answer the trust prompt on first run, `/trust` saves it."),
     "qwen": (".qwen/skills", ".agents/skills", "QWEN.md", ""),
 }
+# Extra global dirs installed alongside the main one (scope=global only).
+# Antigravity ships three surfaces with two global skill trees: the App/IDE
+# reads ~/.gemini/config/skills, the CLI reads ~/.gemini/antigravity-cli/skills.
+# Installing to both makes /slopbane resolve on every surface.
+EXTRA_GLOBAL = {
+    "antigravity": [".gemini/antigravity-cli/skills"],
+}
 # Agents that also read a second folder beside their own (collision risk).
 ALSO_READS = {
     "opencode": [".claude/skills", ".agents/skills"],
@@ -103,7 +110,8 @@ def main():
     if args.list:
         for name, (proj_dir, glob_dir, pointer, note) in AGENTS.items():
             glob = glob_dir or ("~/" + proj_dir)
-            print(f"{name}: project {proj_dir}/, global {glob}/, pointer {pointer}")
+            extra = "".join(f" + {e}/" for e in EXTRA_GLOBAL.get(name, []))
+            print(f"{name}: project {proj_dir}/, global {glob}/{extra}, pointer {pointer}")
         print("all: every agent above")
         return 0
 
@@ -136,6 +144,9 @@ def main():
         proj_dir, glob_dir, pointer, note = AGENTS[a]
         rel = proj_dir if args.scope == "project" else (glob_dir or proj_dir)
         targets.setdefault(rel, []).append(a)
+        if args.scope == "global":
+            for extra in EXTRA_GLOBAL.get(a, []):
+                targets.setdefault(extra, []).append(a)
 
     installed_dirs = []
     for rel, covered in sorted(targets.items()):

@@ -868,6 +868,16 @@ def main():
         check("kickoff scaffolds project, strict gate red on missing research", ok,
               r.stdout[-120:])
 
+    # 15. Antigravity global install covers App/IDE + CLI skill trees
+    with tempfile.TemporaryDirectory() as td:
+        r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
+                 "--agent", "antigravity", "--scope", "global", "--home", td])
+        ok = (r.returncode == 0
+              and os.path.exists(os.path.join(td, ".gemini", "config", "skills", "slopbane", "SKILL.md"))
+              and os.path.exists(os.path.join(td, ".gemini", "antigravity-cli", "skills", "slopbane", "SKILL.md")))
+        check("antigravity global install hits config + antigravity-cli trees", ok,
+              r.stdout[-120:])
+
     r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"), "--kind", "finance"])
     check("catalog covers finance with avoid list",
           r.returncode == 0 and "avoid [finance]" in r.stdout and "3 candidates" in r.stdout, r.stdout[:80])
