@@ -268,6 +268,61 @@ def main():
             rs_ids = probe_ids([rust_bin])
             check("new rules probe (rust parity)", rs_ids == py_ids,
                   ",".join(sorted(py_ids ^ rs_ids)))
+        # anti-template probe: centered hero, no imagery, stock section order
+        probe2 = os.path.join(td, "probe2.html")
+        open(probe2, "w").write(
+            '<html><head><style>.hero{text-align:center}</style></head><body>'
+            '<section class="hero"><h1>Judul</h1><button class="btn">Mulai</button></section>'
+            "<h2>Fitur Unggulan</h2><h2>Testimoni</h2><h2>Harga</h2><h2>FAQ</h2>"
+            "</body></html>")
+        want2 = {"centered-hero", "no-imagery", "stock-section-order"}
+        r2 = run([py, os.path.join(scripts, "slopbane.py"), "--json", probe2])
+        try:
+            d2 = json.loads(r2.stdout)
+            ids2 = {f["rule"] for res in d2["results"] for f in res["findings"]}
+        except Exception:
+            ids2 = set()
+        check("anti-template probe (python)", want2 <= ids2, ",".join(sorted(want2 - ids2)))
+        if os.path.isfile(rust_bin):
+            rr2 = run([rust_bin, "--json", probe2])
+            try:
+                dr2 = json.loads(rr2.stdout)
+                rids2 = {f["rule"] for res in dr2["results"] for f in res["findings"]}
+            except Exception:
+                rids2 = set()
+            check("anti-template probe (rust parity)", rids2 == ids2,
+                  ",".join(sorted(ids2 ^ rids2)))
+        # design_gate: signature must include a layout decision
+        dproj = os.path.join(td, "dproj")
+        os.makedirs(dproj)
+        design = (
+            "# D\n\nrefs https://a.example https://b.example https://c.example\n"
+            "## Visual traits\n- x\n## Material system\n- y\n"
+            "taken: a developed: b refused: c\n## Tokens\n| --ground | #000 |\n"
+            "## Signature decisions\n- gold accent on CTAs\n- serif display type\n"
+            "- dark ground\n## Seed layout consequence\n- x\n"
+            "## Reference skeletons\n- lead: hero card grid\n"
+            "Direction decision: delegated\n")
+        open(os.path.join(dproj, "DESIGN.md"), "w").write(design)
+        r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
+        check("design_gate rejects color-only signatures",
+              r.returncode == 2 and "layout decision" in r.stdout)
+        open(os.path.join(dproj, "DESIGN.md"), "w").write(
+            design.replace("- dark ground", "- asymmetric split hero with overlap"))
+        r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
+        check("design_gate accepts layout signature", r.returncode == 0)
+        # skeleton band: follows lead grammar without cloning
+        open(os.path.join(dproj, "index.html"), "w").write(
+            '<html><body><header></header><section class="hero"></section>'
+            '<div class="card"></div><div class="grid"></div>'
+            '<table></table><form></form><ul class="list"></ul>'
+            '<section></section><section></section><footer></footer></body></html>')
+        r = run([py, os.path.join(scripts, "skeleton_gate.py"), "--band", dproj])
+        check("skeleton band passes follower", r.returncode == 0 and "BAND PASS" in r.stdout, r.stdout.strip())
+        open(os.path.join(dproj, "index.html"), "w").write(
+            '<html><body><table></table><form></form></body></html>')
+        r = run([py, os.path.join(scripts, "skeleton_gate.py"), "--band", dproj])
+        check("skeleton band fails ignorer", r.returncode == 2 and "ignored" in r.stdout)
         # mode.py report smoke
         proj = os.path.join(td, "proj")
         os.makedirs(proj)
@@ -372,7 +427,7 @@ def main():
         os.makedirs(os.path.join(dg, ".slopbane", "refs"), exist_ok=True)
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
-                    "## Signature decisions\n- one\n- two\n- three\n"
+                    "## Signature decisions\n- one\n- two\n- asymmetric grid layout\n"
                     "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
                     "## Reference skeletons\n- refa: sidebar hero panel table\n"
                     "Direction decision: user-picked from direction cards\n")

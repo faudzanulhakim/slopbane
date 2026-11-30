@@ -42,6 +42,21 @@ def signature_ok(text):
     return len(bullets) >= 3
 
 
+LAYOUT_WORDS = re.compile(
+    r"\b(grid|layout|asymmetr\w*|asimetris|overlap|tumpang|full-bleed|sticky|split|"
+    r"sidebar|column|kolom|diagonal|offset|breakout|masonry|horizontal|pinned|"
+    r"layer\w*|lapis\w*|order|urutan|density|kepadatan|whitespace|rail|"
+    r"drill-down|drawer|panel|section order|region)\b", re.I)
+
+
+def signature_layout_ok(text):
+    # Field lesson 2026-11-30: color/type-only signatures still read as the
+    # stock template; at least one signature must move the layout itself.
+    body = section_body(text, r"signature decisions")
+    bullets = [ln for ln in body.splitlines() if re.match(r"\s*[-*]\s+\S", ln)]
+    return any(LAYOUT_WORDS.search(b) for b in bullets)
+
+
 def seed_layout_ok(text):
     body = section_body(text, r"seed layout consequence")
     return len([ln for ln in body.splitlines() if ln.strip()]) >= 1
@@ -64,6 +79,7 @@ CHECKS = [
     ("taken/developed/refused record", lambda t: all(w in t.lower() for w in ("taken", "developed", "refused")) or all(w in t.lower() for w in ("diambil", "dikembangkan", "ditolak"))),
     ("tokens table", lambda t: bool(re.search(r"^##.*token", t, re.I | re.M)) or t.count("#") >= 6 and "|" in t),
     ("Signature decisions (>=3)", signature_ok),
+    ("Signature includes a layout decision", signature_layout_ok),
     ("Seed layout consequence", seed_layout_ok),
     ("Reference skeletons", ref_skeletons_ok),
     ("Direction decision recorded", direction_decision_ok),

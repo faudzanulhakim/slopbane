@@ -15,9 +15,19 @@ one per line in DESIGN.md under "## Reference skeletons":
 
 Usage:
   skeleton_gate.py --check <project> [--threshold 0.7]
+  skeleton_gate.py --band <project> [--lead <name>] [--floor 0.35] [--threshold 0.7]
   skeleton_gate.py --register <project>
   skeleton_gate.py --show <project>
 Exit 0 pass, 2 too similar, 1 infra error. Stdlib only.
+
+--band (field lesson 2026-11-30: reference-led builds kept failing the
+eye because the builder flattened the reference into its own template
+center - neither following the grammar nor diverging on purpose). It
+compares the build skeleton against the LEAD reference skeleton (first
+entry in DESIGN.md "Reference skeletons", or --lead <name>) and requires
+a band: at or above --floor (the grammar was actually followed) and
+below --threshold (not a clone). Below floor = reference ignored;
+above threshold = clone. Both fail.
 """
 import argparse
 import json
@@ -77,13 +87,7 @@ def content_skeleton(tokens):
     return [t for t in tokens if t not in CHROME]
 
 
-def similarity(a, b):
-    a, b = content_skeleton(a), content_skeleton(b)
-    if not a or not b:
-        return 0.0
-    # longest common subsequence over content tokens, Dice-normalized;
-    # chrome (sidebar/topbar/nav) is excluded: every app has it, the
-    # convergence that matters is the main-content region order
+def lcs_len(a, b):
     dp = [0] * (len(b) + 1)
     for x in a:
         prev = 0
@@ -91,7 +95,28 @@ def similarity(a, b):
             cur = dp[j]
             dp[j] = prev + 1 if x == y else max(dp[j], dp[j - 1])
             prev = cur
-    return 2 * dp[len(b)] / (len(a) + len(b))
+    return dp[len(b)]
+
+
+def similarity(a, b):
+    a, b = content_skeleton(a), content_skeleton(b)
+    if not a or not b:
+        return 0.0
+    # longest common subsequence over content tokens, Dice-normalized;
+    # chrome (sidebar/topbar/nav) is excluded: every app has it, the
+    # convergence that matters is the main-content region order
+    return 2 * lcs_len(a, b) / (len(a) + len(b))
+
+
+def containment(build, lead):
+    # Fraction of the lead reference's content regions that appear, in
+    # order, in the build. Dice punishes a build that extends the
+    # reference with more sections; containment measures only whether
+    # the reference grammar was followed.
+    b, l = content_skeleton(build), content_skeleton(lead)
+    if not l:
+        return 0.0
+    return lcs_len(b, l) / len(l)
 
 
 def load_registry():
@@ -99,6 +124,31 @@ def load_registry():
         return json.load(open(REGISTRY, encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+REF_ALIASES = {"header": "topbar", "navbar": "nav", "navigation": "nav"}
+
+
+def normalize_ref_tokens(toks):
+    # Reference skeletons are written free-form from screenshots
+    # ("hero-checklist glowing-trust-card counted-pills"); map each token
+    # into the same hint vocabulary the build extractor emits so the band
+    # comparison measures grammar, not spelling.
+    out = []
+    for t in toks:
+        t = REF_ALIASES.get(t, t)
+        mapped = None
+        for part in t.replace("_", "-").split("-"):
+            for h in HINTS:
+                if part.startswith(h):
+                    mapped = h
+                    break
+            if mapped:
+                break
+        tok = mapped or t
+        if not out or out[-1] != tok:
+            out.append(tok)
+    return out
 
 
 def reference_skeletons(project):
@@ -122,11 +172,14 @@ def reference_skeletons(project):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check")
+    ap.add_argument("--band")
+    ap.add_argument("--lead")
+    ap.add_argument("--floor", type=float, default=0.35)
     ap.add_argument("--register")
     ap.add_argument("--show")
     ap.add_argument("--threshold", type=float, default=0.7)
     args = ap.parse_args()
-    project = args.check or args.register or args.show
+    project = args.check or args.band or args.register or args.show
     if not project:
         ap.print_usage(sys.stderr)
         return 1
@@ -145,6 +198,29 @@ def main():
         os.makedirs(os.path.dirname(REGISTRY), exist_ok=True)
         json.dump(reg, open(REGISTRY, "w", encoding="utf-8"), indent=2)
         print(f"registered {name}: {' '.join(skel)}")
+        return 0
+    if args.band:
+        refs = reference_skeletons(project)
+        if not refs:
+            print("skeleton band: no reference skeletons recorded in DESIGN.md")
+            return 1
+        lead_name = args.lead or next(iter(refs))
+        if lead_name not in refs:
+            print(f"skeleton band: lead reference '{lead_name}' not in DESIGN.md (have: {', '.join(refs)})")
+            return 1
+        lead_toks = normalize_ref_tokens(refs[lead_name])
+        s = similarity(skel, lead_toks)
+        c = containment(skel, lead_toks)
+        print(f"{name} skeleton: {' '.join(skel)}")
+        print(f"lead reference {lead_name}: {' '.join(lead_toks)} (recorded: {' '.join(refs[lead_name])})")
+        print(f"containment {c:.0%} (floor {args.floor:.0%}), dice {s:.0%} (clone at {args.threshold:.0%})")
+        if c < args.floor:
+            print("SKELETON BAND FAIL: below floor - the lead reference grammar was ignored; rebuild following it")
+            return 2
+        if s >= args.threshold:
+            print("SKELETON BAND FAIL: at/above threshold - clone of the reference; diverge the shell")
+            return 2
+        print("SKELETON BAND PASS: follows the reference grammar without cloning it")
         return 0
     worst = (0.0, None)
     compared = False

@@ -84,6 +84,9 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "glass-overuse", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "backdrop blur on more than 2 surfaces", check: None },
             Rule { id: "glow-shadow", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"box-shadow\s*:[^;]*(0\s+0\s+\d+px|glow)|shadow-\[0_0_", message: "zero-offset glow shadow", check: None },
             Rule { id: "pill-everything", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "pill radius (9999px / rounded-full) on many unrelated elements", check: None },
+            Rule { id: "centered-hero", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"(<h1[^>]*text-align\s*:\s*center|h1\s*\{[^}]*text-align\s*:\s*center|\.hero[^{]*\{[^}]*text-align\s*:\s*center)", message: "centered hero stack (badge, headline, sub, CTAs) - the stock landing template", check: None },
+            Rule { id: "no-imagery", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "headline and CTAs but zero imagery (no img, svg, video, or background image)", check: None },
+            Rule { id: "stock-section-order", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "sections in stock template order (features, testimonials, pricing, FAQ)", check: None },
             Rule { id: "side-tab", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]", message: "colored side stripe on a card or row", check: None },
             Rule { id: "eyebrow-chip", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1", message: "pill or kicker parked above the headline", check: None },
             Rule { id: "numbered-sections", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*0[123]\s*/|>\s*0[123]\s*</", message: "decorative 01 / 02 / 03 section numbers", check: None },
@@ -156,7 +159,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "useeffect-fetch", category: "code", severity: "advisory", scopes: EFFECT_EXT, pattern: "", message: "fetch inside useEffect with no abort or cleanup", check: None },
             Rule { id: "div-soup", category: "code", severity: "advisory", scopes: UI_EXT, pattern: "", message: "div soup, layout built from divs instead of semantic elements", check: None },
             Rule { id: "inline-style", category: "code", severity: "advisory", scopes: JSX_EXT, pattern: "", message: "inline style objects sprawl, no design system", check: None },
-            Rule { id: "gradient-blob", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()", message: "blurred gradient blob behind the hero, decoration instead of content", check: None },
+            Rule { id: "gradient-blob", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()|filter\s*:\s*blur\((4[0-9]|[5-9][0-9]|[0-9]{3,})px\)", message: "blurred gradient blob behind the hero, decoration instead of content", check: None },
             Rule { id: "tilted-mockup", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style", message: "perspective-tilted product mockup, nobody screenshotted real software that way", check: None },
             Rule { id: "trusted-by", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"trusted by|as seen (on|in)|featured in|powered by \d|backed by", message: "borrowed-credibility strip, name real customers with permission or cut it", check: None },
             Rule { id: "count-up-stats", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)", message: "animated count-up stat, motion dressing up an unsourced number", check: None },
@@ -375,6 +378,14 @@ fn fade_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"fade[-_ ]?up|FadeUp|data-aos"))
 }
+fn h2_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?is)<h2[^>]*>(.*?)</h2>").unwrap())
+}
+fn strip_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<[^>]+>").unwrap())
+}
 fn interactive_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"<button|<a\s|onclick|addEventListener|@click|onClick").unwrap())
@@ -556,6 +567,34 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         let js_interactive = js_interactive_rx().find_iter(&text).count();
         if js_interactive >= 1 && !motion_rx().is_match(&text) {
             add(rule_by_id("no-motion"), 1, "JS interactivity with zero transition/animation", &mut findings);
+        }
+        if [".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"].contains(&ext.as_str()) {
+            let has_imagery = low_text.contains("<img") || low_text.contains("<svg")
+                || low_text.contains("<video") || low_text.contains("background-image")
+                || low_text.contains("<picture");
+            if low_text.contains("<h1") && (low_text.contains("<button") || low_text.contains("btn")) && !has_imagery {
+                add(rule_by_id("no-imagery"), 1, "headline and CTAs but zero imagery", &mut findings);
+            }
+            let heads: Vec<String> = h2_rx().captures_iter(&text)
+                .map(|c| strip_tag_rx().replace_all(&c[1], "").trim().to_lowercase())
+                .collect();
+            let groups: [&[&str]; 4] = [
+                &["feature", "fitur", "keunggulan"],
+                &["testimon", "testimoni", "kata mereka"],
+                &["pricing", "harga", "paket"],
+                &["faq", "tanya", "pertanyaan"],
+            ];
+            let mut present: Vec<usize> = Vec::new();
+            for g in groups {
+                if let Some(i) = heads.iter().position(|h| g.iter().any(|k| h.contains(k))) {
+                    present.push(i);
+                }
+            }
+            let mut sorted_present = present.clone();
+            sorted_present.sort_unstable();
+            if present.len() >= 3 && present == sorted_present {
+                add(rule_by_id("stock-section-order"), 1, "sections in stock template order", &mut findings);
+            }
         }
         let tw_colors = tw_color_rx().find_iter(&text).count();
         if tw_colors >= 8 {
@@ -1155,15 +1194,18 @@ fn cmd_design_gate(args: &[String]) -> i32 {
         re.captures(&text).and_then(|c| c.get(1)).map(|g| g.as_str().to_string()).unwrap_or_default()
     };
     let sig_body = section_body("signature decisions");
-    let sig_bullets = sig_body.lines().filter(|l| {
+    let sig_bullet_lines: Vec<&str> = sig_body.lines().filter(|l| {
         let t = l.trim_start();
         (t.starts_with("- ") || t.starts_with("* ")) && t.len() > 2
-    }).count();
+    }).collect();
+    let sig_bullets = sig_bullet_lines.len();
+    let layout_re = Regex::new(r"(?i)\b(grid|layout|asymmetr\w*|asimetris|overlap|tumpang|full-bleed|sticky|split|sidebar|column|kolom|diagonal|offset|breakout|masonry|horizontal|pinned|layer\w*|lapis\w*|order|urutan|density|kepadatan|whitespace|rail|drill-down|drawer|panel|section order|region)\b").unwrap();
+    let sig_layout = sig_bullet_lines.iter().any(|l| layout_re.is_match(l));
     let seed_body = section_body("seed layout consequence");
     let refskel_body = section_body("reference skeletons");
     let refskel_re = Regex::new(r"(?m)^\s*[-*]\s*[\w .-]+:\s*\S+").unwrap();
     let dirdec_re = Regex::new(r"(?im)^\s*[-*]?\s*direction decision:.*\b(user|delegated|example)\b").unwrap();
-    let checks: [(&str, bool); 9] = [
+    let checks: [(&str, bool); 10] = [
         ("reference URLs (>=3)", url_re.find_iter(&text).count() >= 3),
         ("Visual traits section", vt_re.is_match(&text)),
         ("Material system section", ms_re.is_match(&text)),
@@ -1172,6 +1214,7 @@ fn cmd_design_gate(args: &[String]) -> i32 {
                 || ["diambil", "dikembangkan", "ditolak"].iter().all(|w| lower.contains(w))),
         ("tokens table", tok_re.is_match(&text) || (text.matches('#').count() >= 6 && text.contains('|'))),
         ("Signature decisions (>=3)", sig_bullets >= 3),
+        ("Signature includes a layout decision", sig_layout),
         ("Seed layout consequence", seed_body.lines().any(|l| !l.trim().is_empty())),
         ("Reference skeletons", refskel_re.is_match(&refskel_body)),
         ("Direction decision recorded", dirdec_re.is_match(&text)),

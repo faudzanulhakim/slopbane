@@ -64,7 +64,7 @@ card/list anatomy, density, one not-generated tell). Screenshots live in
 ## Signature decisions
 - TODO: a screenshot-visible decision present in no reference
 - TODO: second
-- TODO: third
+- TODO: third (at least one signature must move the layout itself: grid, asymmetry, overlap, region order, density - color/type-only signatures fail the gate)
 """
 
 

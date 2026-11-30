@@ -55,6 +55,13 @@ RULES = [
      "zero-offset glow shadow"),
     ("pill-everything", "ui", "quality", UI_EXT, None,
      "pill radius (9999px / rounded-full) on many unrelated elements"),
+    ("centered-hero", "ui", "quality", UI_EXT,
+     r"(<h1[^>]*text-align\s*:\s*center|h1\s*\{[^}]*text-align\s*:\s*center|\.hero[^{]*\{[^}]*text-align\s*:\s*center)",
+     "centered hero stack (badge, headline, sub, CTAs) - the stock landing template"),
+    ("no-imagery", "ui", "advisory", UI_EXT, None,
+     "headline and CTAs but zero imagery (no img, svg, video, or background image)"),
+    ("stock-section-order", "ui", "advisory", UI_EXT, None,
+     "sections in stock template order (features, testimonials, pricing, FAQ)"),
     ("side-tab", "ui", "purpose", UI_EXT,
      r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]",
      "colored side stripe on a card or row"),
@@ -210,7 +217,7 @@ RULES = [
     ("inline-style", "code", "advisory", {".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"}, None,
      "inline style objects sprawl, no design system"),
     ("gradient-blob", "ui", "purpose", UI_EXT,
-     r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()",
+     r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()|filter\s*:\s*blur\((4[0-9]|[5-9][0-9]|[0-9]{3,})px\)",
      "blurred gradient blob behind the hero, decoration instead of content"),
     ("tilted-mockup", "ui", "advisory", UI_EXT,
      r"perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style",
@@ -377,6 +384,22 @@ def scan_file(path):
         js_interactive = len(re.findall(r"addEventListener|onclick|@click|onClick", text))
         if js_interactive >= 1 and not re.search(r"transition|animation|@keyframes|prefers-reduced-motion", text, re.I):
             add(by_id["no-motion"], 1, "JS interactivity with zero transition/animation")
+        lower = text.lower()
+        if ext in {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"}:
+            if "<h1" in lower and ("<button" in lower or "btn" in lower) and not any(
+                    t in lower for t in ("<img", "<svg", "<video", "background-image", "<picture")):
+                add(by_id["no-imagery"], 1, "headline and CTAs but zero imagery")
+            heads = [re.sub(r"<[^>]+>", "", h).strip().lower()
+                     for h in re.findall(r"<h2[^>]*>(.*?)</h2>", text, re.I | re.S)]
+            groups = [["feature", "fitur", "keunggulan"], ["testimon", "testimoni", "kata mereka"],
+                      ["pricing", "harga", "paket"], ["faq", "tanya", "pertanyaan"]]
+            first = []
+            for g in groups:
+                idx = next((i for i, h in enumerate(heads) if any(k in h for k in g)), None)
+                first.append(idx)
+            present = [i for i in first if i is not None]
+            if len(present) >= 3 and present == sorted(present):
+                add(by_id["stock-section-order"], 1, "sections in stock template order")
         tw_colors = len(re.findall(
             r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-"
             r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",

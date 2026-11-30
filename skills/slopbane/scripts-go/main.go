@@ -69,6 +69,9 @@ var rules = []*Rule{
 	{"glass-overuse", "ui", "purpose", uiExt, "", "backdrop blur on more than 2 surfaces", nil, nil},
 	{"glow-shadow", "ui", "purpose", uiExt, `box-shadow\s*:[^;]*(0\s+0\s+\d+px|glow)|shadow-\[0_0_`, "zero-offset glow shadow", nil, nil},
 	{"pill-everything", "ui", "quality", uiExt, "", "pill radius (9999px / rounded-full) on many unrelated elements", nil, nil},
+	{"centered-hero", "ui", "quality", uiExt, `(<h1[^>]*text-align\s*:\s*center|h1\s*\{[^}]*text-align\s*:\s*center|\.hero[^{]*\{[^}]*text-align\s*:\s*center)`, "centered hero stack (badge, headline, sub, CTAs) - the stock landing template", nil, nil},
+	{"no-imagery", "ui", "advisory", uiExt, "", "headline and CTAs but zero imagery (no img, svg, video, or background image)", nil, nil},
+	{"stock-section-order", "ui", "advisory", uiExt, "", "sections in stock template order (features, testimonials, pricing, FAQ)", nil, nil},
 	{"side-tab", "ui", "purpose", uiExt, `border-(left|right)\s*:\s*[2-9]px|border-l-[248]`, "colored side stripe on a card or row", nil, nil},
 	{"eyebrow-chip", "ui", "purpose", uiExt, `(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1`, "pill or kicker parked above the headline", nil, nil},
 	{"numbered-sections", "ui", "advisory", copyExt, `>\s*0[123]\s*/|>\s*0[123]\s*</`, "decorative 01 / 02 / 03 section numbers", nil, nil},
@@ -141,7 +144,7 @@ var rules = []*Rule{
 	{"useeffect-fetch", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true}, "", "fetch inside useEffect with no abort or cleanup", nil, nil},
 	{"div-soup", "code", "advisory", uiExt, "", "div soup, layout built from divs instead of semantic elements", nil, nil},
 	{"inline-style", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}, "", "inline style objects sprawl, no design system", nil, nil},
-	{"gradient-blob", "ui", "purpose", uiExt, `(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()`, "blurred gradient blob behind the hero, decoration instead of content", nil, nil},
+	{"gradient-blob", "ui", "purpose", uiExt, `(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()|filter\s*:\s*blur\((4[0-9]|[5-9][0-9]|[0-9]{3,})px\)`, "blurred gradient blob behind the hero, decoration instead of content", nil, nil},
 	{"tilted-mockup", "ui", "advisory", uiExt, `perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style`, "perspective-tilted product mockup, nobody screenshotted real software that way", nil, nil},
 	{"trusted-by", "copy", "advisory", copyExt, `trusted by|as seen (on|in)|featured in|powered by \d|backed by`, "borrowed-credibility strip, name real customers with permission or cut it", nil, nil},
 	{"count-up-stats", "ui", "advisory", uiExt, `count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)`, "animated count-up stat, motion dressing up an unsourced number", nil, nil},
@@ -339,6 +342,8 @@ var (
 	jsInteractiveRx = regexp.MustCompile(`addEventListener|onclick|@click|onClick`)
 	feedbackRx = regexp.MustCompile(`:hover|:focus|hover:`)
 	motionRx   = regexp.MustCompile(`(?i)transition|animation|@keyframes|prefers-reduced-motion`)
+	h2Rx       = regexp.MustCompile(`(?is)<h2[^>]*>(.*?)</h2>`)
+	stripTagRx = regexp.MustCompile(`<[^>]+>`)
 	genericRx = regexp.MustCompile(`\b(data|item|temp|tmp|helper|utils|manager|handler|result|value|obj)\b`)
 	wordRx    = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]*\b`)
 	wsRx      = regexp.MustCompile(`\s+`)
@@ -465,6 +470,49 @@ func scanFile(path string, data []byte) FileResult {
 		jsInteractive := len(jsInteractiveRx.FindAllString(text, -1))
 		if jsInteractive >= 1 && !motionRx.MatchString(text) {
 			add(byID["no-motion"], 1, "JS interactivity with zero transition/animation")
+		}
+		if ext == ".html" || ext == ".htm" || ext == ".jsx" || ext == ".tsx" || ext == ".vue" || ext == ".svelte" {
+			hasImagery := strings.Contains(lowText, "<img") || strings.Contains(lowText, "<svg") ||
+				strings.Contains(lowText, "<video") || strings.Contains(lowText, "background-image") ||
+				strings.Contains(lowText, "<picture")
+			if strings.Contains(lowText, "<h1") && (strings.Contains(lowText, "<button") || strings.Contains(lowText, "btn")) && !hasImagery {
+				add(byID["no-imagery"], 1, "headline and CTAs but zero imagery")
+			}
+			var heads []string
+			for _, m := range h2Rx.FindAllStringSubmatch(text, -1) {
+				heads = append(heads, strings.ToLower(strings.TrimSpace(stripTagRx.ReplaceAllString(m[1], ""))))
+			}
+			groups := [][]string{{"feature", "fitur", "keunggulan"}, {"testimon", "testimoni", "kata mereka"}, {"pricing", "harga", "paket"}, {"faq", "tanya", "pertanyaan"}}
+			var present []int
+			for _, g := range groups {
+				for i, h := range heads {
+					found := false
+					for _, k := range g {
+						if strings.Contains(h, k) {
+							found = true
+							break
+						}
+					}
+					if found {
+						present = append(present, i)
+						break
+					}
+				}
+			}
+			sortedPresent := append([]int{}, present...)
+			sort.Ints(sortedPresent)
+			sameOrder := len(present) == len(sortedPresent)
+			if sameOrder {
+				for i := range present {
+					if present[i] != sortedPresent[i] {
+						sameOrder = false
+						break
+					}
+				}
+			}
+			if len(present) >= 3 && sameOrder {
+				add(byID["stock-section-order"], 1, "sections in stock template order")
+			}
 		}
 		twColors := len(twColorRx.FindAllString(text, -1))
 		if twColors >= 8 {

@@ -38,6 +38,8 @@ A finding is not done when it is understood. It is done when the code changed or
 - **gradient-border**: use a real border in a palette color, or a shadow. The 1px gradient wrapper is a generated-UI signature.
 - **stock-photo**: replace stock-service URLs with product-specific imagery (real screenshots, commissioned photos, generated assets from the confirmed asset plan). Stock URLs also break and leak.
 - **centered-hero**: compose the hero for this product: left-aligned with a real artifact on the right, a full-bleed image with anchored text, a demo embedded in the hero. Centered headline plus two centered buttons is the default every generator emits.
+- **no-imagery**: give the surface one real visual actor: a product screenshot, a directed photo, a chart, a map, or a drawn diagram in the product's own vocabulary. A headline plus CTAs with zero imagery reads as a wireframe no generator finished.
+- **stock-section-order**: reorder sections by the product's own argument. Features, testimonials, pricing, FAQ in that exact order is the template's table of contents; put the live object or the price table where the template puts testimonials.
 - **stock-font-pair**: replace one side of the pairing with a face chosen for this product's world (a schedule face for a schedule, a ledger face for a ledger), and create real scale contrast between display and body type. Swapping one stock grotesque for another is not a fix.
 - **familiar-palette**: re-derive the palette from objects in the audience world (the bench, the ledger, the label, the board), name each color's job, and keep the accent to one moment per screen. Paper cream + ink + single red and purple-blue gradients are templates now, however disciplined the tokens look.
 
