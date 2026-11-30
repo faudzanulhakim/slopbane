@@ -7,7 +7,9 @@ Design intelligence as data instead of vibes. Query before building:
   catalog_search.py --search fintech
 Returns candidate styles with a palette sketch and type pairing sketch.
 The catalog proposes; the direction round (references/direction.md) decides.
-Stdlib only. Exit 0 always (search tool, not a gate).
+Stdlib only. Exit 0 (search tool, not a gate); with --strict it abstains
+(exit 3, NO MATCH) when nothing fits, instead of returning an empty list
+that invites invention.
 """
 import argparse
 import json
@@ -53,6 +55,8 @@ def main():
     ap.add_argument("--mood", help="filter by mood substring")
     ap.add_argument("--search", help="free-text search across all fields")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--strict", action="store_true",
+                    help="abstain: exit 3 with NO MATCH when nothing fits, instead of an empty list")
     args = ap.parse_args()
     rows = CATALOG
     if args.kind:
@@ -62,6 +66,13 @@ def main():
     if args.search:
         q = args.search.lower()
         rows = [r for r in rows if q in json.dumps(r).lower()]
+    if not rows and args.strict:
+        # Abstain rather than invent: the catalog has no candidate for this
+        # query. Say so; never dress up a near-miss as a match.
+        kinds = sorted({r["kind"] for r in CATALOG})
+        print("NO MATCH: the catalog holds no candidate for this query.")
+        print(f"Kinds it does cover: {', '.join(kinds)}. Widen the query or run the direction round without the catalog.")
+        return 3
     if args.json:
         print(json.dumps(rows, indent=2))
     else:

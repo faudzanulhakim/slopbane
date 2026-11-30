@@ -185,6 +185,30 @@ def analyze_tokens(texts):
     elif uniq_colors > 14:
         score += 18
         findings.append(f"palette is loose: {uniq_colors} unique colors")
+    # Hue dose: a palette commits to 2-3 core hues plus one accent.
+    # Count 30-degree hue sectors that hold at least one saturated color.
+    sectors = set()
+    for c in colors:
+        if not re.fullmatch(r"#[0-9a-f]{6}", c):
+            continue
+        r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        mx, mn = max(r, g, b), min(r, g, b)
+        if mx == mn:
+            continue
+        light = (mx + mn) / 2
+        sat = (mx - mn) / (1 - abs(2 * light - 1)) if mx != mn else 0
+        if sat <= 0.35 or not (0.15 <= light <= 0.85):
+            continue
+        if mx == r:
+            hue = (60 * ((g - b) / (mx - mn)) + 360) % 360
+        elif mx == g:
+            hue = 60 * ((b - r) / (mx - mn)) + 120
+        else:
+            hue = 60 * ((r - g) / (mx - mn)) + 240
+        sectors.add(int(hue // 30))
+    if len(sectors) > 4:
+        score += 10
+        findings.append(f"hue sprawl: {len(sectors)} saturated hues (a palette commits to 2-3 core hues + 1 accent; the rest is noise)")
     if tw_total >= 8:
         score += 25
         findings.append(f"default Tailwind palette dominates: {tw_default} stock color utilities, no brand palette in sight")

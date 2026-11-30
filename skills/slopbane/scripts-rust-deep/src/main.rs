@@ -342,6 +342,39 @@ fn analyze_tokens(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::
         score += 18;
         findings.push(format!("palette is loose: {uniq_colors} unique colors"));
     }
+    // Hue dose: a palette commits to 2-3 core hues plus one accent.
+    // Count 30-degree hue sectors that hold at least one saturated color.
+    let mut sectors = std::collections::HashSet::new();
+    for c in &colors.order {
+        let hex = match c.strip_prefix('#') {
+            Some(h) if h.len() == 6 && h.chars().all(|ch| ch.is_ascii_hexdigit()) => h,
+            _ => continue,
+        };
+        let chan = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0) as f64 / 255.0;
+        let (r, g, b) = (chan(0), chan(2), chan(4));
+        let mx = r.max(g).max(b);
+        let mn = r.min(g).min(b);
+        if mx == mn {
+            continue;
+        }
+        let light = (mx + mn) / 2.0;
+        let sat = (mx - mn) / (1.0 - (2.0 * light - 1.0).abs());
+        if sat <= 0.35 || !(0.15..=0.85).contains(&light) {
+            continue;
+        }
+        let hue = if mx == r {
+            (60.0 * ((g - b) / (mx - mn)) + 360.0) % 360.0
+        } else if mx == g {
+            60.0 * ((b - r) / (mx - mn)) + 120.0
+        } else {
+            60.0 * ((r - g) / (mx - mn)) + 240.0
+        };
+        sectors.insert((hue / 30.0) as i64);
+    }
+    if sectors.len() > 4 {
+        score += 10;
+        findings.push(format!("hue sprawl: {} saturated hues (a palette commits to 2-3 core hues + 1 accent; the rest is noise)", sectors.len()));
+    }
     if tw_total >= 8 {
         score += 25;
         findings.push(format!("default Tailwind palette dominates: {tw_total} stock color utilities, no brand palette in sight"));

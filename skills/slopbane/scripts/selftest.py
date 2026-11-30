@@ -683,6 +683,71 @@ def main():
         except Exception as e:
             check("wasm detector parity (slop-sample)", False, str(e) + r.stderr[:120])
 
+    # 11. Brain-round tools: wiring, ignore audit, repo check, catalog
+    # abstain, hue dose parity, render check (chrome permitting).
+    with tempfile.TemporaryDirectory() as td:
+        before = os.path.join(td, "before.html")
+        after = os.path.join(td, "after.html")
+        open(before, "w").write('<a href="/x">x</a><img src="a.png"><div id="m"></div>')
+        open(after, "w").write('<a href="/x">x</a>')
+        r = run([sys.executable, os.path.join(skill, "scripts", "wiring.py"), before, after])
+        check("wiring catches lost connections", r.returncode == 2 and "WIRING FAIL" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "wiring.py"), before, before])
+        check("wiring passes identical pages", r.returncode == 0 and "WIRING PASS" in r.stdout, r.stdout[:80])
+
+        stale = os.path.join(td, "stale.html")
+        open(stale, "w").write(
+            "<!-- slopbane-disable em-dash: quoted user copy -->\n"
+            "<html><head><title>Clean page title here</title></head>"
+            "<body><p>Plain sentence without problems.</p></body></html>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "ignore_audit.py"), stale])
+        check("ignore audit flags stale suppression", r.returncode == 2 and "stale" in r.stdout, r.stdout[:80])
+
+        hue = os.path.join(td, "hue.html")
+        open(hue, "w").write(
+            "<html><head><title>Hue dose fixture title</title><style>"
+            ".a{color:#ff0000}.b{color:#ff8000}.c{color:#ffff00}"
+            ".d{color:#00ff00}.e{color:#0000ff}.f{color:#ff00ff}</style></head>"
+            "<body><p>Text for the hue dose probe.</p></body></html>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), hue])
+        check("deep_scan hue dose fires", "hue sprawl" in r.stdout, r.stdout[:80])
+        deep_bin = os.path.join(skill, "scripts-rust-deep", "bin", "slopbane-deep")
+        if os.path.isfile(deep_bin):
+            r = run([deep_bin, hue])
+            check("rust deep hue dose parity", "hue sprawl" in r.stdout, r.stdout[:80])
+
+        r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"),
+                 "--kind", "underwater", "--strict"])
+        check("catalog abstains on no match", r.returncode == 3 and "NO MATCH" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"),
+                 "--kind", "software", "--strict"])
+        check("catalog strict still answers real kinds", r.returncode == 0 and "candidates" in r.stdout, r.stdout[:80])
+
+        # render_check needs a real Chromium; skip silently without one.
+        chrome = os.environ.get("CHROME_BIN") or ""
+        if not chrome:
+            for cand in (os.path.expanduser("~/workspace/tools/browsers"),):
+                if os.path.isdir(cand):
+                    for root, _d, names in os.walk(cand):
+                        if "chrome-headless-shell" in names:
+                            chrome = os.path.join(root, "chrome-headless-shell")
+                            break
+        node = shutil.which("node")
+        if chrome and node:
+            env = dict(os.environ, CHROME_BIN=chrome)
+            widow = os.path.join(td, "widow.html")
+            open(widow, "w").write(
+                "<html><head><title>Widow line fixture</title><style>"
+                "p{width:300px;font-size:16px;line-height:1.5;margin:0}</style></head>"
+                "<body><p>" + " ".join(["word"] * 57) + '</p><a href="/x">Action</a></body></html>')
+            r = subprocess.run([node, os.path.join(skill, "scripts", "render_check.mjs"),
+                                widow, "--widths", "1440"],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("render_check catches widow line", r.returncode == 2 and "widow" in r.stdout, r.stdout[:100])
+
+    r = run([sys.executable, os.path.join(skill, "scripts", "repo_check.py"), skill])
+    check("repo_check consistent on the skill itself", r.returncode == 0, r.stdout[:120])
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 
