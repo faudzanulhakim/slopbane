@@ -855,6 +855,19 @@ def main():
         check("finish_review brief + verdict roundtrip", ok1 and r2.returncode == 0 and ok2,
               (r1.stdout + r3.stdout)[:120])
 
+    # 14. One-prompt kickoff: scaffold + strict gate stays red until research lands
+    with tempfile.TemporaryDirectory() as td:
+        proj = os.path.join(td, "kickproj")
+        r = run([sys.executable, os.path.join(skill, "scripts", "kickoff.py"),
+                 proj, "--surface", "commerce", "--brief", "test shop"])
+        ok = (r.returncode == 2
+              and os.path.exists(os.path.join(proj, "DESIGN.md"))
+              and os.path.isdir(os.path.join(proj, ".slopbane", "refs"))
+              and "DESIGN GATE FAIL" in r.stdout
+              and "reference URLs" in r.stdout)
+        check("kickoff scaffolds project, strict gate red on missing research", ok,
+              r.stdout[-120:])
+
     r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"), "--kind", "finance"])
     check("catalog covers finance with avoid list",
           r.returncode == 0 and "avoid [finance]" in r.stdout and "3 candidates" in r.stdout, r.stdout[:80])
