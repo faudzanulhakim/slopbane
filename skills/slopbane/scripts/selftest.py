@@ -878,6 +878,20 @@ def main():
         check("antigravity global install hits config + antigravity-cli trees", ok,
               r.stdout[-120:])
 
+    # 16. Slash command files for every command-file agent, both scopes
+    with tempfile.TemporaryDirectory() as td:
+        want = [".cursor/commands/slopbane.md", ".gemini/commands/slopbane.toml",
+                ".github/prompts/slopbane.prompt.md", ".kilo/commands/slopbane.md",
+                ".qoder/commands/slopbane.md", ".pi/prompts/slopbane.md",
+                ".qwen/commands/slopbane.md", ".claude/commands/slopbane.md",
+                ".opencode/commands/slopbane.md"]
+        r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
+                 "--agent", "cursor,gemini,copilot,kilo,qoder,pi,qwen,claude,opencode",
+                 "--scope", "project", "--project-dir", td, "--dry-run"])
+        ok = r.returncode == 0 and all(w in r.stdout for w in want)
+        check("slash command files planned for all command-file agents", ok,
+              r.stdout[-160:])
+
     r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"), "--kind", "finance"])
     check("catalog covers finance with avoid list",
           r.returncode == 0 and "avoid [finance]" in r.stdout and "3 candidates" in r.stdout, r.stdout[:80])

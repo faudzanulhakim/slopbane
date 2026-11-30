@@ -21,12 +21,14 @@ Project scope folders (global scope uses the same folder name under home, except
 - Kimi Code: `.agents/skills/`, pointer `AGENTS.md`
 - DeepSeek Harness: `.agents/skills/`, pointer `AGENTS.md`
 - Muse Code: `.agents/skills/`, pointer `AGENTS.md`. Project skills sit behind a workspace trust prompt on first run.
-- Kilo Code: `.agents/skills/`, pointer `AGENTS.md`
+- Kilo Code: `.kilo/skills/`, pointer `AGENTS.md`. Global is `~/.config/kilo/skills/`.
 - Qoder: `.qoder/skills/`, pointer `AGENTS.md`
 - Pi: `.pi/skills/`, pointer `AGENTS.md`. Global is `~/.pi/agent/skills/`. Project loads sit behind a trust prompt.
 - Qwen Code: `.qwen/skills/`, pointer `QWEN.md`. Global uses the shared `~/.agents/skills/`.
 
-Shared folders install once: `.agents/skills/` covers Antigravity, Amp, Copilot, Kimi, DeepSeek, Muse, Kilo at project scope. Collision warning: OpenCode, Cline, Amp, Copilot and Muse also read `.claude/skills/` beside their own folder, Muse also reads `.codex/skills/`, Hermes, Pi and Qwen also read `.agents/skills/`. The installer names the collision when a selection creates it. Fix by removing the copy that agent does not need.
+Slash invocation (`/slopbane`): agents with a command-file mechanism get a generated command file at both scopes - Claude Code `.claude/commands/`, OpenCode `.opencode/commands/`, Cursor `.cursor/commands/`, Gemini CLI `.gemini/commands/*.toml`, Qwen Code `.qwen/commands/` (Markdown, `{{args}}`), Copilot `.github/prompts/*.prompt.md` (global `~/.copilot/prompts/`), Kilo `.kilo/commands/`, Qoder `.qoder/commands/`, Pi `.pi/prompts/` (global `~/.pi/agent/prompts/`). Agents that expose skills by name need no file: Antigravity, Cline and Kimi take `/slopbane` (Kimi also `/skill:slopbane`), Codex takes `$slopbane` or the `/skills` picker (custom prompts were removed in Codex v0.117), Amp, DeepSeek and Hermes load by description match. Muse chat has no skill slash mechanism; name the skill in words.
+
+Shared folders install once: `.agents/skills/` covers Antigravity, Amp, Copilot, Kimi, DeepSeek, Muse at project scope. Collision warning: OpenCode, Cline, Amp, Copilot and Muse also read `.claude/skills/` beside their own folder, Muse also reads `.codex/skills/`, Hermes, Pi and Qwen also read `.agents/skills/`. The installer names the collision when a selection creates it. Fix by removing the copy that agent does not need.
 
 Skills load at session start. After installing or updating, start a new agent session.
 

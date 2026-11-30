@@ -49,7 +49,7 @@ AGENTS = {
     "deepseek": (".agents/skills", None, "AGENTS.md", ""),
     "muse": (".agents/skills", None, "AGENTS.md",
              "Muse: approve the workspace trust prompt on first run, or `muse skills list` shows project-skills-untrusted."),
-    "kilo": (".agents/skills", None, "AGENTS.md", ""),
+    "kilo": (".kilo/skills", ".config/kilo/skills", "AGENTS.md", ""),
     "qoder": (".qoder/skills", None, "AGENTS.md", ""),
     "pi": (".pi/skills", ".pi/agent/skills", "AGENTS.md",
            "Pi: answer the trust prompt on first run, `/trust` saves it."),
@@ -170,30 +170,71 @@ def main():
             shutil.copytree(source, dest,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
 
-    # Slash command files for agents with a commands folder (project scope).
-    cmd_targets = {"claude": ".claude/commands", "opencode": ".opencode/commands"}
-    if args.scope == "project":
-        for a in agents:
-            rel = cmd_targets.get(a)
-            if not rel:
-                continue
-            cmd_dest = os.path.join(base, rel, f"{SKILL_NAME}.md")
-            if args.remove:
-                if os.path.isfile(cmd_dest):
-                    print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {cmd_dest}")
-                    if not args.dry_run:
-                        os.remove(cmd_dest)
-                continue
-            cmd_src = os.path.join(source, "commands", f"{SKILL_NAME}.md")
-            if not os.path.isfile(cmd_src):
-                continue
-            if os.path.isfile(cmd_dest) and not args.force:
-                print(f"exists, skipping (use --force to replace): {cmd_dest}")
-                continue
-            print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {cmd_dest}")
-            if not args.dry_run:
-                os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
-                shutil.copyfile(cmd_src, cmd_dest)
+    # Slash command files: every agent with a command-file mechanism gets a
+    # /slopbane entry point in its own format, at project and global scope.
+    # Agents not listed here invoke skills by name (Antigravity, Cline, Kimi,
+    # Codex via $name, Amp/DeepSeek/Hermes by description match).
+    COMMANDS = {
+        # agent: (project dir, global dir, filename, format)
+        "claude":   (".claude/commands", ".claude/commands", f"{SKILL_NAME}.md", "md-args"),
+        "opencode": (".opencode/commands", ".config/opencode/commands", f"{SKILL_NAME}.md", "md-args"),
+        "cursor":   (".cursor/commands", ".cursor/commands", f"{SKILL_NAME}.md", "md-plain"),
+        "gemini":   (".gemini/commands", ".gemini/commands", f"{SKILL_NAME}.toml", "toml"),
+        "qwen":     (".qwen/commands", ".qwen/commands", f"{SKILL_NAME}.md", "md-braces"),
+        "copilot":  (".github/prompts", ".copilot/prompts", f"{SKILL_NAME}.prompt.md", "prompt-md"),
+        "kilo":     (".kilo/commands", ".config/kilo/commands", f"{SKILL_NAME}.md", "md-plain"),
+        "qoder":    (".qoder/commands", ".qoder/commands", f"{SKILL_NAME}.md", "md-plain"),
+        "pi":       (".pi/prompts", ".pi/agent/prompts", f"{SKILL_NAME}.md", "pi"),
+    }
+    cmd_src = os.path.join(source, "commands", f"{SKILL_NAME}.md") if source else None
+    cmd_body = ""
+    if cmd_src and os.path.isfile(cmd_src):
+        raw = open(cmd_src, encoding="utf-8").read()
+        cmd_body = raw.split("---", 2)[2].lstrip("\n") if raw.startswith("---") else raw
+    DESC = ("Run slopbane on a UI, codebase, or copy task: settle direction "
+            "first, verify with the deterministic detector and a rendered "
+            "check, close with a PASS/FAIL gate report.")
+
+    def render(fmt):
+        if fmt == "md-args":
+            return open(cmd_src, encoding="utf-8").read()
+        if fmt == "toml":
+            body = cmd_body.replace("$ARGUMENTS", "{{args}}").replace('"""', "'''")
+            return f'description = "{DESC}"\nprompt = """\n{body}"""\n'
+        if fmt == "md-braces":
+            body = cmd_body.replace("$ARGUMENTS", "{{args}}")
+            return f"---\ndescription: {DESC}\n---\n\n{body}"
+        if fmt == "prompt-md":
+            body = cmd_body.replace("$ARGUMENTS", "the task described after this command")
+            return f"---\ndescription: {DESC}\nagent: 'agent'\n---\n\n{body}"
+        if fmt == "pi":
+            return (f"---\ndescription: {DESC}\nargument-hint: \"[mode] [target]\"\n"
+                    f"---\n\n{cmd_body}")
+        body = cmd_body.replace("$ARGUMENTS", "the task in this conversation")
+        return f"---\ndescription: {DESC}\n---\n\n{body}"
+
+    for a in agents:
+        spec = COMMANDS.get(a)
+        if not spec:
+            continue
+        proj_rel, glob_rel, fname, fmt = spec
+        rel = proj_rel if args.scope == "project" else glob_rel
+        cmd_dest = os.path.join(base, rel, fname)
+        if args.remove:
+            if os.path.isfile(cmd_dest):
+                print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {cmd_dest}")
+                if not args.dry_run:
+                    os.remove(cmd_dest)
+            continue
+        if not cmd_body:
+            continue
+        if os.path.isfile(cmd_dest) and not args.force:
+            print(f"exists, skipping (use --force to replace): {cmd_dest}")
+            continue
+        print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {cmd_dest} (/{SKILL_NAME})")
+        if not args.dry_run:
+            os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
+            open(cmd_dest, "w", encoding="utf-8").write(render(fmt))
 
     # Pointer files (project scope only; global installs load by description).
     if args.scope == "project" and not args.no_pointer:
