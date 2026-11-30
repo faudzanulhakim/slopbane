@@ -65,6 +65,7 @@
     "docs/showcase/ticketing.html|secret-in-client|483|img:\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoI",
     "docs/showcase/ticketing.html|secret-in-client|543|img:\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUE",
     "docs/showcase/ticketing.html|stock-font-pair|1|stock pairing: sora + inter",
+    "skills/slopbane/SKILL.md|aphoristic-cadence|42|- The reference lead pick binds taste, not just category (field lesson 2026-11-30: a store build followed the category's cleanest reference and was still reject",
     "skills/slopbane/SKILL.md|placeholder-identity|24|- The record is enforced by machines, not intentions (2026-11-28 expansion): `scripts/design_gate.py` fails the gate when DESIGN.md lacks reference URLs, a Visu",
     "skills/slopbane/examples/slop-sample.html|ai-gradient|6|.hero h1{background:linear-gradient(90deg,#3b82f6,#ec4899);background-clip:text}",
     "skills/slopbane/examples/slop-sample.html|buzzword|11|<span class=\"eyebrow rounded-full uppercase\">AI Powered Beta</span>",
@@ -164,12 +165,13 @@
     "skills/slopbane/scripts/install.py|patch-script|205|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
     "skills/slopbane/scripts/install.py|patch-script|208|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
     "skills/slopbane/scripts/install.py|patch-script|213|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "skills/slopbane/scripts/install.py|patch-script|281|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
     "skills/slopbane/scripts/kickoff.py|vague-todo|40|- Taken: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|41|- Developed: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|42|- Refused: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|45|- Ground: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|46|- Surface: TODO",
-    "skills/slopbane/scripts/selftest.py|long-file|1|939 lines",
+    "skills/slopbane/scripts/selftest.py|long-file|1|941 lines",
     "skills/slopbane/scripts/skeleton_gate.py|patch-script|58|words = cm.group(1).lower().replace(\"-\", \" \").replace(\"_\", \" \").split()",
     "skills/slopbane/scripts/slopbane.py|buzzword-comment|281|r\"(//|#|/\\*|\\\"\\\"\\\")[^\\n]{0,80}\\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\\b\","
   ]

@@ -256,6 +256,34 @@ def main():
                 os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
                 open(cmd_dest, "w", encoding="utf-8").write(render(fmt, src_path, body, desc))
 
+    # Mode skills for name-invoked agents (Antigravity lists skills, not
+    # command files, so /slopbane-<mode> needs a sibling skill dir per mode).
+    MODE_SKILL_AGENTS = {"antigravity"}
+    if source and MODE_SKILL_AGENTS & set(agents):
+        for rel, covered in sorted(targets.items()):
+            if not (MODE_SKILL_AGENTS & set(covered)):
+                continue
+            for src_path, body, desc, cname in cmd_files[1:]:
+                mdir = os.path.join(base, rel, cname)
+                mfile = os.path.join(mdir, "SKILL.md")
+                if args.remove:
+                    if os.path.isdir(mdir):
+                        print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {mdir}")
+                        if not args.dry_run:
+                            shutil.rmtree(mdir)
+                    continue
+                if not body:
+                    continue
+                if os.path.isfile(mfile) and not args.force:
+                    print(f"exists, skipping (use --force to replace): {mfile}")
+                    continue
+                stub = (f"---\nname: {cname}\ndescription: \"{desc}\"\n---\n\n"
+                        + body.replace("$ARGUMENTS", "the task in this conversation"))
+                print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {mfile} (/{cname})")
+                if not args.dry_run:
+                    os.makedirs(mdir, exist_ok=True)
+                    open(mfile, "w", encoding="utf-8").write(stub)
+
     # Pointer files (project scope only; global installs load by description).
     if args.scope == "project" and not args.no_pointer:
         pointer_files = sorted({AGENTS[a][2] for a in agents})

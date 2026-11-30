@@ -262,6 +262,8 @@ def main():
         py_ids = probe_ids([py, os.path.join(scripts, "slopbane.py")])
         check("new rules probe (python)", want <= py_ids, ",".join(sorted(want - py_ids)))
         rust_bin = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        if os.name == "nt":
+            rust_bin += ".exe"
         if os.path.isfile(rust_bin):
             rs_ids = probe_ids([rust_bin])
             check("new rules probe (rust parity)", rs_ids == py_ids,
