@@ -268,7 +268,7 @@ var prefilterByID = map[string][]string{
 	"buzzword-comment":   {"leverage", "robust", "seamless", "utilize", "delve", "streamline", "cutting-edge", "state-of-the-art"},
 	"print-banner":       {"print(", "console.log("},
 	"stub-implementation": {"todo", "notimplementederror", "pass"},
-	"commented-code":     {"// const", "// let", "// var", "// function", "// return", "// import", "// export", "// if", "// for", "// while", "// class", "# const", "# def", "# return", "# import", "# if", "# for", "# class"},
+	"commented-code":     {"//", "#"},
 	"emoji-comment":      {"//", "#", "/*"},
 	"placeholder-identity": {"john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your company", "your_api_key", "your-api-key", "api_key_here"},
 	"stock-icon-lib":     {"heroicon", "material-icon", "materialicon", "fontawesome", "font-awesome", "fortawesome", "react-icons", "feather-icons", "mui/icons"},
@@ -291,6 +291,10 @@ func linePassesPrefilter(r *Rule, lower string) bool {
 	if len(pf) == 0 {
 		return true
 	}
+	// The gate must stay a superset of its regex: also test a
+	// whitespace-collapsed copy so multi-space spellings the regex
+	// accepts are never gated out.
+	collapsed := strings.Join(strings.Fields(lower), " ")
 	for _, lit := range pf {
 		if lit == "\x00nonascii" {
 			for i := 0; i < len(lower); i++ {
@@ -300,7 +304,7 @@ func linePassesPrefilter(r *Rule, lower string) bool {
 			}
 			continue
 		}
-		if strings.Contains(lower, lit) {
+		if strings.Contains(lower, lit) || strings.Contains(collapsed, lit) {
 			return true
 		}
 	}
@@ -355,7 +359,14 @@ var (
 func scanFile(path string, data []byte) FileResult {
 	ext := strings.ToLower(filepath.Ext(path))
 	text := string(data)
+	// Match Python str.splitlines(): no trailing empty line after a final
+	// newline, and an empty file has zero lines.
 	lines := strings.Split(text, "\n")
+	if text == "" {
+		lines = nil
+	} else if strings.HasSuffix(text, "\n") {
+		lines = lines[:len(lines)-1]
+	}
 	lowers := make([]string, len(lines))
 	for i, ln := range lines {
 		lowers[i] = strings.ToLower(ln)
@@ -370,8 +381,10 @@ func scanFile(path string, data []byte) FileResult {
 			return
 		}
 		s := strings.TrimSpace(snippet)
-		if len(s) > 160 {
-			s = s[:160]
+		// 160 runes, not bytes: the Python detector slices by character
+		// and baseline keys must match across implementations.
+		if r := []rune(s); len(r) > 160 {
+			s = string(r[:160])
 		}
 		findings = append(findings, Finding{r.ID, r.Category, r.Severity, lineNo, r.Message, s})
 	}
@@ -863,9 +876,16 @@ func main() {
 	}
 
 	keyOf := func(path string, f Finding) string {
-		rel, err := filepath.Rel(".", path)
-		if err != nil {
-			rel = path
+		// Match Python os.path.relpath: absolutize first, then walk up
+		// with ".." segments. Baseline keys must match across
+		// implementations even for scan paths outside the cwd.
+		rel := path
+		if cwd, err := os.Getwd(); err == nil {
+			if abs, err := filepath.Abs(path); err == nil {
+				if r, err := filepath.Rel(cwd, abs); err == nil {
+					rel = r
+				}
+			}
 		}
 		return fmt.Sprintf("%s|%s|%d|%s", rel, f.Rule, f.Line, f.Snippet)
 	}

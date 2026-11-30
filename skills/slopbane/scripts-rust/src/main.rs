@@ -290,7 +290,7 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "buzzword-comment" => &["leverage", "robust", "seamless", "utilize", "delve", "streamline", "cutting-edge", "state-of-the-art"],
         "print-banner" => &["print(", "console.log("],
         "stub-implementation" => &["todo", "notimplementederror", "pass"],
-        "commented-code" => &["// const", "// let", "// var", "// function", "// return", "// import", "// export", "// if", "// for", "// while", "// class", "# const", "# def", "# return", "# import", "# if", "# for", "# class"],
+        "commented-code" => &["//", "#"],
         "emoji-comment" => &["//", "#", "/*"],
         "placeholder-identity" => &["john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your company", "your_api_key", "your-api-key", "api_key_here"],
         "stock-icon-lib" => &["heroicon", "material-icon", "materialicon", "fontawesome", "font-awesome", "fortawesome", "react-icons", "feather-icons", "mui/icons"],
@@ -315,6 +315,10 @@ fn line_passes_prefilter(id: &str, lower: &str) -> bool {
     if pf.is_empty() {
         return true;
     }
+    // The gate must stay a superset of its regex: also test a
+    // whitespace-collapsed copy so multi-space spellings the regex
+    // accepts are never gated out.
+    let collapsed: String = lower.split_whitespace().collect::<Vec<_>>().join(" ");
     for lit in pf {
         if *lit == "\u{0}nonascii" {
             if lower.bytes().any(|b| b >= 0x80) {
@@ -322,7 +326,7 @@ fn line_passes_prefilter(id: &str, lower: &str) -> bool {
             }
             continue;
         }
-        if lower.contains(lit) {
+        if lower.contains(lit) || collapsed.contains(lit) {
             return true;
         }
     }
@@ -437,14 +441,9 @@ fn inline_rx() -> &'static Regex {
 }
 
 fn truncate160(s: &str) -> String {
-    if s.len() <= 160 {
-        return s.to_string();
-    }
-    let mut end = 160;
-    while end > 0 && !s.is_char_boundary(end) {
-        end -= 1;
-    }
-    s[..end].to_string()
+    // 160 chars, not bytes: the Python detector slices by character and
+    // baseline keys must match across implementations.
+    s.chars().take(160).collect()
 }
 
 fn fnv1a64(data: &[u8]) -> u64 {
@@ -462,7 +461,17 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         .map(|e| format!(".{}", e.to_string_lossy().to_lowercase()))
         .unwrap_or_default();
     let text = String::from_utf8_lossy(data).into_owned();
-    let lines: Vec<&str> = text.split('\n').collect();
+    // Match Python str.splitlines(): no trailing empty line after a final
+    // newline, and an empty file has zero lines.
+    let lines: Vec<&str> = if text.is_empty() {
+        Vec::new()
+    } else {
+        let mut v: Vec<&str> = text.split('\n').collect();
+        if text.ends_with('\n') {
+            v.pop();
+        }
+        v
+    };
     let lowers: Vec<String> = lines.iter().map(|l| l.to_lowercase()).collect();
     let mut off: HashSet<String> = HashSet::new();
     for cap in disable_rx().captures_iter(&text) {
@@ -807,12 +816,48 @@ struct CacheFile {
     entries: BTreeMap<String, CacheEntry>,
 }
 
+// Path relative to cwd, matching Python os.path.relpath: absolutize
+// first, then walk up with ".." segments. Baseline keys must match
+// across implementations even for scan paths outside the cwd.
+fn relpath(path: &str) -> String {
+    let cwd = match std::env::current_dir() {
+        Ok(c) => c,
+        Err(_) => return path.trim_start_matches("./").to_string(),
+    };
+    let p = Path::new(path);
+    let abs = if p.is_absolute() { p.to_path_buf() } else { cwd.join(p) };
+    let mut comps: Vec<String> = Vec::new();
+    for c in abs.components() {
+        match c {
+            std::path::Component::ParentDir => {
+                comps.pop();
+            }
+            std::path::Component::Normal(s) => comps.push(s.to_string_lossy().to_string()),
+            _ => {}
+        }
+    }
+    let cwd_comps: Vec<String> = cwd
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(s) => Some(s.to_string_lossy().to_string()),
+            _ => None,
+        })
+        .collect();
+    let mut i = 0;
+    while i < comps.len() && i < cwd_comps.len() && comps[i] == cwd_comps[i] {
+        i += 1;
+    }
+    let mut parts: Vec<String> = vec!["..".to_string(); cwd_comps.len() - i];
+    parts.extend(comps[i..].iter().cloned());
+    if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    }
+}
+
 fn key_of(path: &str, f: &Finding) -> String {
-    let rel = std::env::current_dir()
-        .ok()
-        .and_then(|cwd| Path::new(path).strip_prefix(&cwd).ok().map(|p| p.to_string_lossy().to_string()))
-        .unwrap_or_else(|| path.trim_start_matches("./").to_string());
-    format!("{}|{}|{}|{}", rel, f.rule, f.line, f.snippet)
+    format!("{}|{}|{}|{}", relpath(path), f.rule, f.line, f.snippet)
 }
 
 // Subcommands: apca / design-check / design-gate (ports of the Python tools).

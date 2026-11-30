@@ -899,6 +899,38 @@ def main():
     check("catalog covers finance with avoid list",
           r.returncode == 0 and "avoid [finance]" in r.stdout and "3 candidates" in r.stdout, r.stdout[:80])
 
+    # 17. Baseline-key parity across implementations on trap fixtures:
+    # emoji lines (snippet truncation must count chars, not bytes), a
+    # >600-line file with trailing newline (line counting), and
+    # commented-code spellings with odd spacing (prefilter must stay a
+    # superset of the regex).
+    impls = {"python": [py, os.path.join(scripts, "slopbane.py")]}
+    if os.path.isfile(rust_bin):
+        impls["rust"] = [rust_bin]
+    if os.path.isfile(binary):
+        impls["go"] = [binary]
+    if len(impls) > 1:
+        with tempfile.TemporaryDirectory() as td:
+            with open(os.path.join(td, "trap.html"), "w", encoding="utf-8") as fh:
+                fh.write('<div class="card"><div class="icon">\U0001F680</div><h3>Fast</h3><p>'
+                         + "word " * 60 + "</p></div>\n")
+            with open(os.path.join(td, "trap.js"), "w", encoding="utf-8") as fh:
+                fh.write("//   const x = 1;\n//const y = 2;\n#  def old():\n")
+            with open(os.path.join(td, "long.py"), "w", encoding="utf-8") as fh:
+                fh.write("x = 1\n" * 650)
+            keysets = {}
+            for name, cmd in impls.items():
+                bp = os.path.join(td, f"base-{name}.json")
+                run(cmd + ["--baseline", bp, td])
+                try:
+                    keysets[name] = set(json.load(open(bp))["keys"])
+                except Exception as e:
+                    keysets[name] = {f"error: {e}"}
+            vals = list(keysets.values())
+            check("baseline keys identical across implementations",
+                  all(v == vals[0] for v in vals),
+                  "; ".join(f"{k} {len(v)}" for k, v in keysets.items()))
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 
