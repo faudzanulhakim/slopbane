@@ -857,15 +857,31 @@ fn analyze_copy(texts: &[(String, String)]) -> (i64, Vec<String>, serde_json::Va
             findings.push(format!("sentence lengths barely vary (sd {sd:.1} words) - metronome cadence"));
         }
     }
-    let mut sent_counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    for s in &sentences {
-        let norm = s.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
-        *sent_counts.entry(norm).or_insert(0) += 1;
+    // Repeated container text is a UI tell: count per markup file, not
+    // corpus-wide (docs repeat instructions; footers repeat across pages).
+    let mut repeated_files = 0usize;
+    for (path, text) in texts {
+        let lower = path.to_lowercase();
+        if !(lower.ends_with(".html") || lower.ends_with(".htm") || lower.ends_with(".jsx")
+            || lower.ends_with(".tsx") || lower.ends_with(".vue") || lower.ends_with(".svelte")) {
+            continue;
+        }
+        let body = if text.contains('<') { visible_text(text) } else { text.clone() };
+        let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for s in sentence_split_rx().split(&body) {
+            let s = s.trim();
+            if s.len() > 12 {
+                let norm = s.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+                *counts.entry(norm).or_insert(0) += 1;
+            }
+        }
+        if counts.values().any(|n| *n >= 3) {
+            repeated_files += 1;
+        }
     }
-    let repeated = sent_counts.values().filter(|n| **n >= 3).count();
-    if repeated > 0 {
+    if repeated_files > 0 {
         score += 10;
-        findings.push(format!("repeated container text: the same sentence ships {repeated} time(s) verbatim - filler pasted into every card"));
+        findings.push(format!("repeated container text: the same sentence ships verbatim 3+ times in {repeated_files} markup file(s) - filler pasted into every card"));
     }
     let uniq_openers: BTreeSet<&String> = openers.iter().collect();
     let meta = serde_json::json!({

@@ -549,11 +549,21 @@ def analyze_copy(texts):
         if math.sqrt(var) < 3.5:
             score += 10
             findings.append(f"sentence lengths barely vary (sd {math.sqrt(var):.1f} words) - metronome cadence")
-    repeated = [s for s, n in collections.Counter(
-        re.sub(r"\s+", " ", s.lower()) for s in sentences).items() if n >= 3]
-    if repeated:
+    # Repeated container text is a UI tell: count per markup file, not
+    # corpus-wide (docs repeat instructions; footers repeat across pages).
+    repeated_files = 0
+    for path, text in texts:
+        if not path.lower().endswith((".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte")):
+            continue
+        body = visible_text(text) if "<" in text else text
+        file_sents = [s.strip() for s in re.split(r"[.!?]+", body) if len(s.strip()) > 12]
+        reps = [s for s, n in collections.Counter(
+            re.sub(r"\s+", " ", s.lower()) for s in file_sents).items() if n >= 3]
+        if reps:
+            repeated_files += 1
+    if repeated_files:
         score += 10
-        findings.append(f"repeated container text: the same sentence ships {len(repeated)} time(s) verbatim - filler pasted into every card")
+        findings.append(f"repeated container text: the same sentence ships verbatim 3+ times in {repeated_files} markup file(s) - filler pasted into every card")
     return clamp(score), findings, {
         "words": total_words, "buzzword_density": round(buzz_density, 4),
         "specificity": round(specificity, 4), "ai_openers": sorted(set(openers)),
