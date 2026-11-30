@@ -127,23 +127,23 @@ Same product, built twice. The test webs live in [docs/showcase/](docs/showcase/
 
 ### Pair 1: Panggung, an event ticketing platform
 
-Before (100/100, 21 findings) - [open live](https://faudzanulhakim.github.io/slopbane/showcase/before-ticketing.html):
+Before (100/100, 21 findings):
 
-[![before: Panggung built the default way - purple gradient hero, emoji icons, countdown, strikethrough prices](docs/img/before-ticketing.png)](https://faudzanulhakim.github.io/slopbane/showcase/before-ticketing.html)
+![before: Panggung built the default way - purple gradient hero, emoji icons, countdown, strikethrough prices](docs/img/before-ticketing.png)
 
-After (23/100: 2 false positives on embedded poster data, 3 advisories, 0 purpose or quality findings) - [open live](https://faudzanulhakim.github.io/slopbane/showcase/ticketing.html):
+After (23/100: 2 false positives on embedded poster data, 3 advisories, 0 purpose or quality findings):
 
-[![after: Panggung rebuilt from viewed DICE/Eventbrite/Songkick references - pure black, one accent with two jobs, square posters, price last](docs/img/after-ticketing.png)](https://faudzanulhakim.github.io/slopbane/showcase/ticketing.html)
+![after: Panggung rebuilt from viewed DICE/Eventbrite/Songkick references - pure black, one accent with two jobs, square posters, price last](docs/img/after-ticketing.png)
 
 ### Pair 2: Watchtower, log and network monitoring
 
-Before (37/100, 8 findings) - [open live](https://faudzanulhakim.github.io/slopbane/showcase/before-monitoring.html):
+Before (37/100, 8 findings):
 
-[![before: Watchtower built the default way - generic stat cards, emoji icons, one chart](docs/img/before-monitoring.png)](https://faudzanulhakim.github.io/slopbane/showcase/before-monitoring.html)
+![before: Watchtower built the default way - generic stat cards, emoji icons, one chart](docs/img/before-monitoring.png)
 
-After (0/100) - [open live](https://faudzanulhakim.github.io/slopbane/showcase/monitoring.html):
+After (0/100):
 
-[![after: Watchtower built from viewed Grafana/Netdata references - gauges, pressure charts, dense tables](docs/img/after-monitoring.png)](https://faudzanulhakim.github.io/slopbane/showcase/monitoring.html)
+![after: Watchtower built from viewed Grafana/Netdata references - gauges, pressure charts, dense tables](docs/img/after-monitoring.png)
 
 ## Repository layout
 
