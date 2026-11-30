@@ -17,6 +17,7 @@ Checks:
 Exit 0 clean, 2 findings. Stdlib only.
 """
 import argparse
+import bisect
 import os
 import re
 import sys
@@ -28,7 +29,7 @@ LINEH = re.compile(r"line-height\s*:\s*([\d.]+)")
 UPPER = re.compile(r"text-transform\s*:\s*uppercase")
 TRACKING = re.compile(r"letter-spacing\s*:")
 HEADING = re.compile(r"<h([1-6])\b", re.IGNORECASE)
-BTN_RULE = re.compile(r"([^{}]*\b(button|\.btn|input|select|textarea)[^{}]*)\{([^{}]*)\}", re.IGNORECASE)
+BTN_SEL = re.compile(r"\b(button|\.btn|input|select|textarea)", re.IGNORECASE)
 COLOR = re.compile(r"(?<![-\w])color\s*:\s*(#[0-9a-fA-F]{6})")
 BG = re.compile(r"background(?:-color)?\s*:\s*(#[0-9a-fA-F]{6})")
 FONTSZ = re.compile(r"font-size\s*:\s*([\d.]+)px")
@@ -73,9 +74,37 @@ def apca_lc(fg, bg):
 def check_file(path, text):
     out = []
     lines = text.splitlines()
+    # Newline offsets for O(log n) line lookup; text.count per finding is
+    # quadratic on large files. CSS blocks are collected once: running
+    # brace-matching regexes with nested [^{}]* quantifiers over the full
+    # text backtracks catastrophically on JS-heavy files.
+    nl = [i for i, c in enumerate(text) if c == "\n"]
 
     def line_of(pos):
-        return text.count("\n", 0, pos) + 1
+        return bisect.bisect_left(nl, pos) + 1
+
+    # Linear scan with the same semantics as the BLOCK regex (innermost
+    # brace pairs, selector = text since the previous brace). The regex
+    # itself is quadratic on long brace-free stretches of HTML/JS.
+    blocks = []
+    pos = 0
+    last_brace = -1
+    n = len(text)
+    while pos < n:
+        i = text.find("{", pos)
+        if i < 0:
+            break
+        j = text.find("}", i + 1)
+        if j < 0:
+            break
+        k = text.find("{", i + 1)
+        if 0 <= k < j:
+            last_brace = i
+            pos = i + 1
+            continue
+        blocks.append((text[last_brace + 1:i], text[i + 1:j], last_brace + 1))
+        last_brace = j
+        pos = j + 1
 
     off = 0
     total_sp = 0
@@ -91,8 +120,7 @@ def check_file(path, text):
     if total_sp >= 8 and len(distinct_sp) <= 2:
         out.append((1, "rhythm-flat",
                     f"{total_sp} spacing values collapse to {len(distinct_sp)} distinct value(s); sections breathe by content, not by metronome"))
-    for block in re.finditer(r"([^{}]*)\{([^{}]*)\}", text):
-        selector, body = block.group(1), block.group(2)
+    for selector, body, start in blocks:
         lh = LINEH.search(body)
         if lh and float(lh.group(1)) < 1.35:
             fs = FONTSZ.search(body)
@@ -100,17 +128,17 @@ def check_file(path, text):
             big = (fs and float(fs.group(1)) >= 24) or (cm and float(cm.group(1)) >= 24)
             is_heading = bool(re.search(r"\bh[1-6]\b", selector))
             if not is_heading and not big:
-                out.append((line_of(block.start()), "line-height-tight", f"line-height {lh.group(1)} under 1.35"))
+                out.append((line_of(start), "line-height-tight", f"line-height {lh.group(1)} under 1.35"))
         if UPPER.search(body) and not TRACKING.search(body):
-            out.append((line_of(block.start()), "uppercase-no-tracking", "uppercase text without letter-spacing"))
+            out.append((line_of(start), "uppercase-no-tracking", "uppercase text without letter-spacing"))
         fg, bg = COLOR.search(body), BG.search(body)
         if fg and bg:
             r = ratio(fg.group(1), bg.group(1))
             lc = abs(apca_lc(fg.group(1), bg.group(1)))
             if r < 4.5:
-                out.append((line_of(block.start()), "contrast-pair", f"{fg.group(1)} on {bg.group(1)} = {r:.1f}:1 WCAG, APCA Lc {lc:.0f}, under 4.5"))
+                out.append((line_of(start), "contrast-pair", f"{fg.group(1)} on {bg.group(1)} = {r:.1f}:1 WCAG, APCA Lc {lc:.0f}, under 4.5"))
             elif lc < 45:
-                out.append((line_of(block.start()), "contrast-apca", f"{fg.group(1)} on {bg.group(1)} passes WCAG {r:.1f}:1 but APCA Lc {lc:.0f} under 45 - saturated-color trap"))
+                out.append((line_of(start), "contrast-apca", f"{fg.group(1)} on {bg.group(1)} passes WCAG {r:.1f}:1 but APCA Lc {lc:.0f} under 45 - saturated-color trap"))
     heads = [int(h) for h in HEADING.findall(text)]
     if heads:
         if heads.count(1) > 1:
@@ -121,16 +149,18 @@ def check_file(path, text):
                 out.append((1, "heading-order", f"heading level skips h{prev} -> h{h}"))
                 break
             prev = h
-    for m in BTN_RULE.finditer(text):
-        body = m.group(3)
+    interactive_rules = 0
+    for selector, body, start in blocks:
+        if not BTN_SEL.search(selector):
+            continue
+        interactive_rules += 1
         fs = FONTSZ.search(body)
         pad = PADV.search(body)
         if fs and pad:
             est = float(fs.group(1)) * 1.4 + 2 * float(pad.group(1))
             if est < 40:
-                out.append((line_of(m.start()), "touch-target-small",
+                out.append((line_of(start), "touch-target-small",
                             f"control height ~{est:.0f}px under 40px (font {fs.group(1)}px, padding {pad.group(1)}px)"))
-    interactive_rules = len(BTN_RULE.findall(text))
     if interactive_rules >= 2 and not re.search(r":hover|:focus-visible", text):
         out.append((1, "hover-feedback-missing",
                     f"{interactive_rules} interactive rules styled with no :hover or :focus-visible anywhere; controls must answer the pointer"))
@@ -144,15 +174,14 @@ def check_file(path, text):
         if float(m.group(1)) < -0.02:
             out.append((line_of(m.start()), "extreme-negative-tracking",
                         f"letter-spacing {m.group(1)}em tightens past legibility; display type earns -0.02em at most"))
-    for block in re.finditer(r"([^{}]*)\{([^{}]*)\}", text):
-        body = block.group(2)
+    for selector, body, start in blocks:
         if re.search(r"text-align\s*:\s*justify", body) and not re.search(r"hyphens\s*:\s*auto", body):
-            out.append((line_of(block.start()), "justified-no-hyphens",
+            out.append((line_of(start), "justified-no-hyphens",
                         "justified text without hyphens: auto; narrow columns open rivers of white"))
         if FONTSZ.search(body):
             pad = re.search(r"(?<![-\w])padding\s*:\s*([\d.]+)px\s*;", body)
             if pad and float(pad.group(1)) < 8:
-                out.append((line_of(block.start()), "cramped-padding",
+                out.append((line_of(start), "cramped-padding",
                             f"text container padding {pad.group(1)}px under 8px; text needs air from its own edge"))
     return out
 
