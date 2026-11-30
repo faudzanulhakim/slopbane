@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 
-const VERSION: &str = "1.1.0";
+const VERSION: &str = "1.1.1";
 const RULES_VERSION: &str = "47r-v1";
 
 const UI_EXT: &[&str] = &[".html", ".htm", ".css", ".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"];

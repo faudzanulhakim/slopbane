@@ -66,7 +66,7 @@ def handle(req):
         send({"jsonrpc": "2.0", "id": rid, "result": {
             "protocolVersion": "2024-11-05",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "slopbane", "version": "1.1.0"}}})
+            "serverInfo": {"name": "slopbane", "version": "1.1.1"}}})
     elif method == "notifications/initialized":
         pass
     elif method == "ping":

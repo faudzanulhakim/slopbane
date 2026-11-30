@@ -1,7 +1,7 @@
 ---
 name: slopbane
 description: "Use when building, redesigning, auditing or polishing any interface, source code or product copy so it does not read as an AI template: websites, landing pages, dashboards, components, forms, empty states, existing projects that need a new UI, and the code behind them. Settles direction first (Design Read, dials, anti-convergence round with concept_seed.py, PRODUCT.md and DESIGN.md), inventories existing projects with project_audit.py, applies hard, purpose and quality gates to UI, code shape and copy, draws product-specific assets under a confirmed plan, verifies with a deterministic detector script and a rendered click-through, and closes with a PASS/FAIL gate report. Installable across Claude Code, Codex, Antigravity, Muse, OpenCode, Hermes and other agents via scripts/install.py or the repo plugin manifests. Not for backend-only tasks with no user-facing surface or code-quality concern."
-version: "1.1.0"
+version: "1.1.1"
 license: MIT
 metadata:
 ---

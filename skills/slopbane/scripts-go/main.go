@@ -34,7 +34,7 @@ import (
 	"sync"
 )
 
-const version = "1.1.0"
+const version = "1.1.1"
 const rulesVersion = "47r-v1"
 
 var uiExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}

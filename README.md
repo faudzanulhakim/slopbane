@@ -1,6 +1,6 @@
 # slopbane
 
-**Version 1.1.0** · MIT · An anti-template skill for AI coding agents.
+**Version 1.1.1** · MIT · An anti-template skill for AI coding agents.
 
 slopbane keeps generated interfaces, source code, and product copy from reading as AI templates. It settles a product-specific direction before building, holds every visual and structural choice to a purpose test, verifies the result with two deterministic scanners, and closes with a PASS/FAIL gate report backed by evidence.
 
