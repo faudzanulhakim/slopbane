@@ -10,9 +10,16 @@ after six rebuilds.
 
 Usage:
   direction_cards.py --project "Nama Toko" --out cards.html [--accent "#2b5cff"]
-Families rendered: soft elevation, hard offset, dark instrument,
-hairline minimal (four cards; drop one with --skip <family>).
-Stdlib only.
+  direction_cards.py --project "LacakAset" --out cards.html \
+      --headline "14 aset, 4 butuh perhatian" --cta "Checkout aset" \
+      --rows "ThinkPad X1 Carbon|terlambat 1 hari;MacBook Pro 14|2 jam lagi"
+Families rendered: modern, vivid, app, soft, hard, dark, hairline
+(drop with --skip <family>).
+
+Field lesson (2026-11-30): generic swatch cards read as recycled
+families and were rejected as slop themselves. Pass --rows with the
+product's real core-surface content so each card shows the actual
+product surface in that material, not a placeholder mockup. Stdlib only.
 """
 # slopbane-disable console-log: CLI generator; the printed path is the product
 import argparse
@@ -153,20 +160,27 @@ FAMILIES = {
 }
 
 
-def card_html(key, fam, project, accent):
+def card_html(key, fam, project, accent, headline="", sub="", cta="", rows=None):
     css = fam["css"].replace("ACCENT", accent).replace(".c ", f".c-{key} ").replace(".c{", f".c-{key}{{")
     p = html.escape(project)
+    h = html.escape(headline) if headline else f"Main headline for {p}"
+    s = html.escape(sub) if sub else "One supporting sentence that states the product value plainly."
+    b = html.escape(cta) if cta else "Get started"
+    if rows:
+        cards = "".join(
+            f'<div class="card"><b>{html.escape(t)}</b><span>{html.escape(d)}</span></div>'
+            for t, d in rows[:3])
+    else:
+        cards = ('<div class="card"><b>First card</b><span>Short detail</span><input placeholder="Search..."></div>'
+                 '<div class="card"><b>Second card</b><span>Short detail</span><input placeholder="Email"></div>')
     return f"""
 <section class="direction-card">
   <h2>{fam["name"]}</h2>
   <p class="answers">{fam["answers"]}</p>
   <div class="c-{key}">
     <div class="hd"><span class="wm">{p}</span><span style="font-size:12px;opacity:.7">Menu · Sign in</span></div>
-    <div class="hero"><h3>Main headline for {p}</h3><p>One supporting sentence that states the product value plainly.</p><button class="btn">Get started</button></div>
-    <div class="row">
-      <div class="card"><b>First card</b><span>Short detail</span><input placeholder="Search..."></div>
-      <div class="card"><b>Second card</b><span>Short detail</span><input placeholder="Email"></div>
-    </div>
+    <div class="hero"><h3>{h}</h3><p>{s}</p><button class="btn">{b}</button></div>
+    <div class="row">{cards}</div>
   </div>
 </section>
 <style>{css}</style>"""
@@ -178,9 +192,21 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--accent", default="#2b5cff")
     ap.add_argument("--skip", default="")
+    ap.add_argument("--headline", default="", help="hero headline from the product's real copy")
+    ap.add_argument("--sub", default="", help="hero supporting sentence from the product's real copy")
+    ap.add_argument("--cta", default="", help="primary action label from the product")
+    ap.add_argument("--rows", default="",
+                    help="product core-surface rows as 'Title|detail;Title|detail' (max 3 rendered)")
     args = ap.parse_args()
     skip = {s.strip() for s in args.skip.split(",") if s.strip()}
-    cards = [card_html(k, f, args.project, args.accent) for k, f in FAMILIES.items() if k not in skip]
+    rows = []
+    for part in args.rows.split(";"):
+        if "|" in part:
+            t, d = part.split("|", 1)
+            rows.append((t.strip(), d.strip()))
+    cards = [card_html(k, f, args.project, args.accent, args.headline, args.sub,
+                       args.cta, rows or None)
+             for k, f in FAMILIES.items() if k not in skip]
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Direction cards: {html.escape(args.project)}</title>

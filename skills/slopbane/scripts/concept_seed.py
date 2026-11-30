@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 # Original catalog. Fields: id, name, family, energy (1-3), modes,
@@ -262,6 +263,46 @@ WORLDS = [
 
 
 REGISTRY = os.path.expanduser("~/.slopbane/used-worlds.json")
+TASTE_HOME = os.environ.get("SLOPANE_HOME") or os.path.expanduser("~/.slopbane")
+TASTE_PATH = os.path.join(TASTE_HOME, "taste-profile.json")
+
+# Taste families are material-system names ("flat editorial", "dark
+# glow"); world families are catalog names ("print", "signage"). This
+# alias map bridges the known cases; token matching covers the rest.
+TASTE_ALIASES = {
+    "editorial": ["print"],
+    "glow": ["arcade", "neon-city", "esports"],
+    "costume": ["market", "bakery"],
+    "instrument": ["instrument"],
+    "hairline": ["print"],
+}
+
+
+def load_rejected():
+    """Rejected material families from the taste profile (user verdicts)."""
+    try:
+        data = json.load(open(TASTE_PATH, encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for v in data.get("verdicts", []):
+        if v.get("verdict") == "rejected" and v.get("family"):
+            fam = v["family"].strip().lower()
+            if fam not in out:
+                out.append(fam)
+    return out
+
+
+def world_matches_rejected(w, rejected):
+    hay = " ".join([w[0], w[1], w[2], w[5]]).lower()
+    for fam in rejected:
+        for tok, targets in TASTE_ALIASES.items():
+            if tok in fam and (w[2] in targets or w[0] in targets):
+                return fam
+        for tok in re.split(r"[\s()]+", fam):
+            if len(tok) >= 5 and tok in hay:
+                return fam
+    return None
 
 
 def load_used():
@@ -292,7 +333,9 @@ def pick(seed_text, mode, reroll, register, avoid_used=False):
         pool = [w for w in pool if w[3] >= 2] or pool
     if avoid_used:
         used_ids = {u["world"] for u in load_used()}
-        fresh = [w for w in pool if w[0] not in used_ids]
+        rejected = load_rejected()
+        fresh = [w for w in pool if w[0] not in used_ids
+                 and not world_matches_rejected(w, rejected)]
         if len(fresh) >= 4:
             pool = fresh
     digest = hashlib.sha256(f"{seed_text}|{mode}|{reroll}|{register}".encode()).hexdigest()
@@ -349,17 +392,30 @@ def main():
                                f"Material from {m['name']}: ground, palette objects, surface texture. "
                                "Fuse with product truth; clarity wins.")}
 
+    rejected = load_rejected()
+    assigned_conflict = world_matches_rejected(assigned, rejected)
+
     if args.json:
         out = {"mode": args.mode, "seed": args.seed, "reroll": args.reroll,
                "register": args.register, "surface": args.surface,
                "surface_note": surface_note, "assigned": fmt(assigned),
-               "challengers": [fmt(c) for c in challengers]}
+               "challengers": [fmt(c) for c in challengers],
+               "rejected_before": rejected,
+               "assigned_conflict": assigned_conflict}
         if mix:
             out["mix"] = mix
         print(json.dumps(out, indent=2))
         return 0
 
     print(f"SURFACE: {args.surface}. {surface_note}\n")
+    if rejected:
+        print("REJECTED-BEFORE (taste profile, from user verdicts): "
+              + "; ".join(rejected))
+        print("Do not propose these families again without naming the conflict.\n")
+    if assigned_conflict:
+        print(f"TASTE CONFLICT: the assigned world matches rejected family "
+              f"'{assigned_conflict}'. Re-roll with --avoid-used or name the "
+              f"conflict to the user before building.\n")
 
     a = fmt(assigned)
     print(f"ASSIGNED: {a['name']} ({a['id']}, {a['family']}, energy {a['energy']})")

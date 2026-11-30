@@ -372,7 +372,8 @@ def main():
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
                     "## Signature decisions\n- one\n- two\n- three\n"
                     "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
-                    "## Reference skeletons\n- refa: sidebar hero panel table\n")
+                    "## Reference skeletons\n- refa: sidebar hero panel table\n"
+                    "Direction decision: user-picked from direction cards\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
         check("design_gate passes a complete DESIGN.md", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
         sk_env = dict(os.environ, SLOPBANE_SKELETON_REGISTRY=os.path.join(td, "skel.json"))
@@ -419,6 +420,46 @@ def main():
         r2 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "show"],
                             capture_output=True, text=True, env=tp_env)
         check("taste_profile records and shows verdicts", r.returncode == 0 and "REJECTED-BEFORE" in r2.stdout, r2.stdout[:80])
+        # direction-decision hard gate: complete record minus the decision line fails
+        with open(os.path.join(dg, "DESIGN.md"), "w") as f:
+            f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
+                    "## Signature decisions\n- one\n- two\n- three\n"
+                    "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
+                    "## Reference skeletons\n- refa: sidebar hero panel table\n")
+        r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
+        check("design_gate fails without a direction decision", r.returncode == 2 and "Direction decision" in r.stdout, r.stdout[:80])
+        rust_bin_dd = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        if os.path.isfile(rust_bin_dd):
+            r = run([rust_bin_dd, "design-gate", dg])
+            check("rust design-gate fails without a direction decision", r.returncode == 2 and "Direction decision" in r.stdout, r.stdout[:80])
+        # concept_seed reads the taste profile: rejected families surface and are avoided
+        taste_home = os.path.join(td, "tastehome2")
+        os.makedirs(taste_home, exist_ok=True)
+        with open(os.path.join(taste_home, "taste-profile.json"), "w") as f:
+            json.dump({"verdicts": [{"date": "2026-11-30", "verdict": "rejected",
+                                     "family": "dark instrument", "project": "Probe",
+                                     "note": "probe"}], "preferences": []}, f)
+        cs_env = dict(os.environ, SLOPANE_HOME=taste_home)
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "concept_seed.py"),
+                            "--mode", "Operate", "--seed", "probe", "--avoid-used", "--json"],
+                           capture_output=True, text=True, env=cs_env)
+        try:
+            cs = json.loads(r.stdout)
+            cs_ok = ("dark instrument" in cs.get("rejected_before", [])
+                     and cs["assigned"]["family"] != "instrument")
+        except (ValueError, KeyError, TypeError):
+            cs_ok = False
+        check("concept_seed surfaces and avoids rejected families", cs_ok, r.stdout[:120])
+        # direction_cards renders the product's real rows
+        cards_rows = os.path.join(td, "cards_rows.html")
+        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                 "--project", "Probe", "--out", cards_rows,
+                 "--headline", "Real headline", "--cta", "Real action",
+                 "--rows", "Alpha row|first detail;Beta row|second detail"])
+        rows_ok = (r.returncode == 0 and os.path.isfile(cards_rows)
+                   and "Alpha row" in open(cards_rows).read()
+                   and "Real headline" in open(cards_rows).read())
+        check("direction_cards renders product rows", rows_ok, r.stdout[:80])
         r = run([sys.executable, "-c",
                  "import sys; sys.path.insert(0, sys.argv[1]); from reference_analyze import apca_lc; "
                  "print(round(apca_lc((0,0,0),(255,255,255)),1), round(apca_lc((255,255,255),(0,0,0)),1))",

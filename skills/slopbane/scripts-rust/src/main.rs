@@ -1076,7 +1076,8 @@ fn cmd_design_gate(args: &[String]) -> i32 {
     let seed_body = section_body("seed layout consequence");
     let refskel_body = section_body("reference skeletons");
     let refskel_re = Regex::new(r"(?m)^\s*[-*]\s*[\w .-]+:\s*\S+").unwrap();
-    let checks: [(&str, bool); 8] = [
+    let dirdec_re = Regex::new(r"(?im)^\s*[-*]?\s*direction decision:.*\b(user|delegated|example)\b").unwrap();
+    let checks: [(&str, bool); 9] = [
         ("reference URLs (>=3)", url_re.find_iter(&text).count() >= 3),
         ("Visual traits section", vt_re.is_match(&text)),
         ("Material system section", ms_re.is_match(&text)),
@@ -1087,6 +1088,7 @@ fn cmd_design_gate(args: &[String]) -> i32 {
         ("Signature decisions (>=3)", sig_bullets >= 3),
         ("Seed layout consequence", seed_body.lines().any(|l| !l.trim().is_empty())),
         ("Reference skeletons", refskel_re.is_match(&refskel_body)),
+        ("Direction decision recorded", dirdec_re.is_match(&text)),
     ];
     let mut failed: Vec<&str> = Vec::new();
     for (name, ok) in &checks {

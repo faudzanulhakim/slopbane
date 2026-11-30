@@ -128,11 +128,11 @@
     "skills/slopbane/scripts-go/main.go|secret-in-client|277|\"secret-in-client\":   {\"sk_live_\", \"service_role\", \"sk-\", \"akia\", \"ghp_\"},",
     "skills/slopbane/scripts-rust-deep/src/main.rs|long-file|1|1287 lines",
     "skills/slopbane/scripts-rust/src/main.rs|buzzword-comment|182|Rule { id: \"buzzword-comment\", category: \"code\", severity: \"advisory\", scopes: CODE_EXT, pattern: r#\"(//|#|/\\*|\"\"\")[^\\n]{0,80}\\b(leverage|robust|seamless(ly)?|u",
-    "skills/slopbane/scripts-rust/src/main.rs|commented-code|1444|// return the same JSON shape as the CLI --json output. Build with",
-    "skills/slopbane/scripts-rust/src/main.rs|commented-code|1467|// Returns a buffer: u32 LE JSON length, then JSON bytes.",
+    "skills/slopbane/scripts-rust/src/main.rs|commented-code|1446|// return the same JSON shape as the CLI --json output. Build with",
+    "skills/slopbane/scripts-rust/src/main.rs|commented-code|1469|// Returns a buffer: u32 LE JSON length, then JSON bytes.",
     "skills/slopbane/scripts-rust/src/main.rs|console-log|291|\"print-banner\" => &[\"print(\", \"console.log(\"],",
     "skills/slopbane/scripts-rust/src/main.rs|emoji-comment|166|Rule { id: \"emoji-comment\", category: \"code\", severity: \"advisory\", scopes: CODE_EXT, pattern: r\"(//|#|/\\*).{0,40}[🌀-🫿☀-➿]\", message: \"emoji in a code",
-    "skills/slopbane/scripts-rust/src/main.rs|long-file|1|1500 lines",
+    "skills/slopbane/scripts-rust/src/main.rs|long-file|1|1502 lines",
     "skills/slopbane/scripts-rust/src/main.rs|lorem|138|Rule { id: \"lorem\", category: \"copy\", severity: \"hard\", scopes: COPY_OR_CODE, pattern: r\"lorem ipsum|dolor sit amet\", message: \"lorem ipsum placeholder shipped ",
     "skills/slopbane/scripts-rust/src/main.rs|mock-in-prod|150|Rule { id: \"mock-in-prod\", category: \"code\", severity: \"purpose\", scopes: CODE_EXT, pattern: r\"\\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcod",
     "skills/slopbane/scripts-rust/src/main.rs|mock-in-prod|282|\"mock-in-prod\" => &[\"mockdata\", \"fakedata\", \"dummydata\", \"sampledata\", \"placeholderdata\", \"hardcoded\"],",
@@ -143,7 +143,7 @@
     "skills/slopbane/scripts-rust/src/main.rs|secret-in-client|299|\"secret-in-client\" => &[\"sk_live_\", \"service_role\", \"sk-\", \"akia\", \"ghp_\"],",
     "skills/slopbane/scripts/character_sheet.py|console-log|120|print(\"- Character test (visual verify):\")",
     "skills/slopbane/scripts/convergence.py|console-log|172|print(f\"  material here: {fp.get('material')} vs {worst[1].get('material')}\")",
-    "skills/slopbane/scripts/selftest.py|long-file|1|636 lines",
+    "skills/slopbane/scripts/selftest.py|long-file|1|677 lines",
     "skills/slopbane/scripts/skeleton_gate.py|patch-script|59|words = cm.group(1).lower().replace(\"-\", \" \").replace(\"_\", \" \").split()",
     "skills/slopbane/scripts/slopbane.py|buzzword-comment|282|r\"(//|#|/\\*|\\\"\\\"\\\")[^\\n]{0,80}\\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\\b\","
   ]

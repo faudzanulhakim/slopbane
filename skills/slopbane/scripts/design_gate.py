@@ -15,6 +15,11 @@ the gate when the record is missing its load-bearing sections:
     itself, not only labels or figures
   - Reference skeletons: region order of each viewed reference, so the
     skeleton gate can measure layout divergence
+  - Direction decision: a recorded line naming who chose the direction
+    (user-picked, delegated, or user example). Field lesson 2026-11-30:
+    every build the agent directed alone was rejected by eye; every
+    accepted build had the direction chosen by the user. An unrecorded
+    direction is an agent guess, and the gate refuses it.
   - reference screenshots present in .slopbane/refs/ (warn if absent)
 
 Usage: design_gate.py <project> [--strict]
@@ -42,6 +47,11 @@ def seed_layout_ok(text):
     return len([ln for ln in body.splitlines() if ln.strip()]) >= 1
 
 
+def direction_decision_ok(text):
+    return bool(re.search(
+        r"(?im)^\s*[-*]?\s*direction decision:\s*.*\b(user|delegated|example)\b", text))
+
+
 def ref_skeletons_ok(text):
     body = section_body(text, r"reference skeletons")
     return bool(re.search(r"^\s*[-*]\s*[\w .-]+:\s*\S+", body, re.M))
@@ -56,6 +66,7 @@ CHECKS = [
     ("Signature decisions (>=3)", signature_ok),
     ("Seed layout consequence", seed_layout_ok),
     ("Reference skeletons", ref_skeletons_ok),
+    ("Direction decision recorded", direction_decision_ok),
 ]
 
 
