@@ -47,7 +47,48 @@ CATALOG = [
     # kind: experience (portfolios, showcases)
     {"kind": "experience", "style": "Darkroom", "mood": "cinematic", "palette": "near-black, warm white, no accent", "type": "Fraunces + Inter", "note": "photography portfolios; images full-bleed"},
     {"kind": "experience", "style": "Index wall", "mood": "systematic", "palette": "white, black, index red", "type": "Space Grotesk + Space Mono", "note": "design portfolios; the index is the design"},
+    {"kind": "experience", "style": "Broadcast lower-third", "mood": "loud", "palette": "studio black, signal yellow bars, white type", "type": "Archivo Black + Archivo", "note": "video portfolios; captions and timecodes as layout"},
+    {"kind": "experience", "style": "Poster wall", "mood": "bold", "palette": "newsprint white, poster red, ink black", "type": "Anton + Barlow", "note": "event and band pages; one poster per screen, dates huge"},
+    # kind: health
+    {"kind": "health", "style": "Clinic chart", "mood": "calm", "palette": "clinical white, slate ink, one measured teal", "type": "Public Sans + IBM Plex Mono", "note": "clinics and labs; results as tables, ranges marked"},
+    {"kind": "health", "style": "Pharmacy shelf", "mood": "practical", "palette": "shelf white, deep green, amber label", "type": "Barlow + Barlow Condensed", "note": "pharmacies; dosage and stock before marketing"},
+    {"kind": "health", "style": "Physio studio", "mood": "warm", "palette": "warm white, clay, sage", "type": "Fraunces + Public Sans", "note": "therapy practices; people and rooms, no stock smiles"},
+    # kind: food
+    {"kind": "food", "style": "Diner ticket", "mood": "direct", "palette": "ticket white, ink, ketchup red", "type": "Barlow Condensed + Barlow", "note": "fast food and stalls; prices and queue numbers lead"},
+    {"kind": "food", "style": "Bakery case", "mood": "warm", "palette": "flour white, crust brown, jam red", "type": "Cormorant + Public Sans", "note": "bakeries; the case photograph is the hero"},
+    {"kind": "food", "style": "Night market", "mood": "bright", "palette": "stall black, lantern amber, chili red", "type": "Anton + Archivo", "note": "street food; steam, neon kept to signage only"},
+    # kind: travel
+    {"kind": "travel", "style": "Timetable", "mood": "precise", "palette": "paper white, rail blue, signal red", "type": "IBM Plex Sans + Plex Mono", "note": "transport and tours; times tabular, routes as lines"},
+    {"kind": "travel", "style": "Field guide", "mood": "curious", "palette": "map cream, contour brown, lake blue", "type": "Source Serif + Public Sans", "note": "guides and itineraries; maps and margins carry it"},
+    {"kind": "travel", "style": "Postcard rack", "mood": "bright", "palette": "postcard white, stamp blue, postmark black", "type": "Archivo + Fraunces", "note": "destinations; photographs in a rack, captions stamped"},
+    # kind: education
+    {"kind": "education", "style": "Exercise book", "mood": "plain", "palette": "ruled white, pencil grey, teacher red", "type": "Public Sans + Source Serif", "note": "courses; worked examples before theory"},
+    {"kind": "education", "style": "Lab manual", "mood": "precise", "palette": "manual white, graphite, hazard amber", "type": "IBM Plex Sans + Plex Mono", "note": "technical training; steps numbered, warnings boxed"},
+    {"kind": "education", "style": "Studio crit", "mood": "open", "palette": "pinboard white, black, tape yellow", "type": "Space Grotesk + Public Sans", "note": "art and design schools; student work pinned full-bleed"},
+    # kind: finance
+    {"kind": "finance", "style": "Passbook", "mood": "trustworthy", "palette": "passbook cream, bank navy, stamp green", "type": "Source Serif + IBM Plex Mono", "note": "savings and cooperatives; balances as ledger lines"},
+    {"kind": "finance", "style": "Ticker room", "mood": "sharp", "palette": "room black, tape white, up-green down-red", "type": "Archivo + IBM Plex Mono", "note": "markets; numbers tabular and moving, nothing decorative"},
+    {"kind": "finance", "style": "Envelope budget", "mood": "practical", "palette": "envelope kraft, ink, category colors muted", "type": "Barlow + Barlow Condensed", "note": "personal budgeting; envelopes as containers, amounts plain"},
 ]
+
+# Category cliches to refuse at DIRECTION, per kind. The catalog proposes
+# candidates; this list names what every generated build in the kind
+# already looks like.
+AVOID = {
+    "software": "violet gradient hero, glass cards on dark, centered headline over three feature cards",
+    "gaming": "neon glow on black, angular clip-path panels, RGB everything",
+    "tech": "rendered product floating on gradient, spec numbers as hero metrics without units",
+    "product": "lifestyle stock photo hero, price hidden behind a configurator, review stars without reviews",
+    "service": "handshake stock photo, three pricing columns, trusted-by logo strip",
+    "place": "full-bleed stock interior with centered serif headline, opening hours in the footer only",
+    "read": "newsletter popup, reading-progress bar as the only identity, drop caps on every post",
+    "experience": "cursor-follow blob, marquee of client names, case-study cards all one size",
+    "health": "smiling doctor stock photo, soft blue gradient, book-now pill over everything",
+    "food": "overhead burger stock shot, handwritten font everywhere, menu as image",
+    "travel": "drone coastline hero with search pill, three destination cards, from-price without dates",
+    "education": "students laughing stock photo, curriculum as icon grid, certificate badges",
+    "finance": "dark dashboard with violet chart glow, card mockup tilted in 3D, APY as hero metric",
+}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -81,6 +122,10 @@ def main():
             print(f"  palette: {r['palette']}")
             print(f"  type:    {r['type']}")
             print(f"  note:    {r['note']}")
+        kinds_shown = sorted({r["kind"] for r in rows})
+        for k in kinds_shown:
+            if k in AVOID:
+                print(f"avoid [{k}]: {AVOID[k]}")
         print(f"{len(rows)} candidates. The catalog proposes; the direction round decides.")
     return 0
 

@@ -549,6 +549,11 @@ def analyze_copy(texts):
         if math.sqrt(var) < 3.5:
             score += 10
             findings.append(f"sentence lengths barely vary (sd {math.sqrt(var):.1f} words) - metronome cadence")
+    repeated = [s for s, n in collections.Counter(
+        re.sub(r"\s+", " ", s.lower()) for s in sentences).items() if n >= 3]
+    if repeated:
+        score += 10
+        findings.append(f"repeated container text: the same sentence ships {len(repeated)} time(s) verbatim - filler pasted into every card")
     return clamp(score), findings, {
         "words": total_words, "buzzword_density": round(buzz_density, 4),
         "specificity": round(specificity, 4), "ai_openers": sorted(set(openers)),

@@ -996,6 +996,47 @@ fn design_check_file(text: &str) -> Vec<(usize, &'static str, String)> {
         out.push((1, "hover-feedback-missing",
             format!("{interactive_rules} interactive rules styled with no :hover or :focus-visible anywhere; controls must answer the pointer")));
     }
+    let mut sizes: Vec<f64> = fontsz.captures_iter(text)
+        .filter_map(|c| c.get(1)).filter_map(|g| g.as_str().parse().ok()).collect();
+    sizes.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    sizes.dedup();
+    if sizes.len() >= 4 {
+        let max_step = sizes.windows(2).filter(|w| w[0] > 0.0)
+            .map(|w| w[1] / w[0]).fold(0.0f64, f64::max);
+        if max_step > 0.0 && max_step < 1.25 {
+            out.push((1, "flat-type-hierarchy",
+                format!("{} font sizes ({:.0}-{:.0}px) with no step over 1.25x; hierarchy needs a jump the eye can rank",
+                    sizes.len(), sizes[0], sizes[sizes.len() - 1])));
+        }
+    }
+    let neg_tracking = Regex::new(r"letter-spacing\s*:\s*(-[\d.]+)em").unwrap();
+    for cap in neg_tracking.captures_iter(text) {
+        let v: f64 = cap.get(1).unwrap().as_str().parse().unwrap_or(0.0);
+        if v < -0.02 {
+            out.push((line_of(text, cap.get(0).unwrap().start()), "extreme-negative-tracking",
+                format!("letter-spacing {}em tightens past legibility; display type earns -0.02em at most", cap.get(1).unwrap().as_str())));
+        }
+    }
+    let justify = Regex::new(r"text-align\s*:\s*justify").unwrap();
+    let hyphens = Regex::new(r"hyphens\s*:\s*auto").unwrap();
+    let pad_single = Regex::new(r"(?:^|[;{]\s*)padding\s*:\s*([\d.]+)px\s*;").unwrap();
+    for cap in block.captures_iter(text) {
+        let m = cap.get(0).unwrap();
+        let body = cap.get(2).map(|g| g.as_str()).unwrap_or("");
+        if justify.is_match(body) && !hyphens.is_match(body) {
+            out.push((line_of(text, m.start()), "justified-no-hyphens",
+                "justified text without hyphens: auto; narrow columns open rivers of white".to_string()));
+        }
+        if fontsz.is_match(body) {
+            if let Some(pad) = pad_single.captures(body) {
+                let v: f64 = pad.get(1).unwrap().as_str().parse().unwrap_or(0.0);
+                if v < 8.0 {
+                    out.push((line_of(text, m.start()), "cramped-padding",
+                        format!("text container padding {}px under 8px; text needs air from its own edge", pad.get(1).unwrap().as_str())));
+                }
+            }
+        }
+    }
     out
 }
 

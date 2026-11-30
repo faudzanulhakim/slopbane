@@ -801,6 +801,64 @@ def main():
               and "hero -> sections" in r6.stdout,
               (r5.stdout + r6.stdout)[:120])
 
+    # 13. Sophistication round: divergence, design_check new rules,
+    # repeated text, catalog growth, finish review.
+    r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+             os.path.join(examples, "slop-sample.html")])
+    check("divergence fails the slop exemplar itself", r.returncode == 2 and "FAIL" in r.stdout, r.stdout[:80])
+    r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+             os.path.join(examples, "clean-modern.html")])
+    check("divergence passes clean-modern", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
+
+    with tempfile.TemporaryDirectory() as td:
+        dc = os.path.join(td, "dc.html")
+        open(dc, "w").write(
+            "<html><head><title>Design check fixture</title><style>"
+            ".a{font-size:13px;padding:4px;letter-spacing:-0.05em}"
+            ".b{font-size:14px}.c{font-size:15px}.d{font-size:16px}"
+            ".e{text-align:justify}</style></head><body><p>Text</p></body></html>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "design_check.py"), dc])
+        ok = all(k in r.stdout for k in ("flat-type-hierarchy", "extreme-negative-tracking",
+                                         "cramped-padding", "justified-no-hyphens"))
+        check("design_check new rules fire (python)", ok, r.stdout[:120])
+        rust_bin = os.path.join(skill, "scripts-rust", "bin", "slopbane")
+        if os.path.isfile(rust_bin):
+            r = run([rust_bin, "design-check", dc])
+            ok = all(k in r.stdout for k in ("flat-type-hierarchy", "extreme-negative-tracking",
+                                             "cramped-padding", "justified-no-hyphens"))
+            check("design_check new rules parity (rust)", ok, r.stdout[:120])
+
+        rep = os.path.join(td, "rep.html")
+        sent = "This card explains the same feature in the same words every single time."
+        open(rep, "w").write(
+            "<html><head><title>Repeated fixture</title></head><body><p>"
+            + " ".join([sent] * 4) + "</p></body></html>")
+        r = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), rep])
+        check("deep_scan repeated container text fires", "repeated container text" in r.stdout, r.stdout[:80])
+        deep_bin = os.path.join(skill, "scripts-rust-deep", "bin", "slopbane-deep")
+        if os.path.isfile(deep_bin):
+            r = run([deep_bin, rep])
+            check("rust deep repeated text parity", "repeated container text" in r.stdout, r.stdout[:80])
+
+        proj = os.path.join(td, "proj")
+        os.makedirs(proj)
+        open(os.path.join(proj, "DESIGN.md"), "w").write(
+            "# X\n\nDirection decision: delegated\n\n## Material system\n- Depth: flat\n")
+        fr = os.path.join(skill, "scripts", "finish_review.py")
+        r1 = run([sys.executable, fr, "brief", proj])
+        brief_path = os.path.join(proj, ".slopbane", "finish-brief.md")
+        ok1 = r1.returncode == 0 and os.path.isfile(brief_path) \
+            and "Direction decision" in open(brief_path).read()
+        r2 = run([sys.executable, fr, "verdict", proj, "--verdict", "fix", "--note", "hero reads generic"])
+        r3 = run([sys.executable, fr, "brief", proj])
+        ok2 = "1 open item(s)" in r3.stdout
+        check("finish_review brief + verdict roundtrip", ok1 and r2.returncode == 0 and ok2,
+              (r1.stdout + r3.stdout)[:120])
+
+    r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"), "--kind", "finance"])
+    check("catalog covers finance with avoid list",
+          r.returncode == 0 and "avoid [finance]" in r.stdout and "3 candidates" in r.stdout, r.stdout[:80])
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 

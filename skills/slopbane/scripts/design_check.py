@@ -10,6 +10,10 @@ Checks:
   contrast-pair       color + background in one rule below WCAG ratio
   hover-feedback-missing  interactive rules styled with no :hover/:focus-visible
   rhythm-flat         spacing values collapse to one or two values (metronome)
+  flat-type-hierarchy type sizes form no hierarchy (every step under 1.25x)
+  extreme-negative-tracking  letter-spacing tightened past -0.02em
+  justified-no-hyphens  justified text without hyphens (rivers of white)
+  cramped-padding     text container padding under 8px
 Exit 0 clean, 2 findings. Stdlib only.
 """
 import argparse
@@ -130,6 +134,26 @@ def check_file(path, text):
     if interactive_rules >= 2 and not re.search(r":hover|:focus-visible", text):
         out.append((1, "hover-feedback-missing",
                     f"{interactive_rules} interactive rules styled with no :hover or :focus-visible anywhere; controls must answer the pointer"))
+    sizes = sorted({float(v) for v in FONTSZ.findall(text)})
+    if len(sizes) >= 4:
+        steps = [sizes[i + 1] / sizes[i] for i in range(len(sizes) - 1) if sizes[i] > 0]
+        if steps and max(steps) < 1.25:
+            out.append((1, "flat-type-hierarchy",
+                        f"{len(sizes)} font sizes ({sizes[0]:.0f}-{sizes[-1]:.0f}px) with no step over 1.25x; hierarchy needs a jump the eye can rank"))
+    for m in re.finditer(r"letter-spacing\s*:\s*(-[\d.]+)em", text):
+        if float(m.group(1)) < -0.02:
+            out.append((line_of(m.start()), "extreme-negative-tracking",
+                        f"letter-spacing {m.group(1)}em tightens past legibility; display type earns -0.02em at most"))
+    for block in re.finditer(r"([^{}]*)\{([^{}]*)\}", text):
+        body = block.group(2)
+        if re.search(r"text-align\s*:\s*justify", body) and not re.search(r"hyphens\s*:\s*auto", body):
+            out.append((line_of(block.start()), "justified-no-hyphens",
+                        "justified text without hyphens: auto; narrow columns open rivers of white"))
+        if FONTSZ.search(body):
+            pad = re.search(r"(?<![-\w])padding\s*:\s*([\d.]+)px\s*;", body)
+            if pad and float(pad.group(1)) < 8:
+                out.append((line_of(block.start()), "cramped-padding",
+                            f"text container padding {pad.group(1)}px under 8px; text needs air from its own edge"))
     return out
 
 
