@@ -143,7 +143,7 @@
     "skills/slopbane/scripts-rust/src/main.rs|secret-in-client|299|\"secret-in-client\" => &[\"sk_live_\", \"service_role\", \"sk-\", \"akia\", \"ghp_\"],",
     "skills/slopbane/scripts/character_sheet.py|console-log|120|print(\"- Character test (visual verify):\")",
     "skills/slopbane/scripts/convergence.py|console-log|172|print(f\"  material here: {fp.get('material')} vs {worst[1].get('material')}\")",
-    "skills/slopbane/scripts/selftest.py|long-file|1|677 lines",
+    "skills/slopbane/scripts/selftest.py|long-file|1|692 lines",
     "skills/slopbane/scripts/skeleton_gate.py|patch-script|59|words = cm.group(1).lower().replace(\"-\", \" \").replace(\"_\", \" \").split()",
     "skills/slopbane/scripts/slopbane.py|buzzword-comment|282|r\"(//|#|/\\*|\\\"\\\"\\\")[^\\n]{0,80}\\b(leverage|robust|seamless(ly)?|utilize|delve|streamline|cutting-edge|state-of-the-art)\\b\","
   ]

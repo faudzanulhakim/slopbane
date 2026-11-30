@@ -460,6 +460,21 @@ def main():
                    and "Alpha row" in open(cards_rows).read()
                    and "Real headline" in open(cards_rows).read())
         check("direction_cards renders product rows", rows_ok, r.stdout[:80])
+        # post-edit hook: reports findings on a slop file, silent on a clean one
+        hook_probe = os.path.join(td, "hookprobe.html")
+        with open(hook_probe, "w") as f:
+            f.write("<html><head><title>Document</title></head><body><p>Lorem ipsum dolor sit amet</p></body></html>")
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "hook_post_edit.py")],
+                           input=json.dumps({"tool_input": {"file_path": hook_probe}}),
+                           capture_output=True, text=True)
+        check("hook_post_edit reports findings", r.returncode == 0 and "slopbane:" in r.stdout and "lorem" in r.stdout, r.stdout[:80])
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "hook_post_edit.py")],
+                           input=json.dumps({"tool_input": {"file_path": os.path.join(td, "nope.bin")}}),
+                           capture_output=True, text=True)
+        check("hook_post_edit stays silent on unknown files", r.returncode == 0 and r.stdout.strip() == "", r.stdout[:80])
+        cmd_file = os.path.join(skill, "commands", "slopbane.md")
+        cmd_ok = os.path.isfile(cmd_file) and "$ARGUMENTS" in open(cmd_file).read() and "gate" in open(cmd_file).read()
+        check("slash command file routes modes", cmd_ok, cmd_file)
         r = run([sys.executable, "-c",
                  "import sys; sys.path.insert(0, sys.argv[1]); from reference_analyze import apca_lc; "
                  "print(round(apca_lc((0,0,0),(255,255,255)),1), round(apca_lc((255,255,255),(0,0,0)),1))",

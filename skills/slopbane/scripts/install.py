@@ -159,6 +159,31 @@ def main():
             shutil.copytree(source, dest,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
 
+    # Slash command files for agents with a commands folder (project scope).
+    cmd_targets = {"claude": ".claude/commands", "opencode": ".opencode/commands"}
+    if args.scope == "project":
+        for a in agents:
+            rel = cmd_targets.get(a)
+            if not rel:
+                continue
+            cmd_dest = os.path.join(base, rel, f"{SKILL_NAME}.md")
+            if args.remove:
+                if os.path.isfile(cmd_dest):
+                    print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {cmd_dest}")
+                    if not args.dry_run:
+                        os.remove(cmd_dest)
+                continue
+            cmd_src = os.path.join(source, "commands", f"{SKILL_NAME}.md")
+            if not os.path.isfile(cmd_src):
+                continue
+            if os.path.isfile(cmd_dest) and not args.force:
+                print(f"exists, skipping (use --force to replace): {cmd_dest}")
+                continue
+            print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {cmd_dest}")
+            if not args.dry_run:
+                os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
+                shutil.copyfile(cmd_src, cmd_dest)
+
     # Pointer files (project scope only; global installs load by description).
     if args.scope == "project" and not args.no_pointer:
         pointer_files = sorted({AGENTS[a][2] for a in agents})

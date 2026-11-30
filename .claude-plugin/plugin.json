@@ -19,5 +19,18 @@
   ],
   "skills": [
     "./skills/"
-  ]
+  ],
+  "commands": [
+    "./commands/"
+  ],
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": {
+    "slopbane": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/skills/slopbane/scripts/mcp_server.py"
+      ],
+      "env": {}
+    }
+  }
 }

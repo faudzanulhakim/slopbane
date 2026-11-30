@@ -1,0 +1,1 @@
+{"hooks":{"PostToolUse":[{"hooks":[{"command":"python3 \"${CLAUDE_PLUGIN_ROOT}/skills/slopbane/scripts/hook_post_edit.py\"","timeout":30,"type":"command"}],"matcher":"Write|Edit"}]}}
