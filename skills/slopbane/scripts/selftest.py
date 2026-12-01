@@ -549,6 +549,11 @@ def main():
         r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
         check("ship_gate passes detector+deep on clean example",
               "PASS  detector" in r.stdout and "PASS  deep_scan" in r.stdout, r.stdout[:160])
+        check("ship_gate runs data realism + taste steps",
+              "data_realism" in r.stdout and "taste conflict" in r.stdout, r.stdout[:200])
+        r = run([sys.executable, os.path.join(skill, "scripts", "slopbane.py"),
+                 os.path.join(skill, "examples", "modern-popular.html"), "--score-only"])
+        check("modern-popular example scores <= 10", r.stdout.strip().isdigit() and int(r.stdout.strip()) <= 10, r.stdout[:40])
         # direction-decision hard gate: complete record minus the decision line fails
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"

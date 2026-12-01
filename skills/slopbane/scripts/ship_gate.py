@@ -29,6 +29,7 @@ Stdlib only; sibling scripts resolved relative to this file.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,38 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def run(args, timeout=300):
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+
+
+def find_chrome():
+    env = os.environ.get("CHROME_BIN")
+    if env and os.path.isfile(env):
+        return env
+    for cand in ("chromium", "chromium-browser", "google-chrome", "chrome-headless-shell"):
+        p = shutil.which(cand)
+        if p:
+            return p
+    import glob
+    for pat in (os.path.expanduser("~/workspace/tools/browsers/**/chrome-headless-shell"),
+                os.path.expanduser("~/.cache/ms-playwright/**/chrome"),
+                os.path.expanduser("~/.cache/puppeteer/**/chrome")):
+        for hit in glob.glob(pat, recursive=True):
+            if os.path.isfile(hit) and os.access(hit, os.X_OK):
+                return hit
+    return ""
+
+
+def capture_shot(html, out):
+    chrome = find_chrome()
+    if not chrome or not os.access(chrome, os.X_OK):
+        return False
+    try:
+        run([chrome, "--headless", "--no-sandbox", "--disable-gpu",
+             "--force-prefers-reduced-motion", "--virtual-time-budget=8000",
+             "--window-size=1440,900", f"--screenshot={out}",
+             "file://" + os.path.abspath(html)], timeout=120)
+    except Exception:
+        return False
+    return os.path.isfile(out) and os.path.getsize(out) > 0
 
 
 def find_html(project, explicit):
@@ -108,22 +141,89 @@ def main():
     step("design_check", r.returncode == 0 and "clean" in r.stdout,
          "" if "clean" in r.stdout else r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "findings present")
 
-    # 4. deep scan
+    # 4. deep scan (auto-capture a screenshot for the centroid audit
+    # when none is supplied and a browser is available)
+    shot = args.shot
+    if not shot and not args.skip_render:
+        import tempfile
+        cand = os.path.join(tempfile.mkdtemp(prefix="shipgate-shot-"), "shot.png")
+        if capture_shot(html, cand):
+            shot = cand
     deep_args = [py, os.path.join(HERE, "deep_scan.py"), html, "--json", "--fail-over", "100"]
-    if args.shot:
-        deep_args += ["--shot", args.shot]
+    if shot:
+        deep_args += ["--shot", shot]
     r = run(deep_args)
     try:
         data = json.loads(r.stdout)
         vibe = data.get("vibe_score", 100)
         generic = data.get("subscores", {}).get("genericness", 0)
         centroid = (data.get("shot_meta") or {}).get("centroid")
-        ok = vibe <= args.max_vibe and generic <= args.max_generic and not centroid
+        rigid = sum(1 for f in data.get("findings", {}).get("structure", []) if "rigid -" in f)
+        ok = vibe <= args.max_vibe and generic <= args.max_generic and not centroid and rigid < 3
         step("deep_scan", ok,
-             f"vibe {vibe} (max {args.max_vibe}), genericness {generic} (max {args.max_generic})"
-             + (f", centroid {centroid}" if centroid else ""))
+             f"vibe {vibe} (max {args.max_vibe}), genericness {generic} (max {args.max_generic}), rigidity {rigid}/3"
+             + (f", centroid {centroid}" if centroid else "")
+             + ("" if shot else ", no screenshot (centroid unchecked)"))
     except Exception:
         step("deep_scan", False, "could not parse deep_scan output")
+
+    # 4b. data realism (placeholder demo data shipped as content)
+    r = run([py, os.path.join(HERE, "data_realism.py"), html])
+    m = re.search(r"(\d+) finding", r.stdout)
+    n = int(m.group(1)) if m else -1
+    step("data_realism", r.returncode == 0 and n == 0,
+         "no placeholder data" if n == 0 else f"{n} placeholder-data findings")
+
+    # 4c. taste conflict: build must not land in a REJECTED-BEFORE family
+    taste_path = os.path.join(
+        os.environ.get("SLOPBANE_HOME") or os.path.expanduser("~/.slopbane"),
+        "taste-profile.json")
+    if os.path.isfile(taste_path):
+        try:
+            taste = json.load(open(taste_path, encoding="utf-8"))
+            fams = {}
+            for v in taste.get("verdicts", []):
+                fams.setdefault(v.get("family", ""), {"accepted": 0, "rejected": 0})
+                fams[v.get("family", "")][v.get("verdict", "rejected")] += 1
+            rejected = [f for f, t in fams.items() if t["rejected"] > t["accepted"] and f]
+            hay = ""
+            design = os.path.join(project, "DESIGN.md")
+            if os.path.isfile(design):
+                # drop refusal/rejection record lines: naming a family to
+                # refuse it is compliance, not a conflict
+                lines = open(design, encoding="utf-8", errors="replace").read().lower().splitlines()
+                keep = [ln for ln in lines if not any(
+                    k in ln for k in ("refus", "reject", "ditolak", "avoid", "never", "no soft", "no dark"))]
+                hay += "\n".join(keep)
+            hay += "\n" + open(html, encoding="utf-8", errors="replace").read().lower()
+            hits = []
+            for fam in rejected:
+                words = [w for w in re.split(r"[^a-z0-9]+", fam.lower()) if len(w) > 3]
+                if fam.lower() in hay:
+                    hits.append(fam)
+                elif len(words) >= 3 and any(
+                        all(w in ln for w in words) for ln in hay.splitlines()):
+                    hits.append(fam)
+            step("taste conflict (rejected families)", not hits,
+                 "no rejected family matched" if not hits else f"matches rejected: {', '.join(hits)}")
+        except Exception:
+            print("  SKIP  taste conflict (profile unreadable)")
+    else:
+        print("  SKIP  taste conflict (no taste profile on this machine)")
+
+    # 4d. reference clone distance (phash vs viewed references)
+    refs_dir = os.path.join(project, ".slopbane", "refs")
+    if shot and os.path.isdir(refs_dir) and os.listdir(refs_dir):
+        r = run([py, os.path.join(HERE, "reference_analyze.py"), project,
+                 "--distance", shot], timeout=600)
+        m = re.search(r"build is (\d+) bits", r.stdout)
+        bits = int(m.group(1)) if m else 64
+        # <=2 bits = near-identical render; 3-8 bits on tall refs vs a
+        # viewport shot is mostly shared whitespace, not a clone
+        step("reference clone distance", bits > 2,
+             f"nearest reference {bits} bits away" if bits > 2 else "build is a near-identical clone of a reference")
+    else:
+        print("  SKIP  reference clone distance (no screenshot or no refs)")
 
     # 5. skeleton band + clone check (stage DESIGN.md + html together
     # when the build output lives outside the project dir, e.g. an
