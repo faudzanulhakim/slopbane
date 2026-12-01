@@ -29,7 +29,10 @@ import sys
 SKILL_NAME = "slopbane"
 POINTER = ("For UI, source code, or copy work: read PRODUCT.md and DESIGN.md for "
            "direction, then use the slopbane skill as filter and gate. "
-           "Run its scripts/slopbane.py on changed files before reporting done.")
+           "A build is not done until the skill's scripts/ship_gate.py passes "
+           "on the project (design gate, detector, deep scan, skeleton, "
+           "rendered tidiness); never report done on a build that has not "
+           "passed it, and never lower its thresholds to pass.")
 MARKER = "<!-- slopbane pointer -->"
 
 # agent: (project skills dir, global skills dir or None for ~/+project, pointer file, trust note)

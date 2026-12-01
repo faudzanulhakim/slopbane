@@ -52,11 +52,18 @@ AGENTS = {
     "deepseek": (".agents/skills", None, "AGENTS.md", ""),
     "muse": (".agents/skills", None, "AGENTS.md",
              "Muse: approve the workspace trust prompt on first run, or `muse skills list` shows project-skills-untrusted."),
-    "kilo": (".agents/skills", None, "AGENTS.md", ""),
+    "kilo": (".kilo/skills", ".config/kilo/skills", "AGENTS.md", ""),
     "qoder": (".qoder/skills", None, "AGENTS.md", ""),
     "pi": (".pi/skills", ".pi/agent/skills", "AGENTS.md",
            "Pi: answer the trust prompt on first run, `/trust` saves it."),
     "qwen": (".qwen/skills", ".agents/skills", "QWEN.md", ""),
+}
+# Extra global dirs installed alongside the main one (scope=global only).
+# Antigravity ships three surfaces with two global skill trees: the App/IDE
+# reads ~/.gemini/config/skills, the CLI reads ~/.gemini/antigravity-cli/skills.
+# Installing to both makes /slopbane resolve on every surface.
+EXTRA_GLOBAL = {
+    "antigravity": [".gemini/antigravity-cli/skills"],
 }
 # Agents that also read a second folder beside their own (collision risk).
 ALSO_READS = {
@@ -91,7 +98,8 @@ def pointer_block():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--agent", default="all")
+    ap.add_argument("--agent", default=None,
+                    help="agent(s) to install for, comma-separated, or 'all'")
     ap.add_argument("--scope", default="project", choices=["project", "global"])
     ap.add_argument("--project-dir", default=".")
     ap.add_argument("--home", default=os.path.expanduser("~"))
@@ -99,7 +107,23 @@ def main():
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--remove", action="store_true")
     ap.add_argument("--no-pointer", action="store_true")
+    ap.add_argument("--list", action="store_true", help="list supported agents and exit")
     args = ap.parse_args()
+
+    if args.list:
+        for name, (proj_dir, glob_dir, pointer, note) in AGENTS.items():
+            glob = glob_dir or ("~/" + proj_dir)
+            extra = "".join(f" + {e}/" for e in EXTRA_GLOBAL.get(name, []))
+            print(f"{name}: project {proj_dir}/, global {glob}/{extra}, pointer {pointer}")
+        print("all: every agent above")
+        return 0
+
+    if not args.agent:
+        ap.print_usage(sys.stderr)
+        print("error: --agent is required (name one or more agents, or 'all' for every agent)", file=sys.stderr)
+        print(f"known agents: {', '.join(AGENTS)}, all", file=sys.stderr)
+        print("example: python3 install.py --agent claude", file=sys.stderr)
+        return 2
 
     agents = list(AGENTS) if args.agent == "all" else [a.strip() for a in args.agent.split(",") if a.strip()]
     unknown = [a for a in agents if a not in AGENTS]
@@ -123,6 +147,9 @@ def main():
         proj_dir, glob_dir, pointer, note = AGENTS[a]
         rel = proj_dir if args.scope == "project" else (glob_dir or proj_dir)
         targets.setdefault(rel, []).append(a)
+        if args.scope == "global":
+            for extra in EXTRA_GLOBAL.get(a, []):
+                targets.setdefault(extra, []).append(a)
 
     installed_dirs = []
     for rel, covered in sorted(targets.items()):
@@ -145,6 +172,120 @@ def main():
                 shutil.rmtree(dest)
             shutil.copytree(source, dest,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
+
+    # Slash command files: every agent with a command-file mechanism gets a
+    # /slopbane entry point in its own format, at project and global scope.
+    # Agents not listed here invoke skills by name (Antigravity, Cline, Kimi,
+    # Codex via $name, Amp/DeepSeek/Hermes by description match).
+    COMMANDS = {
+        # agent: (project dir, global dir, filename, format)
+        "claude":   (".claude/commands", ".claude/commands", f"{SKILL_NAME}.md", "md-args"),
+        "opencode": (".opencode/commands", ".config/opencode/commands", f"{SKILL_NAME}.md", "md-args"),
+        "cursor":   (".cursor/commands", ".cursor/commands", f"{SKILL_NAME}.md", "md-plain"),
+        "gemini":   (".gemini/commands", ".gemini/commands", f"{SKILL_NAME}.toml", "toml"),
+        "qwen":     (".qwen/commands", ".qwen/commands", f"{SKILL_NAME}.md", "md-braces"),
+        "copilot":  (".github/prompts", ".copilot/prompts", f"{SKILL_NAME}.prompt.md", "prompt-md"),
+        "kilo":     (".kilo/commands", ".config/kilo/commands", f"{SKILL_NAME}.md", "md-plain"),
+        "qoder":    (".qoder/commands", ".qoder/commands", f"{SKILL_NAME}.md", "md-plain"),
+        "pi":       (".pi/prompts", ".pi/agent/prompts", f"{SKILL_NAME}.md", "pi"),
+    }
+    cmd_src = os.path.join(source, "commands", f"{SKILL_NAME}.md") if source else None
+    cmd_body = ""
+    if cmd_src and os.path.isfile(cmd_src):
+        raw = open(cmd_src, encoding="utf-8").read()
+        cmd_body = raw.split("---", 2)[2].lstrip("\n") if raw.startswith("---") else raw
+    DESC = ("Run slopbane on a UI, codebase, or copy task: settle direction "
+            "first, verify with the deterministic detector and a rendered "
+            "check, close with a PASS/FAIL gate report.")
+
+    def render(fmt, src_path, body, desc):
+        if fmt == "md-args":
+            return open(src_path, encoding="utf-8").read()
+        if fmt == "toml":
+            b = body.replace("$ARGUMENTS", "{{args}}").replace('"""', "'''")
+            return f'description = "{desc}"\nprompt = """\n{b}"""\n'
+        if fmt == "md-braces":
+            b = body.replace("$ARGUMENTS", "{{args}}")
+            return f"---\ndescription: {desc}\n---\n\n{b}"
+        if fmt == "prompt-md":
+            b = body.replace("$ARGUMENTS", "the task described after this command")
+            return f"---\ndescription: {desc}\nagent: 'agent'\n---\n\n{b}"
+        if fmt == "pi":
+            return (f"---\ndescription: {desc}\nargument-hint: \"[target]\"\n"
+                    f"---\n\n{body}")
+        b = body.replace("$ARGUMENTS", "the task in this conversation")
+        return f"---\ndescription: {desc}\n---\n\n{b}"
+
+    # Main command plus one file per mode, so the slash menu lists
+    # /slopbane and /slopbane-<mode> entries side by side.
+    cmd_files = [(cmd_src, cmd_body, DESC, SKILL_NAME)]
+    if source:
+        for m in ["start", "direction", "build", "redesign", "unslop", "code",
+                  "copy", "bolder", "quieter", "overdrive", "gate"]:
+            mp = os.path.join(source, "commands", f"{SKILL_NAME}-{m}.md")
+            if not os.path.isfile(mp):
+                continue
+            raw = open(mp, encoding="utf-8").read()
+            mb = raw.split("---", 2)[2].lstrip("\n") if raw.startswith("---") else raw
+            mdesc = ""
+            for ln in raw.splitlines():
+                if ln.startswith("description:"):
+                    mdesc = ln.split(":", 1)[1].strip().strip('"')
+                    break
+            cmd_files.append((mp, mb, mdesc or DESC, f"{SKILL_NAME}-{m}"))
+
+    for a in agents:
+        spec = COMMANDS.get(a)
+        if not spec:
+            continue
+        proj_rel, glob_rel, fname, fmt = spec
+        rel = proj_rel if args.scope == "project" else glob_rel
+        ext = fname[len(SKILL_NAME):]  # ".md", ".toml", ".prompt.md"
+        for src_path, body, desc, cname in cmd_files:
+            cmd_dest = os.path.join(base, rel, cname + ext)
+            if args.remove:
+                if os.path.isfile(cmd_dest):
+                    print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {cmd_dest}")
+                    if not args.dry_run:
+                        os.remove(cmd_dest)
+                continue
+            if not body:
+                continue
+            if os.path.isfile(cmd_dest) and not args.force:
+                print(f"exists, skipping (use --force to replace): {cmd_dest}")
+                continue
+            print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {cmd_dest} (/{cname})")
+            if not args.dry_run:
+                os.makedirs(os.path.dirname(cmd_dest), exist_ok=True)
+                open(cmd_dest, "w", encoding="utf-8").write(render(fmt, src_path, body, desc))
+
+    # Mode skills for name-invoked agents (Antigravity lists skills, not
+    # command files, so /slopbane-<mode> needs a sibling skill dir per mode).
+    MODE_SKILL_AGENTS = {"antigravity"}
+    if source and MODE_SKILL_AGENTS & set(agents):
+        for rel, covered in sorted(targets.items()):
+            if not (MODE_SKILL_AGENTS & set(covered)):
+                continue
+            for src_path, body, desc, cname in cmd_files[1:]:
+                mdir = os.path.join(base, rel, cname)
+                mfile = os.path.join(mdir, "SKILL.md")
+                if args.remove:
+                    if os.path.isdir(mdir):
+                        print(f"{'[dry-run] would remove' if args.dry_run else 'remove'} {mdir}")
+                        if not args.dry_run:
+                            shutil.rmtree(mdir)
+                    continue
+                if not body:
+                    continue
+                if os.path.isfile(mfile) and not args.force:
+                    print(f"exists, skipping (use --force to replace): {mfile}")
+                    continue
+                stub = (f"---\nname: {cname}\ndescription: \"{desc}\"\n---\n\n"
+                        + body.replace("$ARGUMENTS", "the task in this conversation"))
+                print(f"{'[dry-run] would install' if args.dry_run else 'install'} -> {mfile} (/{cname})")
+                if not args.dry_run:
+                    os.makedirs(mdir, exist_ok=True)
+                    open(mfile, "w", encoding="utf-8").write(stub)
 
     # Pointer files (project scope only; global installs load by description).
     if args.scope == "project" and not args.no_pointer:
