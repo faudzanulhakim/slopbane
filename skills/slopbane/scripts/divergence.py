@@ -30,6 +30,15 @@ EXAMPLES = os.path.join(HERE, "..", "examples")
 SLOP_EXEMPLARS = ["slop-sample.html", "vibe-sample.html"]
 
 
+def exemplar_paths():
+    paths = [os.path.join(EXAMPLES, n) for n in SLOP_EXEMPLARS]
+    corpus_dir = os.path.join(EXAMPLES, "exemplars")
+    if os.path.isdir(corpus_dir):
+        paths += [os.path.join(corpus_dir, f) for f in sorted(os.listdir(corpus_dir))
+                  if f.endswith(".html")]
+    return [p for p in paths if os.path.isfile(p)]
+
+
 def axes(a, b):
     def jac(x, y):
         x, y = set(x), set(y)
@@ -58,10 +67,8 @@ def main():
         print(f"divergence infra error: {e}", file=sys.stderr)
         return 1
     corpus = []
-    for name in SLOP_EXEMPLARS:
-        path = os.path.join(EXAMPLES, name)
-        if os.path.isfile(path):
-            corpus.append((name, fingerprint(path)))
+    for path in exemplar_paths():
+        corpus.append((os.path.basename(path), fingerprint(path)))
     if not corpus:
         print("divergence infra error: no slop exemplars found in examples/", file=sys.stderr)
         return 1

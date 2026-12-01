@@ -293,6 +293,32 @@ def load_rejected():
     return out
 
 
+def load_accepted():
+    """Accepted material families from the taste profile (user verdicts)."""
+    try:
+        data = json.load(open(TASTE_PATH, encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for v in data.get("verdicts", []):
+        if v.get("verdict") == "accepted" and v.get("family"):
+            fam = v["family"].strip().lower()
+            if fam not in out:
+                out.append(fam)
+    return out
+
+
+def taste_weight(w, accepted):
+    """Keyword overlap between a world and accepted taste families."""
+    hay = " ".join([w[0], w[1], w[2], w[5]]).lower()
+    score = 0
+    for fam in accepted:
+        for tok in re.split(r"[\s()]+", fam):
+            if len(tok) >= 4 and tok in hay:
+                score += 1
+    return score
+
+
 def world_matches_rejected(w, rejected):
     hay = " ".join([w[0], w[1], w[2], w[5]]).lower()
     for fam in rejected:
@@ -339,7 +365,11 @@ def pick(seed_text, mode, reroll, register, avoid_used=False):
         if len(fresh) >= 4:
             pool = fresh
     digest = hashlib.sha256(f"{seed_text}|{mode}|{reroll}|{register}".encode()).hexdigest()
-    order = sorted(pool, key=lambda w: hashlib.sha256(f"{digest}|{w[0]}".encode()).hexdigest())
+    accepted = load_accepted()
+    # Taste-weighted: worlds overlapping accepted families rank first;
+    # the digest keeps the order deterministic for a fixed profile.
+    order = sorted(pool, key=lambda w: (-taste_weight(w, accepted),
+                                        hashlib.sha256(f"{digest}|{w[0]}".encode()).hexdigest()))
     return order[0], order[1:4]
 
 

@@ -243,6 +243,44 @@ def main():
     step("skeleton clone check vs previous builds", r.returncode == 0,
          "" if r.returncode == 0 else "too similar to a registered build")
 
+    # 5b. divergence from the slop corpus + convergence vs own builds
+    r = run([py, os.path.join(HERE, "divergence.py"), skel_dir])
+    step("divergence from slop corpus", r.returncode == 0,
+         "" if r.returncode == 0 else "too close to a known template exemplar")
+    r = run([py, os.path.join(HERE, "convergence.py"), "--check", skel_dir])
+    step("convergence vs previous builds", r.returncode == 0,
+         "" if r.returncode == 0 else "material fingerprint converges with a previous build")
+
+    # 5c. liveness on the rendered page (hover/click/focus)
+    if args.skip_render:
+        print("  SKIP  liveness_check (--skip-render)")
+    elif shutil.which("node"):
+        r = run(["node", os.path.join(HERE, "liveness_check.mjs"), html], timeout=180)
+        m = re.search(r"(\d+) finding", r.stdout)
+        n = int(m.group(1)) if m else 0
+        step("liveness_check (rendered)", r.returncode == 0 or n < 2,
+             "alive" if r.returncode == 0 else f"{n} liveness findings (gate fails at 2+)")
+    else:
+        print("  SKIP  liveness_check (node not available)")
+
+    # 5d. regression vs last shipped baseline for this project
+    base_path = os.path.join(project, ".slopbane", "ship-baseline.json")
+    current = {}
+    try:
+        current = {"detector": score, "vibe": vibe, "genericness": generic}
+    except NameError:
+        current = {}
+    if current and os.path.isfile(base_path):
+        try:
+            prev = json.load(open(base_path, encoding="utf-8"))
+            worse = [k for k in current if current[k] > prev.get(k, 0) + 5]
+            step("regression vs shipped baseline", not worse,
+                 "no regression" if not worse else f"worse than baseline: {', '.join(worse)}")
+        except Exception:
+            print("  SKIP  regression (baseline unreadable)")
+    elif current:
+        print("  SKIP  regression (no baseline yet; written on PASS)")
+
     # 6. tidiness (rendered neatness)
     if args.skip_render:
         print("  SKIP  tidiness_check (--skip-render)")
@@ -257,6 +295,10 @@ def main():
         print(f"SHIP GATE FAIL: blocked by {', '.join(blocked)}")
         print("Fix the direction or the build; do not lower the thresholds to pass.")
         return 2
+    if current:
+        os.makedirs(os.path.dirname(base_path), exist_ok=True)
+        with open(base_path, "w", encoding="utf-8") as fh:
+            json.dump(current, fh, indent=2)
     print("SHIP GATE PASS: build may ship")
     return 0
 

@@ -554,6 +554,14 @@ def main():
         r = run([sys.executable, os.path.join(skill, "scripts", "slopbane.py"),
                  os.path.join(skill, "examples", "modern-popular.html"), "--score-only"])
         check("modern-popular example scores <= 10", r.stdout.strip().isdigit() and int(r.stdout.strip()) <= 10, r.stdout[:40])
+        corpus = os.listdir(os.path.join(skill, "examples", "exemplars"))
+        check("slop exemplar corpus present", len([c for c in corpus if c.endswith(".html")]) >= 6, str(corpus))
+        r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+                 os.path.join(skill, "examples", "exemplars", "fintech-soft.html")])
+        check("divergence fails a corpus exemplar", r.returncode == 2, r.stdout[:80])
+        check("signature moves + glossary present",
+              os.path.isfile(os.path.join(skill, "references", "signature-moves.md"))
+              and os.path.isfile(os.path.join(skill, "references", "glossary.md")), "")
         # direction-decision hard gate: complete record minus the decision line fails
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
