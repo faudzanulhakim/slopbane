@@ -1091,6 +1091,36 @@ def main():
                   all(v == vals[0] for v in vals),
                   "; ".join(f"{k} {len(v)}" for k, v in keysets.items()))
 
+    # 18. Spec compliance: on-token build passes, off-token build fails.
+    with tempfile.TemporaryDirectory() as td:
+        with open(os.path.join(td, "DESIGN.md"), "w", encoding="utf-8") as fh:
+            fh.write("# DESIGN.md: t\n\n## Material system\n"
+                     "- Type voice: Inter body, IBM Plex Mono untuk nominal\n\n"
+                     "## Tokens\n| token | value | job |\n|---|---|---|\n"
+                     "| --ground | #f4efe6 | ground |\n| --ink | #2b1230 | text |\n"
+                     "| --font-mono | IBM Plex Mono | numbers |\n")
+        with open(os.path.join(td, "index.html"), "w", encoding="utf-8") as fh:
+            fh.write("<style>body{background:#f4efe6;color:#2b1230;"
+                     "font-family:Inter,sans-serif}.n{font-family:'IBM Plex Mono'}</style>")
+        r = run([py, os.path.join(scripts, "spec_compliance.py"), td])
+        check("spec compliance passes an on-token build", r.returncode == 0, r.stdout[-160:])
+        with open(os.path.join(td, "index.html"), "w", encoding="utf-8") as fh:
+            fh.write("<style>body{background:#ff00ff;color:#00ff00;"
+                     "font-family:Papyrus}.a{color:#123456}.b{color:#654321}"
+                     ".c{color:#abcdef}.d{color:#fedcba}</style>")
+        r = run([py, os.path.join(scripts, "spec_compliance.py"), td])
+        check("spec compliance fails an off-token build", r.returncode == 2, r.stdout[-160:])
+
+    # 19. Verdict wrapper records + mines candidates (temp taste home).
+    with tempfile.TemporaryDirectory() as td:
+        env = dict(os.environ, SLOPBANE_HOME=td)
+        r = run([py, os.path.join(scripts, "verdict.py"), "rejected",
+                 "--family", "selftest family", "--project", "selftest",
+                 "--build", os.path.join(skill, "examples")], env=env)
+        check("verdict records and mines candidates",
+              r.returncode == 0 and "recorded:" in r.stdout and "candidate" in r.stdout,
+              r.stdout[-160:])
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 

@@ -141,6 +141,34 @@ const PROBE = `(() => {
       if (out.clipped.length >= 3) break;
     }
   }
+  // 6. Hero void: share of the first viewport covered by NO content
+  // element (text, media, controls, cards). A large contiguous void
+  // reads as an unfinished template hero even when every other
+  // measurement is neat (field lesson: Saku r1 empty navy half).
+  const vh = window.innerHeight;
+  const contentRects = [];
+  for (const el of document.querySelectorAll("h1,h2,h3,h4,h5,h6,p,a,button,img,input,select,textarea,li,td,th,svg,canvas,video,[class*=card],[class*=panel],[class*=phone]")) {
+    if (!visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > vh) continue;
+    contentRects.push(r);
+  }
+  const cell = 60;
+  let total = 0, covered = 0;
+  const quad = [0, 0, 0, 0], quadTotal = [0, 0, 0, 0];
+  for (let y = cell / 2; y < vh; y += cell) {
+    for (let x = cell / 2; x < vw; x += cell) {
+      total++;
+      const q = (y < vh / 2 ? 0 : 2) + (x < vw / 2 ? 0 : 1);
+      quadTotal[q]++;
+      if (contentRects.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) {
+        covered++;
+        quad[q]++;
+      }
+    }
+  }
+  out.voidRatio = total ? 1 - covered / total : 0;
+  out.quadMin = Math.min(...quad.map((c, i) => (quadTotal[i] ? c / quadTotal[i] : 1)));
   return out;
 })()`;
 
@@ -204,6 +232,12 @@ async function main() {
       for (const s of v.rowSpread.slice(0, 3)) findings.push(`[${w}px] uneven row heights: ${s}`);
       if (v.clipped.length >= 2) {
         for (const s of v.clipped) findings.push(`[${w}px] clipped content: ${s}`);
+      }
+      if (w >= 1000 && typeof v.voidRatio === "number" && v.voidRatio > 0.80) {
+        findings.push(`[${w}px] hero void: ${Math.round(v.voidRatio * 100)}% of the first viewport is empty of content (an unfinished-template tell; fill it with the product object or shrink the hero)`);
+      }
+      if (w >= 1000 && typeof v.quadMin === "number" && v.quadMin < 0.03 && v.voidRatio > 0.55) {
+        findings.push(`[${w}px] hero void quadrant: one viewport quadrant is under 3% covered while overall void is ${Math.round(v.voidRatio * 100)}% (dead corner in the hero)`);
       }
     }
     ws.close();

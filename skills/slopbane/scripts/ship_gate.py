@@ -120,6 +120,15 @@ def main():
         print("SHIP GATE FAIL: no HTML file found in project")
         return 2
 
+    # 1b. spec compliance (builder drift vs DESIGN.md tokens)
+    r = run([py, os.path.join(HERE, "spec_compliance.py"), project, "--html", html])
+    if r.returncode == 1:
+        print("  SKIP  spec compliance (no DESIGN.md tokens)")
+    else:
+        m = re.search(r"(\d+) off-token;.*?(\d+) off-token fonts", r.stdout)
+        step("spec compliance (tokens vs build)", r.returncode == 0,
+             "on-token" if r.returncode == 0 else "builder drifted from DESIGN.md tokens")
+
     # 2. detector
     r = run([py, os.path.join(HERE, "slopbane.py"), "--json", html])
     try:
