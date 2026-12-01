@@ -97,6 +97,12 @@ def used_fonts(html):
 
 def rgb(hexcolor):
     h = hexcolor.lstrip("#")
+    if len(h) in (3, 4):
+        h = "".join(c * 2 for c in h[:3])
+    elif len(h) == 8:
+        h = h[:6]
+    if len(h) != 6:
+        return (0, 0, 0)
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
