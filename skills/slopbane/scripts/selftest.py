@@ -504,6 +504,26 @@ def main():
         r2 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "show"],
                             capture_output=True, text=True, env=tp_env)
         check("taste_profile records and shows verdicts", r.returncode == 0 and "REJECTED-BEFORE" in r2.stdout, r2.stdout[:80])
+        tp_exp = os.path.join(td, "tp-export.json")
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "export", tp_exp],
+                           capture_output=True, text=True, env=tp_env)
+        tp_env2 = dict(os.environ, SLOPANE_HOME=os.path.join(td, "tastehome-b"))
+        r2 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "import", tp_exp],
+                            capture_output=True, text=True, env=tp_env2)
+        r3 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "import", tp_exp],
+                            capture_output=True, text=True, env=tp_env2)
+        check("taste_profile export/import merges and dedupes",
+              r.returncode == 0 and "+1 verdicts" in r2.stdout and "+0 verdicts" in r3.stdout,
+              (r2.stdout + r3.stdout)[:120])
+        bb_proj = os.path.join(td, "bbproj")
+        os.makedirs(bb_proj, exist_ok=True)
+        with open(os.path.join(bb_proj, "DESIGN.md"), "w") as f:
+            f.write("# P\nDirection decision: delegated\n## Tokens\n| --ink | #111 |\n"
+                    "## Signature decisions\n- asymmetric grid layout\n- hard offset shadows\n")
+        r = run([sys.executable, os.path.join(skill, "scripts", "builder_brief.py"), bb_proj])
+        check("builder_brief extracts spec block",
+              r.returncode == 0 and "BUILD SPEC" in r.stdout and "--ink" in r.stdout
+              and "HARD CONSTRAINTS" in r.stdout, r.stdout[:100])
         # direction-decision hard gate: complete record minus the decision line fails
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
@@ -828,13 +848,7 @@ def main():
                                 widow, "--widths", "1440"],
                                capture_output=True, text=True, timeout=120, env=env)
             check("render_check catches widow line", r.returncode == 2 and "widow" in r.stdout, r.stdout[:100])
-            messy = os.path.join(td, "messy.html")
-            open(messy, "w").write(
-                "<html><head><style>body{margin:0}.b{background:#eee;padding:10px}</style></head><body>"
-                + "".join(
-                    f'<div class="b" style="margin-left:{13 + i * 17}px;margin-top:{3 + i * 2}px;width:{480 + i * 40}px;height:{50 + i * 9}px">x</div>'
-                    for i in range(7))
-                + "</body></html>")
+            messy = os.path.join(skill, "examples", "tidiness-messy.html")
             r = subprocess.run([node, os.path.join(skill, "scripts", "tidiness_check.mjs"),
                                 messy, "--widths", "1440"],
                                capture_output=True, text=True, timeout=120, env=env)

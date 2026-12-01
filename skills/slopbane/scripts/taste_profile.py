@@ -15,7 +15,13 @@ Usage:
   taste_profile.py record --verdict accepted --family "hard offset" --project Jalur
   taste_profile.py show          # summary for a direction round
   taste_profile.py families      # per-family tally only
-Stdlib only. Profile dir override: SLOPANE_HOME env (default ~/.slopbane).
+  taste_profile.py export [path] # write profile JSON (default stdout)
+  taste_profile.py import <path> [--replace]
+      # merge an exported profile into this machine's (dedupe verdicts
+      # by date+verdict+family+project, union preferences); --replace
+      # overwrites instead of merging. Use to carry taste across
+      # machines/agents: export on one, import on the other.
+Stdlib only. Profile dir override: SLOPBANE_HOME env (default ~/.slopbane).
 """
 import argparse
 import json
@@ -23,7 +29,8 @@ import os
 import sys
 from datetime import date
 
-HOME = os.environ.get("SLOPANE_HOME") or os.path.expanduser("~/.slopbane")
+HOME = (os.environ.get("SLOPBANE_HOME") or os.environ.get("SLOPANE_HOME")
+        or os.path.expanduser("~/.slopbane"))
 JSON_PATH = os.path.join(HOME, "taste-profile.json")
 MD_PATH = os.path.join(HOME, "taste-profile.md")
 
@@ -102,6 +109,57 @@ def cmd_show(args):
     return 0
 
 
+def cmd_export(args):
+    data = load()
+    payload = {"format": "slopbane-taste-profile/1",
+               "verdicts": data["verdicts"], "preferences": data["preferences"]}
+    text = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    if args.path:
+        open(args.path, "w", encoding="utf-8").write(text)
+        print(f"exported {len(data['verdicts'])} verdicts, "
+              f"{len(data['preferences'])} preferences -> {args.path}")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def cmd_import(args):
+    try:
+        incoming = json.load(open(args.path, encoding="utf-8"))
+    except Exception as e:
+        print(f"import failed: cannot read {args.path}: {e}", file=sys.stderr)
+        return 1
+    if not isinstance(incoming, dict) or "verdicts" not in incoming:
+        print("import failed: not a slopbane taste profile export", file=sys.stderr)
+        return 1
+    if args.replace:
+        data = {"verdicts": list(incoming.get("verdicts", [])),
+                "preferences": list(incoming.get("preferences", []))}
+        save(data)
+        print(f"replaced profile: {len(data['verdicts'])} verdicts, "
+              f"{len(data['preferences'])} preferences -> {JSON_PATH}")
+        return 0
+    data = load()
+    seen = {(v.get("date"), v.get("verdict"), v.get("family"), v.get("project"))
+            for v in data["verdicts"]}
+    added = 0
+    for v in incoming.get("verdicts", []):
+        key = (v.get("date"), v.get("verdict"), v.get("family"), v.get("project"))
+        if key not in seen:
+            data["verdicts"].append(v)
+            seen.add(key)
+            added += 1
+    prefs_added = 0
+    for p in incoming.get("preferences", []):
+        if p not in data["preferences"]:
+            data["preferences"].append(p)
+            prefs_added += 1
+    save(data)
+    print(f"merged: +{added} verdicts, +{prefs_added} preferences "
+          f"(total {len(data['verdicts'])} verdicts) -> {JSON_PATH}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -116,6 +174,13 @@ def main():
     p.set_defaults(fn=cmd_prefer)
     s = sub.add_parser("show")
     s.set_defaults(fn=cmd_show)
+    e = sub.add_parser("export")
+    e.add_argument("path", nargs="?", default="")
+    e.set_defaults(fn=cmd_export)
+    i = sub.add_parser("import")
+    i.add_argument("path")
+    i.add_argument("--replace", action="store_true")
+    i.set_defaults(fn=cmd_import)
     args = ap.parse_args()
     return args.fn(args)
 
