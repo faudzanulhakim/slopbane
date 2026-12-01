@@ -324,8 +324,9 @@ def main():
         os.makedirs(dproj)
         design = (
             "# D\n\nrefs https://a.example https://b.example https://c.example\n"
-            "## Visual traits\n- x\n## Material system\n- y\n"
-            "taken: a developed: b refused: c\n## Tokens\n| --ground | #000 |\n"
+            "## Product direction\n- Audience: shop owners on phones\n- Primary action: checkout with saldo\n- States: empty cart, insufficient saldo\n"
+            "## Visual traits\n- navy ink on light ground\n- hard offset shadows\n- price chips orange\n## Material system\n- y\n"
+            "taken: a developed: b refused: c\n## Tokens\n| --ground | #000 |\n| --font-display | serif |\n| --space-unit | 4px |\n"
             "## Signature decisions\n- gold accent on CTAs\n- serif display type\n"
             "- dark ground\n## Seed layout consequence\n- x\n"
             "## Reference skeletons\n- lead: hero card grid\n"
@@ -338,6 +339,17 @@ def main():
             design.replace("- dark ground", "- asymmetric split hero with overlap"))
         r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
         check("design_gate accepts layout signature", r.returncode == 0)
+        design_layout = design.replace("- dark ground", "- asymmetric split hero with overlap")
+        open(os.path.join(dproj, "DESIGN.md"), "w").write(
+            design_layout.replace("- gold accent on CTAs", "- modern clean premium look"))
+        r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
+        check("design_gate rejects vague-only signature",
+              r.returncode == 2 and "concrete" in r.stdout)
+        open(os.path.join(dproj, "DESIGN.md"), "w").write(
+            design_layout.replace("## Product direction\n- Audience: shop owners on phones\n- Primary action: checkout with saldo\n- States: empty cart, insufficient saldo\n", ""))
+        r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
+        check("design_gate rejects missing product direction",
+              r.returncode == 2 and "Product direction" in r.stdout)
         # skeleton band: follows lead grammar without cloning
         open(os.path.join(dproj, "index.html"), "w").write(
             '<html><body><header></header><section class="hero"></section>'
@@ -453,7 +465,8 @@ def main():
         dg = os.path.join(td, "dgprobe")
         os.makedirs(os.path.join(dg, ".slopbane", "refs"), exist_ok=True)
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
-            f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
+            f.write("# P\n## Product direction\n- Audience: ops leads on desktop\n- Primary action: acknowledge alert\n- States: no alerts, stale data\n"
+                    "## Visual traits\n- dense rows\n- mono numerals\n- amber threshold marks\n## Material system\nx\n## Tokens\n| --font-mono | mono |\n| --space-unit | 4px |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
                     "## Signature decisions\n- one\n- two\n- asymmetric grid layout\n"
                     "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
                     "## Reference skeletons\n- refa: sidebar hero panel table\n"

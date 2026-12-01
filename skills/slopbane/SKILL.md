@@ -12,6 +12,8 @@ Generated work betrays itself three ways: the interface uses the category defaul
 
 It is a filter plus a direction engine. The filter rejects technique without purpose. The direction engine stops the sterile default that a filter alone leaves behind.
 
+- Product direction before visual direction (field lesson 2026-12-01: builds with vague product direction read as templates whatever the skin). DESIGN.md must carry a specific Product direction - audience, job to be done, primary action, content inventory, states, trust surface (see `references/product-direction.md`) - and every line must fail the swap test: if it could describe a different product unchanged, rewrite it. The gate enforces depth, not presence: tokens must include type + spacing, signature bullets must be concrete (vague-only adjectives like modern/clean/premium fail), and visual traits need at least 3 recorded lines. Genericness is measured, not vibed: deep_scan reports a genericness subscore (share of stock section kinds) and the detector flags stock section headings, why-us headings, and fake strikethrough discounts.
+
 ## Prime directive
 
 The point of this skill is one test: **an audience looking at the result must not guess an AI made it.** Anti-slop, anti-template, anti-mainstream. Build as modern, as good, and as creative as possible without reading as AI-made. Everything else in this skill is a heuristic in service of that test, not a law.

@@ -868,6 +868,34 @@ def analyze_shot(path):
 
 
 # Main
+STOCK_KINDS = {"hero", "features", "testimonials", "pricing", "faq", "cta", "logos", "how"}
+
+
+def analyze_genericness(texts):
+    """Share of page sections that are stock template kinds.
+
+    A page whose sections are all hero/features/testimonials/pricing/
+    FAQ/CTA is generic by inventory, whatever its skin. Needs >=3
+    sections to judge; below that the inventory says nothing.
+    """
+    total = 0
+    stock = 0
+    findings = []
+    for path, text in texts:
+        kinds = section_kinds(text)
+        if len(kinds) < 3:
+            continue
+        s = sum(1 for k in kinds if k in STOCK_KINDS)
+        total += len(kinds)
+        stock += s
+        if s >= 3:
+            findings.append(
+                f"{os.path.basename(path)}: {s}/{len(kinds)} sections are stock kinds "
+                f"({' -> '.join(kinds)}); rename or replace generic sections with product-specific ones")
+    score = round(100 * stock / total) if total else 0
+    return score, findings
+
+
 def main():
     ap = argparse.ArgumentParser(description="slopbane deep scan: tokens, structure, copy, code, screenshot")
     ap.add_argument("paths", nargs="+")
@@ -888,18 +916,22 @@ def main():
     str_score, str_f = analyze_structure(texts)
     copy_score, copy_f, copy_meta = analyze_copy(texts)
     code_score, code_f = analyze_code(texts)
+    gen_score, gen_f = analyze_genericness(texts)
     shot_score, shot_f, shot_meta = (0, [], {})
     if args.shot:
         shot_score, shot_f, shot_meta = analyze_shot(args.shot)
 
-    parts = {"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score}
-    weights = {"tokens": 0.3, "structure": 0.25, "copy": 0.25, "code": 0.2}
+    parts = {"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score,
+             "genericness": gen_score}
+    weights = {"tokens": 0.27, "structure": 0.22, "copy": 0.22, "code": 0.18, "genericness": 0.11}
     if args.shot:
         parts["shot"] = shot_score
-        weights = {"tokens": 0.25, "structure": 0.2, "copy": 0.2, "code": 0.2, "shot": 0.15}
+        weights = {"tokens": 0.22, "structure": 0.18, "copy": 0.18, "code": 0.18, "shot": 0.14,
+                   "genericness": 0.10}
     vibe = clamp(sum(parts[k] * weights[k] for k in parts))
 
-    findings = {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": shot_f}
+    findings = {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": shot_f,
+                "genericness": gen_f}
     result = {
         "vibe_score": vibe,
         "subscores": parts,
@@ -915,9 +947,9 @@ def main():
         print(json.dumps(result, indent=2))
     else:
         print(f"deep scan: {len(files)} files")
-        print(f"vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score}" +
+        print(f"vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score}, genericness {gen_score}" +
               (f", shot {shot_score}" if args.shot else "") + ")")
-        for name in ("tokens", "structure", "copy", "code", "shot"):
+        for name in ("tokens", "structure", "copy", "code", "genericness", "shot"):
             for f in findings[name]:
                 print(f"  [{name}] {f}")
     centroid_hit = shot_meta.get("centroid") if args.shot else None

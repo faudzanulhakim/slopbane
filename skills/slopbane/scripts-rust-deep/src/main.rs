@@ -549,6 +549,32 @@ fn skeleton_match(kinds: &[String]) -> (f64, Option<&'static str>) {
     best
 }
 
+fn analyze_genericness(texts: &[(String, String)]) -> (i64, Vec<String>) {
+    const STOCK_KINDS: [&str; 8] = ["hero", "features", "testimonials", "pricing", "faq", "cta", "logos", "how"];
+    let mut total = 0usize;
+    let mut stock = 0usize;
+    let mut findings = Vec::new();
+    for (path, text) in texts {
+        let kinds = section_kinds(text);
+        if kinds.len() < 3 {
+            continue;
+        }
+        let s = kinds.iter().filter(|k| STOCK_KINDS.contains(&k.as_str())).count();
+        total += kinds.len();
+        stock += s;
+        if s >= 3 {
+            let base = Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
+            findings.push(format!(
+                "{base}: {s}/{} sections are stock kinds ({}); rename or replace generic sections with product-specific ones",
+                kinds.len(),
+                kinds.join(" -> ")
+            ));
+        }
+    }
+    let score = if total > 0 { (100.0 * stock as f64 / total as f64).round() as i64 } else { 0 };
+    (score, findings)
+}
+
 fn analyze_structure(texts: &[(String, String)]) -> (i64, Vec<String>) {
     let mut findings = Vec::new();
     let mut score = 0i64;
@@ -1286,6 +1312,7 @@ fn main() {
     let (str_score, str_f) = analyze_structure(&texts);
     let (copy_score, copy_f, copy_meta) = analyze_copy(&texts);
     let (code_score, code_f) = analyze_code(&texts);
+    let (gen_score, gen_f) = analyze_genericness(&texts);
     let (shot_score, shot_f, shot_meta) = match &shot_path {
         Some(p) => analyze_shot(p),
         None => (0, Vec::new(), serde_json::json!({})),
@@ -1293,18 +1320,18 @@ fn main() {
 
     let vibe = if shot_path.is_some() {
         clamp(
-            tok_score as f64 * 0.25 + str_score as f64 * 0.2 + copy_score as f64 * 0.2 + code_score as f64 * 0.2 + shot_score as f64 * 0.15,
+            tok_score as f64 * 0.22 + str_score as f64 * 0.18 + copy_score as f64 * 0.18 + code_score as f64 * 0.18 + shot_score as f64 * 0.14 + gen_score as f64 * 0.10,
         )
     } else {
         clamp(
-            tok_score as f64 * 0.3 + str_score as f64 * 0.25 + copy_score as f64 * 0.25 + code_score as f64 * 0.2,
+            tok_score as f64 * 0.27 + str_score as f64 * 0.22 + copy_score as f64 * 0.22 + code_score as f64 * 0.18 + gen_score as f64 * 0.11,
         )
     };
 
     if score_only {
         println!("{vibe}");
     } else if as_json {
-        let mut subscores = serde_json::json!({"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score});
+        let mut subscores = serde_json::json!({"tokens": tok_score, "structure": str_score, "copy": copy_score, "code": code_score, "genericness": gen_score});
         if shot_path.is_some() {
             subscores["shot"] = serde_json::json!(shot_score);
         }
@@ -1315,17 +1342,17 @@ fn main() {
             "tokens_meta": tok_meta,
             "copy_meta": copy_meta,
             "shot_meta": shot_meta,
-            "findings": {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": shot_f},
+            "findings": {"tokens": tok_f, "structure": str_f, "copy": copy_f, "code": code_f, "shot": shot_f, "genericness": gen_f},
         });
         println!("{}", serde_json::to_string_pretty(&result).unwrap());
     } else {
         println!("deep scan: {} files", files.len());
         if shot_path.is_some() {
-            println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score}, shot {shot_score})");
+            println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score}, genericness {gen_score}, shot {shot_score})");
         } else {
-            println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score})");
+            println!("vibe score: {vibe}/100  (tokens {tok_score}, structure {str_score}, copy {copy_score}, code {code_score}, genericness {gen_score})");
         }
-        for (name, list) in [("tokens", &tok_f), ("structure", &str_f), ("copy", &copy_f), ("code", &code_f), ("shot", &shot_f)] {
+        for (name, list) in [("tokens", &tok_f), ("structure", &str_f), ("copy", &copy_f), ("code", &code_f), ("genericness", &gen_f), ("shot", &shot_f)] {
             for f in list {
                 println!("  [{name}] {f}");
             }

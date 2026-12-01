@@ -142,6 +142,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "generic-cta", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r">\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<", message: "generic call to action", check: None },
             Rule { id: "why-us-heading", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*(Kenapa (kami|memilih|pilih)|Why (choose us|us))\b", message: "generic why-us heading, name the brand or the specific reason instead", check: None },
             Rule { id: "fake-strikethrough", category: "copy", severity: "quality", scopes: COPY_EXT, pattern: r"(<s>|<del>)[^<]{0,40}(Rp|\$|€)|harga-coret|was-price|old-price", message: "strikethrough was-price, discounts must be computed not faked", check: None },
+            Rule { id: "generic-section-heading", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"<h[23][^>]*>\s*(Our Features|What Our (Clients|Customers) Say|Frequently Asked Questions|Fitur Kami|Pertanyaan yang Sering Diajukan|Layanan Kami)\b", message: "stock section heading verbatim, name the section after its actual content", check: None },
             Rule { id: "fake-proof", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b", message: "compliance or performance claim, verify evidence", check: None },
             Rule { id: "lorem", category: "copy", severity: "hard", scopes: COPY_OR_CODE, pattern: r"lorem ipsum|dolor sit amet", message: "lorem ipsum placeholder shipped as content", check: None },
             Rule { id: "aphoristic-cadence", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"\b(Not just|More than just|It'?s not about|This is where|Welcome to the future)\b", message: "aphoristic AI sentence cadence", check: None },
@@ -279,6 +280,7 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "generic-cta" => &["get started", "learn more", "try now", "explore", "discover", "click here", "submit"],
         "why-us-heading" => &["kenapa", "why choose", "why us"],
         "fake-strikethrough" => &["<s>", "<del>", "harga-coret", "was-price", "old-price"],
+        "generic-section-heading" => &["our features", "what our", "frequently asked", "fitur kami", "pertanyaan yang sering", "layanan kami"],
         "fake-proof" => &["soc 2", "iso 27001", "hipaa", "gdpr", "enterprise-grade", "bank-level", "faster"],
         "lorem" => &["lorem", "dolor"],
         "aphoristic-cadence" => &["not just", "more than just", "not about", "this is where", "welcome to the future"],
@@ -1242,7 +1244,24 @@ fn cmd_design_gate(args: &[String]) -> i32 {
     let refskel_body = section_body("reference skeletons");
     let refskel_re = Regex::new(r"(?m)^\s*[-*]\s*[\w .-]+:\s*\S+").unwrap();
     let dirdec_re = Regex::new(r"(?im)^\s*[-*]?\s*direction decision:.*\b(user|delegated|example)\b").unwrap();
-    let checks: [(&str, bool); 10] = [
+    let pd_body = section_body("(?:product direction|arah produk)");
+    let pd_low = pd_body.to_lowercase();
+    let pd_ok = !pd_body.is_empty()
+        && ["audience", "audiens", "pengguna", "target user", "who exactly"].iter().any(|w| pd_low.contains(w))
+        && ["primary action", "aksi utama", "tindakan utama", "job to be done", "tugas utama"].iter().any(|w| pd_low.contains(w))
+        && pd_body.lines().filter(|l| !l.trim().is_empty()).count() >= 3;
+    let tok_body = section_body("tokens");
+    let tok_src = if tok_body.is_empty() { text.clone() } else { tok_body };
+    let tok_low = tok_src.to_lowercase();
+    let tok_depth = ["font", "type", "size", "ukuran"].iter().any(|w| tok_low.contains(w))
+        && ["space", "spacing", "gap", "jarak", "padding", "grid unit"].iter().any(|w| tok_low.contains(w));
+    let vague_re = Regex::new(r"(?i)\b(modern|clean|sleek|minimal(ist)?|elegant|professional|beautiful|stunning|premium|rapi|bersih|elegan|mewah|canggih)\b").unwrap();
+    let concrete_re = Regex::new(r"(?i)(\d|#|px|border|shadow|radius|font|color|warna|chip|card|kartu|button|tombol|badge|sticker|marquee|hero|nav|table|tabel|form|icon|ikon|grid|layout|asymmetr|asimetris|overlap|sticky|split|sidebar|column|kolom|offset|panel|drawer|rail)").unwrap();
+    let sig_concrete = sig_bullets >= 3
+        && sig_bullet_lines.iter().all(|b| concrete_re.is_match(b) || !vague_re.is_match(b));
+    let traits_body = section_body("visual traits");
+    let traits_depth = traits_body.lines().filter(|l| !l.trim().is_empty()).count() >= 3;
+    let checks: [(&str, bool); 14] = [
         ("reference URLs (>=3)", url_re.find_iter(&text).count() >= 3),
         ("Visual traits section", vt_re.is_match(&text)),
         ("Material system section", ms_re.is_match(&text)),
@@ -1255,6 +1274,10 @@ fn cmd_design_gate(args: &[String]) -> i32 {
         ("Seed layout consequence", seed_body.lines().any(|l| !l.trim().is_empty())),
         ("Reference skeletons", refskel_re.is_match(&refskel_body)),
         ("Direction decision recorded", dirdec_re.is_match(&text)),
+        ("Product direction specific (audience + primary action)", pd_ok),
+        ("Tokens include type + spacing", tok_depth),
+        ("Signature decisions are concrete (no vague-only bullets)", sig_concrete),
+        ("Visual traits depth (>=3 lines)", traits_depth),
     ];
     let mut failed: Vec<&str> = Vec::new();
     for (name, ok) in &checks {

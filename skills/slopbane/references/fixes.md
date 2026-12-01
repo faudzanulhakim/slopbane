@@ -53,6 +53,7 @@ A finding is not done when it is understood. It is done when the code changed or
 - **generic-cta**: name the action and its object: "Import your ledger", "See the March report". A CTA that fits any product fits no product.
 - **why-us-heading**: "Why choose us" / "Kenapa kami" fits every business on earth. Name the brand and the specific reason: "Kenapa NaikSos" backed by checkable facts (no password, refill guarantee), or drop the section and let the product prove it.
 - **fake-strikethrough**: a crossed-out was-price invents a discount that never existed. Show the computed price only; if there is a real tier or promo, compute it from the price function and label the math ("Hemat 10% untuk 10.000+"), never a decorative strikethrough.
+- **generic-section-heading**: "Our Features", "Frequently Asked Questions", "Fitur Kami" are template furniture. Name the section after what is actually in it: "Katalog layanan", "Cara pesan", "Yang sering ditanyakan soal refill". If the heading fits any product, the section probably does too.
 - **fake-proof**: produce the evidence (certificate, benchmark, source) or remove the claim. Compliance and speed claims without proof are fabrication.
 - **lorem**: write the real copy, or label the stand-in in code and in the report. Lorem in a shipped surface is unfinished work wearing a costume.
 - **aphoristic-cadence**: rewrite as a plain statement of what the thing does. That construction is a cadence, not an argument.

@@ -26,6 +26,14 @@ Direction decision: TBD
 ## Brief
 {brief}
 
+## Product direction
+- Audience: TODO (who exactly, in what situation - must fail the swap test)
+- Job to be done: TODO (the one outcome, in the user's words)
+- Primary action: TODO (the single action this screen exists for + what happens after)
+- Content inventory: TODO (real entities, fields, values, ranges, counts)
+- States: TODO (empty, loading, error, success, edge cases)
+- Trust surface: TODO (computed numbers and mechanics, not badge claims)
+
 ## Reference URLs
 - TODO: URL of a real product you opened and screenshotted
 - TODO: second real product
@@ -60,6 +68,9 @@ card/list anatomy, density, one not-generated tell). Screenshots live in
 | --ground | TODO | page ground |
 | --ink | TODO | primary text |
 | --accent | TODO | one accent, named jobs only |
+| --font-display | TODO | display type voice |
+| --size-base | TODO | base font size (type scale <= 7 steps) |
+| --space-unit | 4px | spacing grid unit (all spacing multiples) |
 
 ## Signature decisions
 - TODO: a screenshot-visible decision present in no reference

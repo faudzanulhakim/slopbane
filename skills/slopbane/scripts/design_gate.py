@@ -72,6 +72,51 @@ def ref_skeletons_ok(text):
     return bool(re.search(r"^\s*[-*]\s*[\w .-]+:\s*\S+", body, re.M))
 
 
+def product_direction_ok(text):
+    body = section_body(text, r"(?:product direction|arah produk)")
+    if not body:
+        return False
+    low = body.lower()
+    audience = any(w in low for w in ("audience", "audiens", "pengguna", "target user", "who exactly"))
+    action = any(w in low for w in ("primary action", "aksi utama", "tindakan utama", "job to be done", "tugas utama"))
+    lines = [ln for ln in body.splitlines() if ln.strip()]
+    return audience and action and len(lines) >= 3
+
+
+def tokens_depth_ok(text):
+    body = section_body(text, r"tokens") or text
+    low = body.lower()
+    type_tok = any(w in low for w in ("font", "type", "size", "ukuran"))
+    space_tok = any(w in low for w in ("space", "spacing", "gap", "jarak", "padding", "grid unit"))
+    return type_tok and space_tok
+
+
+VAGUE_WORDS = re.compile(
+    r"\b(modern|clean|sleek|minimal(ist)?|elegant|professional|beautiful|stunning|premium|"
+    r"rapi|bersih|elegan|mewah|canggih)\b", re.I)
+CONCRETE_WORDS = re.compile(
+    r"(\d|#|px|border|shadow|radius|font|color|warna|chip|card|kartu|button|tombol|"
+    r"badge|sticker|marquee|hero|nav|table|tabel|form|icon|ikon|grid|layout|asymmetr|"
+    r"asimetris|overlap|sticky|split|sidebar|column|kolom|offset|panel|drawer|rail)", re.I)
+
+
+def signature_concrete_ok(text):
+    # A signature bullet that is only vague adjectives ("modern clean
+    # look") decides nothing. Every bullet needs a concrete anchor:
+    # a number, a hex, a unit, or a named element/material.
+    body = section_body(text, r"signature decisions")
+    bullets = [ln for ln in body.splitlines() if re.match(r"\s*[-*]\s+\S", ln)]
+    if len(bullets) < 3:
+        return False
+    return all(CONCRETE_WORDS.search(b) or not VAGUE_WORDS.search(b) for b in bullets)
+
+
+def traits_depth_ok(text):
+    body = section_body(text, r"visual traits")
+    lines = [ln for ln in body.splitlines() if ln.strip()]
+    return len(lines) >= 3
+
+
 CHECKS = [
     ("reference URLs (>=3)", lambda t: len(re.findall(r"https?://[^\s)]+", t)) >= 3),
     ("Visual traits section", lambda t: bool(re.search(r"^##.*visual traits", t, re.I | re.M))),
@@ -83,6 +128,10 @@ CHECKS = [
     ("Seed layout consequence", seed_layout_ok),
     ("Reference skeletons", ref_skeletons_ok),
     ("Direction decision recorded", direction_decision_ok),
+    ("Product direction specific (audience + primary action)", product_direction_ok),
+    ("Tokens include type + spacing", tokens_depth_ok),
+    ("Signature decisions are concrete (no vague-only bullets)", signature_concrete_ok),
+    ("Visual traits depth (>=3 lines)", traits_depth_ok),
 ]
 
 
