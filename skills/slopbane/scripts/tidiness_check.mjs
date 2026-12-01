@@ -86,26 +86,46 @@ const PROBE = `(() => {
       if (mod > 1 && mod < 3) out.gapOff++;
     }
   }
-  // 3. Horizontal overflow past the viewport.
+  // 3. Horizontal overflow past the viewport. Elements clipped by an
+  // overflow:hidden ancestor (marquee tracks, carousels) are intentional
+  // and do not count - only unclipped spill is a finding.
   const vw = window.innerWidth;
+  const clippedByAncestor = (el) => {
+    let p = el.parentElement;
+    while (p && p !== document.body) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX === "hidden" || cs.overflow === "hidden") return true;
+      p = p.parentElement;
+    }
+    return false;
+  };
   for (const el of document.querySelectorAll("body *")) {
     if (!visible(el)) continue;
     const r = el.getBoundingClientRect();
-    if (r.right > vw + 1 && r.width > 40) {
+    if (r.right > vw + 1 && r.width > 40 && !clippedByAncestor(el)) {
       out.overflowX.push(label(el) + " right=" + Math.round(r.right) + " > viewport " + vw);
       if (out.overflowX.length >= 3) break;
     }
   }
-  // 4. Row height spread: siblings sharing a top edge should share a height.
+  // 4. Row height spread: SIBLINGS sharing a top edge should share a
+  // height. Grouping is per-parent - unrelated blocks that happen to
+  // share a top across the page are not a row.
   const byTop = new Map();
+  const parentIds = new Map();
+  let parentSeq = 0;
   for (const el of blocks) {
     const r = el.getBoundingClientRect();
-    const key = Math.round(r.top / 2) * 2;
+    if (!parentIds.has(el.parentElement)) parentIds.set(el.parentElement, parentSeq++);
+    const key = parentIds.get(el.parentElement) + ":" + Math.round(r.top / 2) * 2;
     if (!byTop.has(key)) byTop.set(key, []);
-    byTop.get(key).push({ el, h: r.height });
+    byTop.get(key).push({ el, h: r.height, w: r.width });
   }
   for (const [top, group] of byTop) {
     if (group.length < 3) continue;
+    // Only equal-width siblings read as a card row; layout columns of
+    // different widths legitimately differ in height.
+    const ws = group.map((g) => g.w);
+    if (Math.max(...ws) / Math.min(...ws) > 1.25) continue;
     const hs = group.map((g) => g.h);
     const max = Math.max(...hs), min = Math.min(...hs);
     if (max - min > 10 && (max - min) / max > 0.18) {
