@@ -537,6 +537,18 @@ def main():
         check("builder_brief extracts spec block",
               r.returncode == 0 and "BUILD SPEC" in r.stdout and "--ink" in r.stdout
               and "HARD CONSTRAINTS" in r.stdout, r.stdout[:100])
+        sg_proj = os.path.join(td, "sgproj")
+        os.makedirs(sg_proj, exist_ok=True)
+        shutil.copy(os.path.join(skill, "examples", "slop-sample.html"),
+                    os.path.join(sg_proj, "index.html"))
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        check("ship_gate blocks a slop build",
+              r.returncode == 2 and "SHIP GATE FAIL" in r.stdout, r.stdout[:120])
+        shutil.copy(os.path.join(skill, "examples", "clean-modern.html"),
+                    os.path.join(sg_proj, "index.html"))
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        check("ship_gate passes detector+deep on clean example",
+              "PASS  detector" in r.stdout and "PASS  deep_scan" in r.stdout, r.stdout[:160])
         # direction-decision hard gate: complete record minus the decision line fails
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"

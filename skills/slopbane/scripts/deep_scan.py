@@ -953,9 +953,13 @@ def main():
             for f in findings[name]:
                 print(f"  [{name}] {f}")
     centroid_hit = shot_meta.get("centroid") if args.shot else None
-    if centroid_hit and not args.score_only:
+    if centroid_hit and not args.score_only and not args.json:
         print(f"CENTROID FAIL: render sits on the {centroid_hit} centroid; change the direction, not the tint")
-    return 2 if (vibe > args.fail_over or centroid_hit) else 0
+    generic_hit = gen_score >= 60
+    if generic_hit and not args.score_only and not args.json:
+        print(f"GENERIC FAIL: {gen_score}% of sections are stock template kinds; "
+              "replace generic sections with product-specific ones, do not reskin them")
+    return 2 if (vibe > args.fail_over or centroid_hit or generic_hit) else 0
 
 
 if __name__ == "__main__":

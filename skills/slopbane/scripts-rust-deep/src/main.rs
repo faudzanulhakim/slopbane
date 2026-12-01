@@ -1364,9 +1364,13 @@ fn main() {
         None
     };
     if let Some(c) = centroid_hit {
-        if !score_only {
+        if !score_only && !as_json {
             println!("CENTROID FAIL: render sits on the {c} centroid; change the direction, not the tint");
         }
     }
-    exit(if vibe > fail_over || centroid_hit.is_some() { 2 } else { 0 });
+    let generic_hit = gen_score >= 60;
+    if generic_hit && !score_only && !as_json {
+        println!("GENERIC FAIL: {gen_score}% of sections are stock template kinds; replace generic sections with product-specific ones, do not reskin them");
+    }
+    exit(if vibe > fail_over || centroid_hit.is_some() || generic_hit { 2 } else { 0 });
 }
