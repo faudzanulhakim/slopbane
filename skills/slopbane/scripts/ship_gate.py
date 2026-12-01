@@ -263,6 +263,31 @@ def main():
     else:
         print("  SKIP  liveness_check (node not available)")
 
+    # 5c2. voice fingerprint (generated-sounding copy)
+    r = run([py, os.path.join(HERE, "voice_check.py"), html])
+    m = re.search(r"(\d+) finding", r.stdout)
+    n = int(m.group(1)) if m else 0
+    step("voice_check (copy fingerprint)", r.returncode == 0 or n < 2,
+         "clean" if r.returncode == 0 else f"{n} voice findings (gate fails at 2+)")
+
+    # 5c3. visual fingerprint + layout grammar (rendered distance)
+    if args.skip_render:
+        print("  SKIP  visual fingerprint + grammar (--skip-render)")
+    else:
+        r = run([py, os.path.join(HERE, "visual_fingerprint.py"), html], timeout=600)
+        if r.returncode == 1:
+            print("  SKIP  visual fingerprint (no browser)")
+        else:
+            step("visual fingerprint (render vs templates)", r.returncode == 0,
+                 "" if r.returncode == 0 else "render sits next to a template")
+        if shutil.which("node"):
+            r = run(["node", os.path.join(HERE, "grammar_check.mjs"), html], timeout=300)
+            if r.returncode == 1:
+                print("  SKIP  grammar check (no browser)")
+            else:
+                step("layout grammar (box tree vs templates)", r.returncode == 0,
+                     "" if r.returncode == 0 else "layout grammar matches a template")
+
     # 5d. regression vs last shipped baseline for this project
     base_path = os.path.join(project, ".slopbane", "ship-baseline.json")
     current = {}
@@ -299,6 +324,19 @@ def main():
         os.makedirs(os.path.dirname(base_path), exist_ok=True)
         with open(base_path, "w", encoding="utf-8") as fh:
             json.dump(current, fh, indent=2)
+        record = dict(current)
+        design = os.path.join(project, "DESIGN.md")
+        if os.path.isfile(design):
+            text = open(design, encoding="utf-8", errors="replace").read()
+            moves = [m for m in ("The Breakout", "Hard Offset", "Sticker Tag",
+                                 "Ledger Line", "Marquee Band", "Vending Shelf",
+                                 "Numbered Steps") if m.lower() in text.lower()]
+            record["signature_moves"] = moves
+            m = re.search(r"direction decision:\s*(.+)", text, re.I)
+            if m:
+                record["direction_decision"] = m.group(1).strip()[:80]
+        with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
     print("SHIP GATE PASS: build may ship")
     return 0
 

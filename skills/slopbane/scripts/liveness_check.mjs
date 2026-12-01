@@ -107,17 +107,53 @@ try {
   await sleep(200);
   const focus = await evaluate(`(() => { const e = document.activeElement; if (!e || e === document.body) return 'none'; const cs = getComputedStyle(e); const ok = (cs.outlineStyle !== 'none' && cs.outlineWidth !== '0px') || cs.boxShadow !== 'none'; return ok ? 'visible' : 'invisible'; })()`);
 
+  // 4. motion: transitions/animations exist, and reduced-motion is honored
+  const motion = await evaluate(`(() => {
+    const els = [...document.querySelectorAll('*')].slice(0, 400);
+    let animated = 0;
+    for (const e of els) { const cs = getComputedStyle(e); if (cs.animationName !== 'none' || cs.transitionDuration !== '0s') animated++; }
+    return animated;
+  })()`);
+  let reducedHonored = "n/a";
+  if (motion > 0) {
+    await cdp(ws, "Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, idRef);
+    await sleep(300);
+    const after = await evaluate(`(() => {
+      const els = [...document.querySelectorAll('*')].slice(0, 400);
+      let animated = 0;
+      for (const e of els) { const cs = getComputedStyle(e); if (cs.animationName !== 'none' || cs.transitionDuration !== '0s') animated++; }
+      return animated;
+    })()`);
+    reducedHonored = after < motion ? "yes" : "no";
+    await cdp(ws, "Emulation.setEmulatedMedia", { features: [] }, idRef);
+  }
+
+  // 5. accessibility structure: landmarks, alt coverage, named controls
+  const a11y = await evaluate(`(() => {
+    const landmarks = document.querySelectorAll('header, nav, main, footer, [role=main], [role=navigation]').length;
+    const imgs = [...document.querySelectorAll('img')];
+    const noAlt = imgs.filter(i => !i.hasAttribute('alt')).length;
+    const controls = [...document.querySelectorAll('button, a[href], input, select, textarea')];
+    const unnamed = controls.filter(c => !(c.getAttribute('aria-label') || c.innerText?.trim() || c.value || c.getAttribute('placeholder'))).length;
+    return { landmarks, imgs: imgs.length, noAlt, controls: controls.length, unnamed };
+  })()`);
+
   const findings = [];
   if (hover > 0 && hoverChanged === 0) findings.push(`hover: 0/${hover} interactive elements change style on hover`);
   if (clickResult === "clicked" && mutations === 0) findings.push("click: primary button click produced no DOM change");
   if (focus === "invisible") findings.push("focus: keyboard focus has no visible outline or shadow");
+  if (motion === 0) findings.push("motion: no element transitions or animates; state changes snap");
+  if (reducedHonored === "no") findings.push("motion: prefers-reduced-motion is not honored");
+  if (a11y.landmarks === 0) findings.push("a11y: no landmarks (header/nav/main/footer) - div soup");
+  if (a11y.noAlt > 0) findings.push(`a11y: ${a11y.noAlt}/${a11y.imgs} images without alt`);
+  if (a11y.unnamed > 0) findings.push(`a11y: ${a11y.unnamed}/${a11y.controls} controls without an accessible name`);
 
   if (findings.length) {
     console.log(`liveness check: ${findings.length} finding(s)`);
     for (const f of findings) console.log(`  - ${f}`);
     process.exit(2);
   }
-  console.log(`liveness check: alive (hover ${hoverChanged}/${hover} respond, click mutations ${mutations}, focus ${focus})`);
+  console.log(`liveness check: alive (hover ${hoverChanged}/${hover} respond, click mutations ${mutations}, focus ${focus}, motion ${motion} animated/reduced-motion ${reducedHonored}, landmarks ${a11y.landmarks})`);
   process.exit(0);
 } catch (e) {
   console.error(`liveness check infra error: ${e.message}`);

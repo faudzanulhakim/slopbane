@@ -562,6 +562,15 @@ def main():
         check("signature moves + glossary present",
               os.path.isfile(os.path.join(skill, "references", "signature-moves.md"))
               and os.path.isfile(os.path.join(skill, "references", "glossary.md")), "")
+        r = run([sys.executable, os.path.join(skill, "scripts", "rule_miner.py"),
+                 os.path.join(skill, "examples", "exemplars", "saas-landing.html"),
+                 "--accepted", os.path.join(skill, "examples", "modern-popular.html")])
+        check("rule miner proposes candidates", "candidate:" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "voice_check.py"),
+                 os.path.join(skill, "examples", "modern-popular.html")])
+        check("voice check clean on example", r.returncode == 0, r.stdout[:60])
+        r = run([sys.executable, os.path.join(skill, "scripts", "doctor.py"), "--project", td])
+        check("doctor reports", "SLOPBANE DOCTOR" in r.stdout, r.stdout[:60])
         # direction-decision hard gate: complete record minus the decision line fails
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Visual traits\nseen\n## Material system\nx\n## Tokens\n| a | #fff |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
