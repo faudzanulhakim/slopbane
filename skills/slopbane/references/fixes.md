@@ -45,6 +45,28 @@ A finding is not done when it is understood. It is done when the code changed or
 - **font-size-sprawl**: collapse to a type scale of at most 7 steps with real ratio contrast; sizes that differ by 1px are the same step typed twice.
 - **stock-font-pair**: replace one side of the pairing with a face chosen for this product's world (a schedule face for a schedule, a ledger face for a ledger), and create real scale contrast between display and body type. Swapping one stock grotesque for another is not a fix.
 - **familiar-palette**: re-derive the palette from objects in the audience world (the bench, the ledger, the label, the board), name each color's job, and keep the accent to one moment per screen. Paper cream + ink + single red and purple-blue gradients are templates now, however disciplined the tokens look.
+- **gradient-hue-range**: the purple-blue band written in oklch or hsl is the same generated gradient with modern spelling. Rebuild the gradient from two brand hues outside 250-290 degrees, or drop it for a flat surface.
+- **scroll-listener**: delete the scroll handler. Reveal-on-scroll becomes IntersectionObserver; scroll-linked motion becomes a scroll-driven animation (`animation-timeline: scroll()`); a header that changes state becomes an observer on a sentinel element.
+- **autoplay-audio**: remove autoplay. Sound starts from a click or keypress the user chose; if the product is a player, the play button is the interface.
+- **video-no-poster**: add a poster frame that shows the actual subject, or replace the video with an image until the user asks to play. A black box is not a first impression.
+- **autoplay-video**: add `muted` and `playsinline` for ambient loops, or wait for a gesture. Autoplaying sound is hostile and browsers block it anyway.
+- **repeating-stripes**: replace the stripe pattern with a surface from the material system, or derive the pattern from the product (a real chart grid, a ticket stub, a ledger rule).
+- **radial-halo**: remove the halo, or put something on the stage it lights: the product object, a photo, a diagram. A spotlight over empty space is decoration confessing it has no content.
+- **oversized-h1**: bring the headline back into the type scale and let hierarchy come from weight, spacing, and one accent. If the poster scale is the direction, record it in DESIGN.md as a signature decision.
+- **wide-tracking-body**: remove letter-spacing from paragraphs; set tracking only on the label token. Body text at reading size needs default spacing to stay legible.
+- **all-caps-body**: sentence case for body text. Caps stay on short labels, buttons, and table headers where they aid scanning.
+- **line-length**: cap the measure near 65-75ch. If the layout needs the width, split into columns or pair the text with a visual actor.
+- **blinking-cursor**: remove the blink. If the surface is genuinely a terminal, the cursor belongs to a real input; otherwise it is a costume.
+- **image-hover-transform**: stop moving content on hover. Hover feedback belongs to controls; if the image is a link, change the frame or the caption, not the pixels.
+- **layout-transition**: animate `transform` and `opacity` instead. For size changes, transform a wrapper (scale) or let the state snap; layout properties cost a reflow per frame.
+- **float-layout**: rebuild the columns with grid or flex. Floats remain correct for wrapping text around an image or figure.
+- **webgl-no-reduced-motion**: gate the render loop on `matchMedia('(prefers-reduced-motion: reduce)')`: render one static frame, or stop the loop entirely, for users who asked for stillness.
+- **fake-form-thanks**: wire the form to its real endpoint, or label the demo honestly in the UI. A thanks message with no network call behind it is a lie the interface tells.
+- **serif-terracotta**: break the cluster: change one leg of the trio (a grotesk display face, a non-terracotta accent, or a ground that is not cream) and re-derive the palette from the audience world.
+- **no-focus-visible**: add a `:focus-visible` style from the palette (a ring token at 3:1 contrast or better, drawn instantly, never transitioned). Hover without focus leaves keyboard users blind.
+- **no-disabled-state**: style `:disabled` (and `[disabled]`) so the state reads as intentional: reduced contrast, no hover response, cursor unchanged. A disabled control that looks enabled is a trap.
+- **monotonous-spacing**: vary section padding by content weight: hero and closing sections breathe, dense sections tighten. One value everywhere is rhythm replaced by repetition.
+- **pointer-no-raf**: batch pointer-driven style writes into `requestAnimationFrame`, or move the effect to CSS. Direct style writes on every pointermove thrash layout.
 
 ## Copy
 

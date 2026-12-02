@@ -35,7 +35,7 @@ import (
 )
 
 const version = "1.1.1"
-const rulesVersion = "125r-v1"
+const rulesVersion = "147r-v1"
 
 var uiExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}
 var codeExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true, ".py": true, ".go": true, ".rs": true, ".php": true, ".rb": true, ".java": true, ".kt": true, ".swift": true}
@@ -205,6 +205,64 @@ var rules = []*Rule{
 	{"pure-black-white", "ui", "advisory", uiExt, "", "pure #000 on pure #fff, a pair nobody actually chose", nil, nil},
 	{"accent-sprawl", "ui", "advisory", uiExt, "", "many accent color families in one surface, no hierarchy", nil, nil},
 	{"arbitrary-values", "code", "quality", uiExt, "", "arbitrary pixel values instead of the token scale", nil, nil},
+	{"gradient-hue-range", "ui", "purpose", uiExt, `(linear|radial|conic)-gradient[^;{}]*(oklch|hsl)a?\([^)]*[\s,](25\d|26\d|27\d|28\d|290)(deg)?[\s,/)]`, "gradient stops in the 250-290 degree purple-blue hue band, the generated default written in functional notation", nil, nil},
+	{"scroll-listener", "ui", "purpose", uiExt, `addEventListener\s*\(\s*["']scroll["']|\bonscroll\s*=`, "scroll event listener driving animation or state, use IntersectionObserver or scroll-driven animations", nil, nil},
+	{"autoplay-audio", "ui", "hard", uiExt, `<audio[^>]*\bautoplay\b|new Audio\([^)]*\)\s*\.play\(\)`, "audio that starts on its own, sound needs a user gesture", nil, nil},
+	{"video-no-poster", "ui", "quality", uiExt, "", "video without a poster frame, the first paint is a black box", nil, func(line string) bool {
+		for _, seg := range videoSegments(line) {
+			if !posterRx.MatchString(seg) {
+				return true
+			}
+		}
+		return false
+	}},
+	{"autoplay-video", "ui", "hard", uiExt, "", "autoplaying video with sound, mute it or wait for a gesture", nil, func(line string) bool {
+		for _, seg := range videoSegments(line) {
+			if autoplayRx.MatchString(seg) && !mutedRx.MatchString(seg) {
+				return true
+			}
+		}
+		return false
+	}},
+	{"repeating-stripes", "ui", "advisory", uiExt, `repeating-(linear|radial|conic)-gradient`, "repeating gradient stripes as decoration, pattern without a product reason", nil, nil},
+	{"radial-halo", "ui", "advisory", uiExt, `radial-gradient\(\s*(circle|ellipse)[^;{}]*\btransparent\b`, "radial halo fading to transparent behind the hero, a spotlight with nothing on stage", nil, nil},
+	{"oversized-h1", "ui", "advisory", uiExt, `h1\s*\{[^}]*font-size\s*:\s*([8-9]\d|\d{3,})px|h1\s*\{[^}]*font-size\s*:\s*clamp\([^)]*([8-9]\d|\d{3,})px`, "headline over 80px, size doing the work hierarchy should do", nil, nil},
+	{"wide-tracking-body", "ui", "quality", uiExt, `(^|[\s,}])(body|p)\s*\{[^}]*letter-spacing\s*:\s*0\.[0-9]+(em|rem)`, "letter spacing on body text, tracking belongs to labels, not paragraphs", nil, nil},
+	{"all-caps-body", "ui", "quality", uiExt, `(^|[\s,}])(body|p)\s*\{[^}]*text-transform\s*:\s*uppercase`, "body text set in all caps, caps are for short labels only", nil, nil},
+	{"line-length", "ui", "advisory", uiExt, `max-width\s*:\s*(8\d|9\d|\d{3,})ch`, "measure over 80ch, lines too long to track back to the next start", nil, nil},
+	{"blinking-cursor", "ui", "advisory", uiExt, `animation\s*:[^;{}]*\bblink\b|@keyframes\s+blink\b|class(Name)?\s*=\s*["'][^"']*\bblink\b|animate-blink`, "blinking block cursor, terminal costume on a page that is not a terminal", nil, nil},
+	{"image-hover-transform", "ui", "advisory", uiExt, `img[^{]*:hover\s*\{[^}]*transform|<img[^>]*hover:scale-`, "image scales or moves on hover, motion applied to content instead of controls", nil, nil},
+	{"layout-transition", "ui", "quality", uiExt, `transition\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding|font-size|line-height)\b|transition-property\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding)\b`, "transition animates a layout property, animate transform and opacity instead", nil, nil},
+	{"float-layout", "ui", "advisory", uiExt, `\{[^}]*float\s*:\s*(left|right)[^}]*width\s*:\s*\d+%|\{[^}]*width\s*:\s*\d+%[^}]*float\s*:\s*(left|right)`, "float used as a layout column, floats are for wrapping text around media", nil, nil},
+	{"webgl-no-reduced-motion", "ui", "advisory", uiExt, "", "WebGL render loop with no prefers-reduced-motion path", nil, nil},
+	{"fake-form-thanks", "ui", "purpose", uiExt, "", "form says thanks without sending anything, a success state with no network behind it", nil, nil},
+	{"serif-terracotta", "ui", "advisory", uiExt, "", "serif display + terracotta accent + cream ground, the converged generated cluster", nil, nil},
+	{"no-focus-visible", "ui", "quality", uiExt, "", "hover states styled but no focus style anywhere, keyboard users get no indicator", nil, nil},
+	{"no-disabled-state", "ui", "advisory", uiExt, "", "disabled controls in markup with no disabled styling, the state exists but is undesigned", nil, nil},
+	{"monotonous-spacing", "ui", "advisory", uiExt, "", "every section padded identically, rhythm replaced by repetition", nil, nil},
+	{"pointer-no-raf", "ui", "advisory", uiExt, "", "pointermove writes styles without requestAnimationFrame, layout thrash on every mousemove", nil, nil},
+}
+
+func videoSegments(line string) []string {
+	needle := "<video"
+	var segs []string
+	for i := 0; i+len(needle) <= len(line); i++ {
+		if !strings.EqualFold(line[i:i+len(needle)], needle) {
+			continue
+		}
+		rest := line[i:]
+		seg := rest
+		if end := strings.Index(rest, ">"); end >= 0 {
+			seg = rest[:end]
+		}
+		segs = append(segs, seg)
+		adv := len(seg)
+		if adv <= 0 {
+			adv = 1
+		}
+		i += adv - 1
+	}
+	return segs
 }
 
 
@@ -343,6 +401,21 @@ var prefilterByID = map[string][]string{
 	"aria-button-div":    {"role"},
 	"input-zoom-text":    {"input"},
 	"confetti":           {"confetti"},
+	"gradient-hue-range": {"gradient"},
+	"scroll-listener":    {"scroll"},
+	"autoplay-audio":     {"audio"},
+	"video-no-poster":    {"<video"},
+	"autoplay-video":     {"<video"},
+	"repeating-stripes":  {"repeating-"},
+	"radial-halo":        {"radial-gradient"},
+	"oversized-h1":       {"h1"},
+	"wide-tracking-body": {"letter-spacing"},
+	"all-caps-body":      {"text-transform"},
+	"line-length":        {"max-width"},
+	"blinking-cursor":    {"blink"},
+	"image-hover-transform": {"img"},
+	"layout-transition":  {"transition"},
+	"float-layout":       {"float"},
 }
 
 func linePassesPrefilter(r *Rule, lower string) bool {
@@ -428,6 +501,12 @@ var (
 	controlRx   = regexp.MustCompile(`(?i)<(input|select|textarea)\b[^>]*>`)
 	skipTypeRx  = regexp.MustCompile(`type\s*=\s*["'](hidden|submit|button|reset|image)["']`)
 	idAttrRx    = regexp.MustCompile(`(?i)\bid\s*=\s*["']([^"']+)["']`)
+	posterRx    = regexp.MustCompile(`(?i)\bposter\s*=`)
+	autoplayRx  = regexp.MustCompile(`(?i)\bautoplay\b`)
+	mutedRx     = regexp.MustCompile(`(?i)\bmuted\b`)
+	thanksRx    = regexp.MustCompile(`(?i)thank you|thanks|terima kasih|berhasil terkirim|pesan terkirim|message sent|successfully (sent|submitted)|we('ll| will) be in touch`)
+	sectionPadRx = regexp.MustCompile(`(?i)\bsection[^{]*\{[^}]*?padding\s*:\s*([^;}{]+)`)
+	disabledAttrRx = regexp.MustCompile(`(?i)<(button|input|select|textarea)\b[^>]*\bdisabled\b`)
 )
 
 
@@ -692,6 +771,45 @@ func scanFile(path string, data []byte) FileResult {
 		}
 		if arbitrary := len(arbitraryRx.FindAllString(text, -1)); arbitrary >= 8 {
 			add(byID["arbitrary-values"], 1, fmt.Sprintf("%d arbitrary pixel values", arbitrary))
+		}
+		webgl := (strings.Contains(low, "getcontext") && strings.Contains(low, "webgl")) || strings.Contains(low, "webglrenderer")
+		if webgl && strings.Contains(low, "requestanimationframe") && !strings.Contains(low, "prefers-reduced-motion") && !strings.Contains(low, "matchmedia") {
+			add(byID["webgl-no-reduced-motion"], 1, "WebGL render loop with no prefers-reduced-motion path")
+		}
+		network := strings.Contains(text, "fetch(") || strings.Contains(low, "xmlhttprequest") || strings.Contains(low, "axios") || strings.Contains(text, "$.ajax") || strings.Contains(low, "sendbeacon")
+		if strings.Contains(low, "preventdefault") && thanksRx.MatchString(low) && !network {
+			add(byID["fake-form-thanks"], 1, "form says thanks without sending anything")
+		}
+		serifDisplay := containsAny([]string{"playfair", "fraunces", "instrument serif", "source serif", "noto serif", "libre baskerville", "eb garamond", "cormorant", "font-serif"})
+		terracotta := containsAny([]string{"#c05621", "#c2410c", "#9a3412", "#b4552d", "#a0522d", "#c66a3d", "#a44a24", "#b45309"})
+		if serifDisplay && terracotta && cream {
+			add(byID["serif-terracotta"], 1, "serif display + terracotta accent + cream ground")
+		}
+		hoverStyled := strings.Contains(low, ":hover") || strings.Contains(low, "hover:")
+		focusStyled := strings.Contains(low, ":focus") || strings.Contains(low, "focus:") || strings.Contains(low, "focus-visible:")
+		if interactive >= 3 && styled && hoverStyled && !focusStyled {
+			add(byID["no-focus-visible"], 1, "hover states styled but no focus style anywhere")
+		}
+		disabledStyled := strings.Contains(low, ":disabled") || strings.Contains(low, "[disabled]") || strings.Contains(low, "disabled:") || strings.Contains(low, "aria-disabled")
+		if styled && disabledAttrRx.MatchString(text) && !disabledStyled {
+			add(byID["no-disabled-state"], 1, "disabled controls in markup with no disabled styling")
+		}
+		var sectionPads []string
+		for _, m := range sectionPadRx.FindAllStringSubmatch(text, -1) {
+			sectionPads = append(sectionPads, strings.Join(strings.Fields(strings.ToLower(m[1])), " "))
+		}
+		if len(sectionPads) >= 4 {
+			distinct := map[string]bool{}
+			for _, v := range sectionPads {
+				distinct[v] = true
+			}
+			if len(distinct) == 1 {
+				add(byID["monotonous-spacing"], 1, fmt.Sprintf("%d sections all padded '%s'", len(sectionPads), sectionPads[0]))
+			}
+		}
+		pointerMove := strings.Contains(low, "pointermove") || strings.Contains(low, "mousemove")
+		if pointerMove && strings.Contains(text, ".style") && !strings.Contains(low, "requestanimationframe") {
+			add(byID["pointer-no-raf"], 1, "pointermove writes styles without requestAnimationFrame")
 		}
 		if ext == ".html" || ext == ".htm" || ext == ".jsx" || ext == ".tsx" || ext == ".vue" || ext == ".svelte" {
 			labelFors := map[string]bool{}

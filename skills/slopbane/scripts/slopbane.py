@@ -386,6 +386,65 @@ RULES = [
      "many accent color families in one surface, no hierarchy"),
     ("arbitrary-values", "code", "quality", UI_EXT, None,
      "arbitrary pixel values instead of the token scale"),
+    ("gradient-hue-range", "ui", "purpose", UI_EXT,
+     r"(linear|radial|conic)-gradient[^;{}]*(oklch|hsl)a?\([^)]*[\s,](25\d|26\d|27\d|28\d|290)(deg)?[\s,/)]",
+     "gradient stops in the 250-290 degree purple-blue hue band, the generated default written in functional notation"),
+    ("scroll-listener", "ui", "purpose", UI_EXT,
+     r"addEventListener\s*\(\s*[\"']scroll[\"']|\bonscroll\s*=",
+     "scroll event listener driving animation or state, use IntersectionObserver or scroll-driven animations"),
+    ("autoplay-audio", "ui", "hard", UI_EXT,
+     r"<audio[^>]*\bautoplay\b|new Audio\([^)]*\)\s*\.play\(\)",
+     "audio that starts on its own, sound needs a user gesture"),
+    ("video-no-poster", "ui", "quality", UI_EXT,
+     r"<video(?![^>]*\bposter\s*=)",
+     "video without a poster frame, the first paint is a black box"),
+    ("autoplay-video", "ui", "hard", UI_EXT,
+     r"<video(?=[^>]*\bautoplay\b)(?![^>]*\bmuted\b)",
+     "autoplaying video with sound, mute it or wait for a gesture"),
+    ("repeating-stripes", "ui", "advisory", UI_EXT,
+     r"repeating-(linear|radial|conic)-gradient",
+     "repeating gradient stripes as decoration, pattern without a product reason"),
+    ("radial-halo", "ui", "advisory", UI_EXT,
+     r"radial-gradient\(\s*(circle|ellipse)[^;{}]*\btransparent\b",
+     "radial halo fading to transparent behind the hero, a spotlight with nothing on stage"),
+    ("oversized-h1", "ui", "advisory", UI_EXT,
+     r"h1\s*\{[^}]*font-size\s*:\s*([8-9]\d|\d{3,})px|h1\s*\{[^}]*font-size\s*:\s*clamp\([^)]*([8-9]\d|\d{3,})px",
+     "headline over 80px, size doing the work hierarchy should do"),
+    ("wide-tracking-body", "ui", "quality", UI_EXT,
+     r"(^|[\s,}])(body|p)\s*\{[^}]*letter-spacing\s*:\s*0\.[0-9]+(em|rem)",
+     "letter spacing on body text, tracking belongs to labels, not paragraphs"),
+    ("all-caps-body", "ui", "quality", UI_EXT,
+     r"(^|[\s,}])(body|p)\s*\{[^}]*text-transform\s*:\s*uppercase",
+     "body text set in all caps, caps are for short labels only"),
+    ("line-length", "ui", "advisory", UI_EXT,
+     r"max-width\s*:\s*(8\d|9\d|\d{3,})ch",
+     "measure over 80ch, lines too long to track back to the next start"),
+    ("blinking-cursor", "ui", "advisory", UI_EXT,
+     r"animation\s*:[^;{}]*\bblink\b|@keyframes\s+blink\b|class(Name)?\s*=\s*[\"'][^\"']*\bblink\b|animate-blink",
+     "blinking block cursor, terminal costume on a page that is not a terminal"),
+    ("image-hover-transform", "ui", "advisory", UI_EXT,
+     r"img[^{]*:hover\s*\{[^}]*transform|<img[^>]*hover:scale-",
+     "image scales or moves on hover, motion applied to content instead of controls"),
+    ("layout-transition", "ui", "quality", UI_EXT,
+     r"transition\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding|font-size|line-height)\b|transition-property\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding)\b",
+     "transition animates a layout property, animate transform and opacity instead"),
+    ("float-layout", "ui", "advisory", UI_EXT,
+     r"\{[^}]*float\s*:\s*(left|right)[^}]*width\s*:\s*\d+%|\{[^}]*width\s*:\s*\d+%[^}]*float\s*:\s*(left|right)",
+     "float used as a layout column, floats are for wrapping text around media"),
+    ("webgl-no-reduced-motion", "ui", "advisory", UI_EXT, None,
+     "WebGL render loop with no prefers-reduced-motion path"),
+    ("fake-form-thanks", "ui", "purpose", UI_EXT, None,
+     "form says thanks without sending anything, a success state with no network behind it"),
+    ("serif-terracotta", "ui", "advisory", UI_EXT, None,
+     "serif display + terracotta accent + cream ground, the converged generated cluster"),
+    ("no-focus-visible", "ui", "quality", UI_EXT, None,
+     "hover states styled but no focus style anywhere, keyboard users get no indicator"),
+    ("no-disabled-state", "ui", "advisory", UI_EXT, None,
+     "disabled controls in markup with no disabled styling, the state exists but is undesigned"),
+    ("monotonous-spacing", "ui", "advisory", UI_EXT, None,
+     "every section padded identically, rhythm replaced by repetition"),
+    ("pointer-no-raf", "ui", "advisory", UI_EXT, None,
+     "pointermove writes styles without requestAnimationFrame, layout thrash on every mousemove"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
@@ -562,6 +621,39 @@ def scan_file(path):
         arbitrary = len(re.findall(r"-\[\d+(\.\d+)?(px|rem|em|%)\]", text))
         if arbitrary >= 8:
             add(by_id["arbitrary-values"], 1, f"{arbitrary} arbitrary pixel values")
+        webgl = ("getcontext" in low and "webgl" in low) or "webglrenderer" in low
+        if webgl and "requestanimationframe" in low and "prefers-reduced-motion" not in low and "matchmedia" not in low:
+            add(by_id["webgl-no-reduced-motion"], 1, "WebGL render loop with no prefers-reduced-motion path")
+        thanks_copy = re.search(
+            r"thank you|thanks|terima kasih|berhasil terkirim|pesan terkirim|message sent|successfully (sent|submitted)|we('ll| will) be in touch",
+            low)
+        network = ("fetch(" in text or "xmlhttprequest" in low or "axios" in low
+                   or "$.ajax" in text or "sendbeacon" in low)
+        if "preventdefault" in low and thanks_copy and not network:
+            add(by_id["fake-form-thanks"], 1, "form says thanks without sending anything")
+        serif_display = any(s in low for s in (
+            "playfair", "fraunces", "instrument serif", "source serif", "noto serif",
+            "libre baskerville", "eb garamond", "cormorant", "font-serif"))
+        terracotta = any(h in low for h in (
+            "#c05621", "#c2410c", "#9a3412", "#b4552d", "#a0522d", "#c66a3d", "#a44a24", "#b45309"))
+        if serif_display and terracotta and cream:
+            add(by_id["serif-terracotta"], 1, "serif display + terracotta accent + cream ground")
+        hover_styled = ":hover" in low or "hover:" in low
+        focus_styled = ":focus" in low or "focus:" in low or "focus-visible:" in low
+        if interactive >= 3 and styled and hover_styled and not focus_styled:
+            add(by_id["no-focus-visible"], 1, "hover states styled but no focus style anywhere")
+        disabled_styled = (":disabled" in low or "[disabled]" in low or "disabled:" in low
+                           or "aria-disabled" in low)
+        if styled and re.search(r"<(button|input|select|textarea)\b[^>]*\bdisabled\b", text, re.I) and not disabled_styled:
+            add(by_id["no-disabled-state"], 1, "disabled controls in markup with no disabled styling")
+        section_pads = [" ".join(v.strip().lower().split()) for v in
+                        re.findall(r"\bsection[^{]*\{[^}]*?padding\s*:\s*([^;}{]+)", text, re.I)]
+        if len(section_pads) >= 4 and len(set(section_pads)) == 1:
+            add(by_id["monotonous-spacing"], 1,
+                f"{len(section_pads)} sections all padded '{section_pads[0]}'")
+        pointer_move = "pointermove" in low or "mousemove" in low
+        if pointer_move and ".style" in text and "requestanimationframe" not in low:
+            add(by_id["pointer-no-raf"], 1, "pointermove writes styles without requestAnimationFrame")
         if ext in {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"}:
             label_fors = set(re.findall(r"<label[^>]*\bfor\s*=\s*[\"']([^\"']+)[\"']", text, re.I))
             label_spans = [(m.start(), m.end())

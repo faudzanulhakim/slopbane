@@ -138,6 +138,45 @@ try {
     return { landmarks, imgs: imgs.length, noAlt, controls: controls.length, unnamed };
   })()`);
 
+  // 6. menu/dialog states: a disclosure trigger must actually disclose.
+  // Click the first aria-expanded / aria-haspopup / popovertarget
+  // control and verify a state change (expanded flips, a dialog or
+  // popover opens, or the DOM mutates).
+  const trigger = await evaluate(`(() => {
+    const t = document.querySelector('[aria-expanded], [aria-haspopup], [popovertarget]');
+    if (!t) return 'none';
+    window.__trigger = t;
+    window.__expandedBefore = t.getAttribute('aria-expanded');
+    window.__openBefore = document.querySelectorAll('dialog[open], [popover]:popover-open').length;
+    window.__mut = 0;
+    new MutationObserver(() => window.__mut++).observe(document.body, { subtree: true, childList: true, attributes: true });
+    t.click();
+    return 'clicked';
+  })()`);
+  let stateChanged = "n/a";
+  if (trigger === "clicked") {
+    await sleep(500);
+    stateChanged = await evaluate(`(() => {
+      const t = window.__trigger;
+      const expandedNow = t.getAttribute('aria-expanded');
+      const openNow = document.querySelectorAll('dialog[open], [popover]:popover-open').length;
+      if (expandedNow !== window.__expandedBefore) return 'expanded';
+      if (openNow > window.__openBefore) return 'opened';
+      if (window.__mut > 0) return 'mutated';
+      return 'dead';
+    })()`);
+  }
+
+  // 7. tab path: keyboard focus must travel between controls, not
+  // vanish. Tab three times and record where focus lands.
+  const tabStops = [];
+  for (let i = 0; i < 3; i++) {
+    await cdp(ws, "Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, idRef);
+    await cdp(ws, "Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, idRef);
+    await sleep(150);
+    tabStops.push(await evaluate(`(() => { const e = document.activeElement; return e && e !== document.body ? e.tagName : 'body'; })()`));
+  }
+
   const findings = [];
   if (hover > 0 && hoverChanged === 0) findings.push(`hover: 0/${hover} interactive elements change style on hover`);
   if (clickResult === "clicked" && mutations === 0) findings.push("click: primary button click produced no DOM change");
@@ -147,6 +186,8 @@ try {
   if (a11y.landmarks === 0) findings.push("a11y: no landmarks (header/nav/main/footer) - div soup");
   if (a11y.noAlt > 0) findings.push(`a11y: ${a11y.noAlt}/${a11y.imgs} images without alt`);
   if (a11y.unnamed > 0) findings.push(`a11y: ${a11y.unnamed}/${a11y.controls} controls without an accessible name`);
+  if (stateChanged === "dead") findings.push("states: disclosure trigger (aria-expanded/haspopup) clicked but nothing opened or changed");
+  if (a11y.controls > 0 && tabStops.every((s) => s === "body")) findings.push("keyboard: Tab never lands on a control; the keyboard path is broken");
 
   if (findings.length) {
     console.log(`liveness check: ${findings.length} finding(s)`);

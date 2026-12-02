@@ -319,6 +319,70 @@ def main():
                 rids2 = set()
             check("anti-template probe (rust parity)", rids2 == ids2,
                   ",".join(sorted(ids2 ^ rids2)))
+        # motion + platform probe: hue-range gradient, scroll listener,
+        # autoplay media, layout transitions, control states, fake form
+        probe4 = os.path.join(td, "probe4.html")
+        open(probe4, "w").write(
+            "<html><head><title>Probe title here</title><style>"
+            ".hero{background:linear-gradient(135deg, oklch(0.6 0.2 270), oklch(0.7 0.15 250));"
+            "font-family:Fraunces,serif;color:#c2410c;background-color:#f7f5ef}"
+            ".s{background:repeating-linear-gradient(45deg,#111 0 10px,#eee 10px 20px)}"
+            ".h{background:radial-gradient(circle at top, rgba(255,255,255,.4), transparent 70%)}"
+            "h1{font-size:96px}p{letter-spacing:0.08em}body{text-transform:uppercase}"
+            ".prose{max-width:92ch}.cursor{animation:blink 1s steps(1) infinite}"
+            "@keyframes blink{50%{opacity:0}}img:hover{transform:scale(1.05)}"
+            ".panel{transition:width .3s ease}.col{float:left;width:50%}"
+            "section.a{padding:64px 0}section.b{padding:64px 0}"
+            "section.c{padding:64px 0}section.d{padding:64px 0}"
+            "button:hover{background:#eee}"
+            "</style></head><body>"
+            "<h1>Judul</h1><button class=\"btn\">Mulai</button><button disabled>Off</button>"
+            "<a href=\"/x\">Tautan</a>"
+            "<video src=\"a.mp4\"></video><video src=\"b.mp4\" autoplay></video>"
+            "<audio src=\"c.mp3\" autoplay></audio>"
+            "<img src=\"d.png\" alt=\"d\" width=\"10\">"
+            "<form id=\"f\"><input type=\"text\" aria-label=\"Nama\">"
+            "<button type=\"submit\">Kirim</button></form>"
+            "<p>Thank you, message sent.</p>"
+            "<script>window.addEventListener('scroll', () => {});"
+            "document.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); });"
+            "const gl = c.getContext('webgl2'); function loop(){ requestAnimationFrame(loop); }"
+            "</script></body></html>")
+        want4 = {"gradient-hue-range", "scroll-listener", "autoplay-audio",
+                 "video-no-poster", "autoplay-video", "repeating-stripes",
+                 "radial-halo", "oversized-h1", "wide-tracking-body",
+                 "all-caps-body", "line-length", "blinking-cursor",
+                 "image-hover-transform", "layout-transition", "float-layout",
+                 "webgl-no-reduced-motion", "fake-form-thanks",
+                 "serif-terracotta", "no-focus-visible", "no-disabled-state",
+                 "monotonous-spacing"}
+        r4 = run([py, os.path.join(scripts, "slopbane.py"), "--json", probe4])
+        try:
+            d4 = json.loads(r4.stdout)
+            ids4 = {f["rule"] for res in d4["results"] for f in res["findings"]}
+        except Exception:
+            ids4 = set()
+        check("motion+platform probe (python)", want4 <= ids4, ",".join(sorted(want4 - ids4)))
+        if os.path.isfile(rust_bin):
+            rr4 = run([rust_bin, "--json", probe4])
+            try:
+                dr4 = json.loads(rr4.stdout)
+                rids4 = {f["rule"] for res in dr4["results"] for f in res["findings"]}
+            except Exception:
+                rids4 = set()
+            check("motion+platform probe (rust parity)", rids4 == ids4,
+                  ",".join(sorted(ids4 ^ rids4)))
+        probe5 = os.path.join(td, "probe5.html")
+        open(probe5, "w").write(
+            "<html><body><script>document.addEventListener('mousemove', (e) => {"
+            " dot.style.left = e.x + 'px'; });</script></body></html>")
+        r5 = run([py, os.path.join(scripts, "slopbane.py"), "--json", probe5])
+        try:
+            d5 = json.loads(r5.stdout)
+            ids5 = {f["rule"] for res in d5["results"] for f in res["findings"]}
+        except Exception:
+            ids5 = set()
+        check("pointer-no-raf probe (python)", "pointer-no-raf" in ids5, ",".join(sorted(ids5)))
         # design_gate: signature must include a layout decision
         dproj = os.path.join(td, "dproj")
         os.makedirs(dproj)
@@ -686,8 +750,26 @@ def main():
             wp = run([sys.executable, os.path.join(skill, "scripts", "deep_scan.py"), _probe, "--shot", _wpng])
             wr = run([deep_bin, _probe, "--shot", _wpng])
             check("washed centroid fails (python + rust)", wp.returncode == 2 and wr.returncode == 2 and "WASHED CENTROID" in wp.stdout and "WASHED CENTROID" in wr.stdout, f"py {wp.returncode} rs {wr.returncode}")
+            # promise check: DESIGN.md promises dark ground, washed shot is light
+            _pproj = os.path.join(td, "promiseproj")
+            os.makedirs(_pproj, exist_ok=True)
+            open(os.path.join(_pproj, "DESIGN.md"), "w").write(
+                "# D\n## Tokens\n| --ground | #101418 |\n| --accent | #c2410c |\n")
+            r = run([sys.executable, os.path.join(skill, "scripts", "promise_check.py"), _pproj, "--shot", _wpng])
+            check("promise check catches dark-promise light-render", r.returncode == 2 and "promised dark" in r.stdout, r.stdout[:100])
+            open(os.path.join(_pproj, "DESIGN.md"), "w").write(
+                "# D\n## Tokens\n| --ground | #f2f0eb |\n")
+            r = run([sys.executable, os.path.join(skill, "scripts", "promise_check.py"), _pproj, "--shot", _wpng])
+            check("promise check passes kept promise", r.returncode == 0, r.stdout[:100])
         r = run([sys.executable, os.path.join(skill, "scripts", "fuzz_parity.py"), "--n", "6", "--seed", "1"])
         check("fuzz parity harness: 4 implementations agree", r.returncode == 0 and "0 mismatch" in r.stdout, r.stdout[-100:])
+        _node = shutil.which("node")
+        if _node:
+            _syntax_ok = True
+            for _mjs in ("motion_qa.mjs", "liveness_check.mjs", "tidiness_check.mjs"):
+                _r = run([_node, "--check", os.path.join(skill, "scripts", _mjs)])
+                _syntax_ok = _syntax_ok and _r.returncode == 0
+            check("motion_qa + liveness + tidiness syntax", _syntax_ok)
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"), "--png", os.path.join(skill, "examples", "shot.png")]) if os.path.isfile(os.path.join(skill, "examples", "shot.png")) else run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py")])
         check("reference_analyze runs", r.returncode in (0, 1), r.stdout[:80])
         bounce_probe = os.path.join(td, "bounce.html")

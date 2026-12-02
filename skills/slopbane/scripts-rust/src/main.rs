@@ -24,7 +24,7 @@ use std::process::exit;
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 
 const VERSION: &str = "1.1.1";
-const RULES_VERSION: &str = "125r-v1";
+const RULES_VERSION: &str = "147r-v1";
 
 const UI_EXT: &[&str] = &[".html", ".htm", ".css", ".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"];
 const COPY_EXT: &[&str] = &[".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md"];
@@ -73,6 +73,27 @@ fn has_img_no_attr(line: &str) -> bool {
         return false;
     }
     !alt_rx().is_match(line)
+}
+
+fn video_segments(line: &str) -> Vec<&str> {
+    let bytes = line.as_bytes();
+    let needle = b"<video";
+    let mut segs = Vec::new();
+    let mut i = 0;
+    while i + needle.len() <= bytes.len() {
+        if bytes[i..i + needle.len()].eq_ignore_ascii_case(needle) {
+            let tail = &line[i..];
+            let seg = match tail.find('>') {
+                Some(end) => &tail[..end],
+                None => tail,
+            };
+            segs.push(seg);
+            i += if seg.is_empty() { 1 } else { seg.len() };
+        } else {
+            i += 1;
+        }
+    }
+    segs
 }
 
 fn rules() -> &'static Vec<Rule> {
@@ -220,6 +241,32 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "pure-black-white", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "pure #000 on pure #fff, a pair nobody actually chose", check: None },
             Rule { id: "accent-sprawl", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "many accent color families in one surface, no hierarchy", check: None },
             Rule { id: "arbitrary-values", category: "code", severity: "quality", scopes: UI_EXT, pattern: "", message: "arbitrary pixel values instead of the token scale", check: None },
+            Rule { id: "gradient-hue-range", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(linear|radial|conic)-gradient[^;{}]*(oklch|hsl)a?\([^)]*[\s,](25\d|26\d|27\d|28\d|290)(deg)?[\s,/)]", message: "gradient stops in the 250-290 degree purple-blue hue band, the generated default written in functional notation", check: None },
+            Rule { id: "scroll-listener", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r#"addEventListener\s*\(\s*["']scroll["']|\bonscroll\s*="#, message: "scroll event listener driving animation or state, use IntersectionObserver or scroll-driven animations", check: None },
+            Rule { id: "autoplay-audio", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r"<audio[^>]*\bautoplay\b|new Audio\([^)]*\)\s*\.play\(\)", message: "audio that starts on its own, sound needs a user gesture", check: None },
+            Rule { id: "video-no-poster", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "video without a poster frame, the first paint is a black box", check: Some(|line: &str| {
+                video_segments(line).iter().any(|seg| !poster_rx().is_match(seg))
+            }) },
+            Rule { id: "autoplay-video", category: "ui", severity: "hard", scopes: UI_EXT, pattern: "", message: "autoplaying video with sound, mute it or wait for a gesture", check: Some(|line: &str| {
+                video_segments(line).iter().any(|seg| autoplay_rx().is_match(seg) && !muted_rx().is_match(seg))
+            }) },
+            Rule { id: "repeating-stripes", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"repeating-(linear|radial|conic)-gradient", message: "repeating gradient stripes as decoration, pattern without a product reason", check: None },
+            Rule { id: "radial-halo", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"radial-gradient\(\s*(circle|ellipse)[^;{}]*\btransparent\b", message: "radial halo fading to transparent behind the hero, a spotlight with nothing on stage", check: None },
+            Rule { id: "oversized-h1", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"h1\s*\{[^}]*font-size\s*:\s*([8-9]\d|\d{3,})px|h1\s*\{[^}]*font-size\s*:\s*clamp\([^)]*([8-9]\d|\d{3,})px", message: "headline over 80px, size doing the work hierarchy should do", check: None },
+            Rule { id: "wide-tracking-body", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"(^|[\s,}])(body|p)\s*\{[^}]*letter-spacing\s*:\s*0\.[0-9]+(em|rem)", message: "letter spacing on body text, tracking belongs to labels, not paragraphs", check: None },
+            Rule { id: "all-caps-body", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"(^|[\s,}])(body|p)\s*\{[^}]*text-transform\s*:\s*uppercase", message: "body text set in all caps, caps are for short labels only", check: None },
+            Rule { id: "line-length", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"max-width\s*:\s*(8\d|9\d|\d{3,})ch", message: "measure over 80ch, lines too long to track back to the next start", check: None },
+            Rule { id: "blinking-cursor", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"animation\s*:[^;{}]*\bblink\b|@keyframes\s+blink\b|class(Name)?\s*=\s*["'][^"']*\bblink\b|animate-blink"#, message: "blinking block cursor, terminal costume on a page that is not a terminal", check: None },
+            Rule { id: "image-hover-transform", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"img[^{]*:hover\s*\{[^}]*transform|<img[^>]*hover:scale-", message: "image scales or moves on hover, motion applied to content instead of controls", check: None },
+            Rule { id: "layout-transition", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"transition\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding|font-size|line-height)\b|transition-property\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding)\b", message: "transition animates a layout property, animate transform and opacity instead", check: None },
+            Rule { id: "float-layout", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"\{[^}]*float\s*:\s*(left|right)[^}]*width\s*:\s*\d+%|\{[^}]*width\s*:\s*\d+%[^}]*float\s*:\s*(left|right)", message: "float used as a layout column, floats are for wrapping text around media", check: None },
+            Rule { id: "webgl-no-reduced-motion", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "WebGL render loop with no prefers-reduced-motion path", check: None },
+            Rule { id: "fake-form-thanks", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "form says thanks without sending anything, a success state with no network behind it", check: None },
+            Rule { id: "serif-terracotta", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "serif display + terracotta accent + cream ground, the converged generated cluster", check: None },
+            Rule { id: "no-focus-visible", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "hover states styled but no focus style anywhere, keyboard users get no indicator", check: None },
+            Rule { id: "no-disabled-state", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "disabled controls in markup with no disabled styling, the state exists but is undesigned", check: None },
+            Rule { id: "monotonous-spacing", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "every section padded identically, rhythm replaced by repetition", check: None },
+            Rule { id: "pointer-no-raf", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "pointermove writes styles without requestAnimationFrame, layout thrash on every mousemove", check: None },
         ]
     })
 }
@@ -365,6 +412,21 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "aria-button-div" => &["role"],
         "input-zoom-text" => &["input"],
         "confetti" => &["confetti"],
+        "gradient-hue-range" => &["gradient"],
+        "scroll-listener" => &["scroll"],
+        "autoplay-audio" => &["audio"],
+        "video-no-poster" => &["<video"],
+        "autoplay-video" => &["<video"],
+        "repeating-stripes" => &["repeating-"],
+        "radial-halo" => &["radial-gradient"],
+        "oversized-h1" => &["h1"],
+        "wide-tracking-body" => &["letter-spacing"],
+        "all-caps-body" => &["text-transform"],
+        "line-length" => &["max-width"],
+        "blinking-cursor" => &["blink"],
+        "image-hover-transform" => &["img"],
+        "layout-transition" => &["transition"],
+        "float-layout" => &["float"],
         _ => &[],
     }
 }
@@ -561,6 +623,30 @@ fn skip_type_rx() -> &'static Regex {
 fn id_attr_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r#"\bid\s*=\s*["']([^"']+)["']"#))
+}
+fn poster_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\bposter\s*="))
+}
+fn autoplay_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\bautoplay\b"))
+}
+fn muted_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\bmuted\b"))
+}
+fn thanks_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"thank you|thanks|terima kasih|berhasil terkirim|pesan terkirim|message sent|successfully (sent|submitted)|we('ll| will) be in touch"))
+}
+fn section_pad_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\bsection[^{]*\{[^}]*?padding\s*:\s*([^;}{]+)"))
+}
+fn disabled_attr_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<(button|input|select|textarea)\b[^>]*\bdisabled\b"))
 }
 
 fn truncate160(s: &str) -> String {
@@ -807,6 +893,41 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         let arbitrary = arbitrary_rx().find_iter(&text).count();
         if arbitrary >= 8 {
             add(rule_by_id("arbitrary-values"), 1, &format!("{arbitrary} arbitrary pixel values"), &mut findings);
+        }
+        let webgl = (low.contains("getcontext") && low.contains("webgl")) || low.contains("webglrenderer");
+        if webgl && low.contains("requestanimationframe") && !low.contains("prefers-reduced-motion") && !low.contains("matchmedia") {
+            add(rule_by_id("webgl-no-reduced-motion"), 1, "WebGL render loop with no prefers-reduced-motion path", &mut findings);
+        }
+        let network = text.contains("fetch(") || low.contains("xmlhttprequest") || low.contains("axios") || text.contains("$.ajax") || low.contains("sendbeacon");
+        if low.contains("preventdefault") && thanks_rx().is_match(&low) && !network {
+            add(rule_by_id("fake-form-thanks"), 1, "form says thanks without sending anything", &mut findings);
+        }
+        let serif_display = contains_any(&["playfair", "fraunces", "instrument serif", "source serif", "noto serif", "libre baskerville", "eb garamond", "cormorant", "font-serif"]);
+        let terracotta = contains_any(&["#c05621", "#c2410c", "#9a3412", "#b4552d", "#a0522d", "#c66a3d", "#a44a24", "#b45309"]);
+        if serif_display && terracotta && cream {
+            add(rule_by_id("serif-terracotta"), 1, "serif display + terracotta accent + cream ground", &mut findings);
+        }
+        let hover_styled = low.contains(":hover") || low.contains("hover:");
+        let focus_styled = low.contains(":focus") || low.contains("focus:") || low.contains("focus-visible:");
+        if interactive >= 3 && styled && hover_styled && !focus_styled {
+            add(rule_by_id("no-focus-visible"), 1, "hover states styled but no focus style anywhere", &mut findings);
+        }
+        let disabled_styled = low.contains(":disabled") || low.contains("[disabled]") || low.contains("disabled:") || low.contains("aria-disabled");
+        if styled && disabled_attr_rx().is_match(&text) && !disabled_styled {
+            add(rule_by_id("no-disabled-state"), 1, "disabled controls in markup with no disabled styling", &mut findings);
+        }
+        let section_pads: Vec<String> = section_pad_rx().captures_iter(&text)
+            .map(|c| c[1].split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase())
+            .collect();
+        if section_pads.len() >= 4 {
+            let distinct: HashSet<&String> = section_pads.iter().collect();
+            if distinct.len() == 1 {
+                add(rule_by_id("monotonous-spacing"), 1, &format!("{} sections all padded '{}'", section_pads.len(), section_pads[0]), &mut findings);
+            }
+        }
+        let pointer_move = low.contains("pointermove") || low.contains("mousemove");
+        if pointer_move && text.contains(".style") && !low.contains("requestanimationframe") {
+            add(rule_by_id("pointer-no-raf"), 1, "pointermove writes styles without requestAnimationFrame", &mut findings);
         }
         if [".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"].contains(&ext.as_str()) {
             let label_fors: HashSet<String> = label_for_rx().captures_iter(&text).map(|c| c[1].to_string()).collect();

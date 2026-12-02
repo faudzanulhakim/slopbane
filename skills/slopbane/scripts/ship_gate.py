@@ -176,6 +176,17 @@ def main():
     except Exception:
         step("deep_scan", False, "could not parse deep_scan output")
 
+    # 4e. measured vs promised (render keeps the DESIGN.md ground/accent)
+    if shot:
+        r = run([py, os.path.join(HERE, "promise_check.py"), project, "--shot", shot])
+        if r.returncode == 1:
+            print("  SKIP  promise check (no ground/accent token to measure)")
+        else:
+            step("promise check (measured vs DESIGN.md)", r.returncode == 0,
+                 "render keeps the promise" if r.returncode == 0 else "render broke the DESIGN.md promise")
+    else:
+        print("  SKIP  promise check (no screenshot)")
+
     # 4b. data realism (placeholder demo data shipped as content)
     r = run([py, os.path.join(HERE, "data_realism.py"), html])
     m = re.search(r"(\d+) finding", r.stdout)
@@ -271,6 +282,21 @@ def main():
              "alive" if r.returncode == 0 else f"{n} liveness findings (gate fails at 2+)")
     else:
         print("  SKIP  liveness_check (node not available)")
+
+    # 5c1. motion QA under CPU throttle (long tasks, fps, console, sound)
+    if args.skip_render:
+        print("  SKIP  motion_qa (--skip-render)")
+    elif shutil.which("node"):
+        r = run(["node", os.path.join(HERE, "motion_qa.mjs"), html], timeout=180)
+        if r.returncode == 1:
+            print("  SKIP  motion_qa (no browser)")
+        else:
+            m = re.search(r"(\d+) finding", r.stdout)
+            n = int(m.group(1)) if m else 0
+            step("motion_qa (throttled scroll)", r.returncode == 0 or n < 2,
+                 "smooth" if r.returncode == 0 else f"{n} motion findings (gate fails at 2+)")
+    else:
+        print("  SKIP  motion_qa (node not available)")
 
     # 5c2. voice fingerprint (generated-sounding copy)
     r = run([py, os.path.join(HERE, "voice_check.py"), html])

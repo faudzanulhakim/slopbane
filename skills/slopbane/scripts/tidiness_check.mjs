@@ -41,7 +41,7 @@ function findChrome() {
 }
 
 const PROBE = `(() => {
-  const out = { leftClusters: 0, leftSamples: 0, gapOff: 0, gapTotal: 0, overflowX: [], rowSpread: [], clipped: [] };
+  const out = { leftClusters: 0, leftSamples: 0, gapOff: 0, gapTotal: 0, overflowX: [], rowSpread: [], rowAlign: [], clipped: [] };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -130,6 +130,25 @@ const PROBE = `(() => {
     const max = Math.max(...hs), min = Math.min(...hs);
     if (max - min > 10 && (max - min) / max > 0.18) {
       out.rowSpread.push("row at top=" + top + ": heights " + hs.map((h) => Math.round(h)).join("/") + "px");
+    }
+    // 4b. Inside a card row, headings should share a baseline and CTAs
+    // should share a bottom edge. Ragged inner alignment is what the
+    // eye reads as messy even when the cards themselves line up; a
+    // subgrid or a fixed card anatomy fixes it at the source.
+    const headOffs = [], ctaOffs = [];
+    for (const g of group) {
+      const cardTop = g.el.getBoundingClientRect().top;
+      const cardBottom = g.el.getBoundingClientRect().bottom;
+      const head = g.el.querySelector("h1,h2,h3,h4,h5,h6");
+      if (head && visible(head)) headOffs.push(head.getBoundingClientRect().top - cardTop);
+      const ctas = [...g.el.querySelectorAll("a,button")].filter((c) => visible(c));
+      if (ctas.length) ctaOffs.push(cardBottom - ctas[ctas.length - 1].getBoundingClientRect().bottom);
+    }
+    if (headOffs.length >= 3 && Math.max(...headOffs) - Math.min(...headOffs) > 4) {
+      out.rowAlign.push("row at top=" + top + ": card headings off one baseline by " + Math.round(Math.max(...headOffs) - Math.min(...headOffs)) + "px");
+    }
+    if (ctaOffs.length >= 3 && Math.max(...ctaOffs) - Math.min(...ctaOffs) > 4) {
+      out.rowAlign.push("row at top=" + top + ": card CTAs off one bottom edge by " + Math.round(Math.max(...ctaOffs) - Math.min(...ctaOffs)) + "px");
     }
   }
   // 5. Clipped content: scrollable content taller than its box, hidden.
@@ -230,6 +249,7 @@ async function main() {
       }
       for (const s of v.overflowX) findings.push(`[${w}px] horizontal overflow: ${s}`);
       for (const s of v.rowSpread.slice(0, 3)) findings.push(`[${w}px] uneven row heights: ${s}`);
+      for (const s of (v.rowAlign || []).slice(0, 3)) findings.push(`[${w}px] ragged card alignment: ${s}`);
       if (v.clipped.length >= 2) {
         for (const s of v.clipped) findings.push(`[${w}px] clipped content: ${s}`);
       }

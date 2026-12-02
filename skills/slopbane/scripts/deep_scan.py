@@ -809,7 +809,7 @@ def analyze_shot(path):
             total += 1
     if not total:
         return 0, findings, {}
-    top = counts.most_common(5)
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
     dominant_share = top[0][1] / total
     unique_buckets = len(counts)
     findings.append(f"shot: {width}x{height}, {unique_buckets} color buckets, dominant color covers {dominant_share:.0%} of pixels")
@@ -860,8 +860,12 @@ def analyze_shot(path):
         score += 10
         centroid = "washed"
         findings.append("shot: WASHED CENTROID - near-gray render with almost no committed color; restraint without identity")
+    mean_lightness = sum(((r + g + b) / 3 / 15) * c for (r, g, b), c in counts.items()) / total
+    dom = top[0][0]
     return clamp(score), findings, {"unique_buckets": unique_buckets,
                                      "dominant_share": round(dominant_share, 3),
+                                     "dominant_rgb": [dom[0] * 16 + 8, dom[1] * 16 + 8, dom[2] * 16 + 8],
+                                     "mean_lightness": round(mean_lightness, 3),
                                      "gray_share": round(gray_share, 3),
                                      "neon_share": round(neon_share, 3),
                                      "centroid": centroid}

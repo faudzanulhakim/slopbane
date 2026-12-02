@@ -1241,9 +1241,13 @@ fn analyze_shot(path: &str) -> (i64, Vec<String>, serde_json::Value) {
         centroid = Some("washed");
         findings.push("shot: WASHED CENTROID - near-gray render with almost no committed color; restraint without identity".to_string());
     }
+    let mean_lightness: f64 = counts.iter().map(|((r, g, b), c)| ((*r as f64 + *g as f64 + *b as f64) / 3.0 / 15.0) * (*c as f64)).sum::<f64>() / total as f64;
+    let dom_bucket = counts.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0))).map(|(k, _)| *k).unwrap_or((0, 0, 0));
     let meta = serde_json::json!({
         "unique_buckets": unique_buckets,
         "dominant_share": round3(dominant_share),
+        "dominant_rgb": [dom_bucket.0 as i64 * 16 + 8, dom_bucket.1 as i64 * 16 + 8, dom_bucket.2 as i64 * 16 + 8],
+        "mean_lightness": round3(mean_lightness),
         "gray_share": round3(gray_share),
         "neon_share": round3(neon_share),
         "centroid": centroid,

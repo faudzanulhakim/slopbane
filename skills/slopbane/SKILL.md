@@ -82,6 +82,7 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - Never claim a check that did not run. A gate that could not run is reported as not run.
 - Comments-only passes never touch executable code.
 - Reports, questions and plans go in the user language. Page copy stays in the page language. Rule ids, file names and gate tokens stay verbatim.
+- Build on the modern platform baseline (`references/modern-css.md`): container queries, subgrid, `@layer` cascade order, oklch and `color-mix` tokens, scroll-driven animations instead of scroll listeners, native popover and anchor positioning. Every control ships all its states with the focus ring drawn instantly. Motion is measured under CPU throttling (`motion_qa.mjs`) and the render must keep the DESIGN.md promise (`promise_check.py`); both run inside `ship_gate.py`.
 
 ## References
 
@@ -95,7 +96,8 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - `references/assets.md` provider registry P1 to P6, asset plan, cost ledger, style family
 - `references/gates.md` modes, six gates, critique scoring, report format
 - `references/agents.md` install matrix and plugin doors for Claude Code, Codex, Antigravity, Muse, OpenCode, Hermes and others
-- `references/fixes.md` per-rule fix recipes for all 89 rules plus deep_scan subscores, and the zero loop procedure
+- `references/fixes.md` per-rule fix recipes for all 147 rules plus deep_scan subscores, and the zero loop procedure
+- `references/modern-css.md` the 2026 platform baseline: container queries, subgrid, `@layer`/`@scope`, oklch + `color-mix` tokens, `@starting-style`, scroll-driven animations, view transitions, anchor positioning + popover, logical properties, control states, and the motion/promise verification pair
 - `references/vibe-tells.md` vibe-coding fingerprint catalog per stack (Tailwind, shadcn, lucide, copy, React/TS, any language)
 - `references/visual-verify.md` mandatory render check before gate PASS: screenshot procedure, Judge rubric, familiar-look catalog
 - `references/category-references.md` recognize the surface kind and research 3-5 category references before the direction round; category grammar leads on Operate/Read surfaces
@@ -114,16 +116,17 @@ STOP: `gate` The Gatekeeper (PASS/FAIL report, then ship / fix / baseline / stop
 - `scripts/fingerprint_scan.py` one ranked AI-fingerprint report merging detector, deep scan and the AI-text worklist, sorted by visibility tier (production leftovers first)
 - `scripts-rust/wasm/slopbane.wasm` + `slopbane.js` the detector in the browser: `loadSlopbane(url)` then `scan(name, text)` returns the CLI `--json` shape (parity-tested)
 - `scripts-rust-deep/bin/slopbane-deep` Rust port of the deep scan (tokens, structure, copy, JS code at identical subscores, ~3-4x faster; Python-AST and `--shot` stay in `deep_scan.py`)
-- `scripts-go/bin/slopbane` fast detector (Go, stdlib only, source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`): same 89 rules, parallel scan, `--json`, `--sarif`, `--list-rules`, `--baseline`, `--fail-over`, `--cache`, `--jobs`, exit 0 clean, 2 findings, 1 error. Prebuilt binaries for linux/amd64, windows/amd64, darwin arm64 and amd64.
+- `scripts-go/bin/slopbane` fast detector (Go, stdlib only, source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`): same 147 rules, parallel scan, `--json`, `--sarif`, `--list-rules`, `--baseline`, `--fail-over`, `--cache`, `--jobs`, exit 0 clean, 2 findings, 1 error. Prebuilt binaries for linux/amd64, windows/amd64, darwin arm64 and amd64.
 - `scripts-rust/bin/slopbane` fastest detector (Rust, source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`): identical rules, findings, flags and exit codes as the Go build (parity-tested on fixtures and a generated corpus), roughly 4x faster than Go in local benchmarks, smaller binary. Prebuilt for linux/amd64; other platforms build from source with a Rust toolchain.
 - `scripts/slopbane.py` the same detector in Python 3 stdlib, for machines without a matching binary
-- `scripts/selftest.py` install verification: binaries, three-way detector parity, WASM parity, deep parity, known scores, deep_scan discrimination, mode lifecycle, seed determinism (49 checks)
+- `scripts/selftest.py` install verification: binaries, three-way detector parity, WASM parity, deep parity, known scores, deep_scan discrimination, mode lifecycle, seed determinism (147 checks)
 - `scripts/catalog_search.py` searchable design catalog: style, palette and type candidates per project kind (`--kind`, `--mood`, `--search`); query before the direction round
 - `scripts/character_sheet.py` deterministic character sheet per project (temperament, material, motion, signature, forbidden moves); record in DESIGN.md
 - `scripts/icon_fetch.py` real brand marks from pinned CC0 sources (full-colour logos, simple-icons) with `icons-credits.json`; nominative use only
 - `scripts/gate_install.py` installs the CI + pre-commit gate into a project (`templates/github-actions/`, `templates/pre-commit/`, `templates/githooks/`); `--baseline` for legacy projects
 - `scripts/autofix.py` mechanical auto-fixes for the zero loop (em-dash, throat-clearing, arrow-link, emoji-bullet, tiny-text, side-tab, gradient-text, pill-everything; buzzword report-only); dry-run by default, `--write` applies
 - `scripts/browser_gate.mjs` real-browser gate (headless Chromium, 4 widths: console errors, overflow, broken images, dead links; `--shots` capture) + `scripts/shot_diff.py` screenshot regression + deep_scan `--shot` rendered-palette audit (neon share)
+- `scripts/motion_qa.mjs` motion QA under CPU throttling (long tasks, scroll frame rate, console errors, sound without a gesture) + `scripts/promise_check.py` measured-vs-promised (render lightness and dominant surface vs DESIGN.md ground/accent tokens); both run inside `ship_gate.py`
 - `scripts/component_lint.py` component behavior checks (Escape, aria, labels, real buttons); `scripts/convergence.py` cross-project fingerprint registry; `mode.py init` scaffolds DESIGN.md
 - audit pack: `motion_audit.py`, `token_drift.py`, `phash.py`, `skeleton.py`, `icon_check.py`, `state_check.py`, `voice_drift.py` (see references/audits.md); browser gate also measures rendered text contrast
 - `scripts/design_check.py` + `references/design-rules.md`: measurable execution rules (4px spacing scale, type ladder/line-height/tracking, WCAG contrast, heading hierarchy, button touch targets, layout grid)
