@@ -65,6 +65,34 @@ The strongest tell is structural, not visual: hero, logo strip, three-column fea
 - **Comment narration**: banner comments, step narration, empty labels, comment-per-line. Rules: `banner-comment`, `step-narration`, `empty-label-comment`, `comment-density`. Fix: why-comments only.
 - **Vague TODOs**: rule `vague-todo`. Fix: a real task or deletion.
 
+## Why the defaults win
+
+Slop is not a style the model picks; it is what falls out when
+nobody picks. Four mechanisms stack:
+
+- **Framework defaults.** The utility framework ships a palette, a
+  radius, a shadow, a font. Unthemed output wears them verbatim,
+  and the most common utility values in training data (the indigo
+  and violet steps, the slate grays) become the page's identity.
+- **Library defaults.** Component kits ship a skin: tokens, radii,
+  focus rings, empty states. Keeping the components is fine;
+  shipping the skin unchanged means the kit's designer made every
+  decision.
+- **Underspecified briefs.** Every decision the brief leaves open
+  gets filled with the statistically most common answer: centered
+  hero, three cards, logo strip, FAQ. Adjectives do not constrain
+  this; a filled DESIGN.md does (see `references/build-spec.md`).
+- **Regression to the mean.** Even with a brief, sampling pulls
+  toward the average of everything the model has seen. That is
+  why the same purple gradient, the same icon set, and the same
+  section order recur across unrelated products: they are the
+  mean, emitted.
+
+The countermeasure is mechanical, not motivational: name the
+direction before building, measure the output against tokens and
+skeletons after, and treat every remaining default as a decision
+that needs its one-line reason.
+
 ## What "0% vibe" actually means
 
 Zero is not a vibe score of 0 on every axis; a real product will always carry some defaults. Zero means: no hard or purpose findings open, deep subscores under the gate threshold, every remaining default either replaced or justified in one line in the gate report, and no invented proof anywhere. The `zero` mode loop in `references/fixes.md` is the procedure; the gate report is the evidence.

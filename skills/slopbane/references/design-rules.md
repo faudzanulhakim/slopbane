@@ -67,6 +67,39 @@ while the browser gate checks the rendered half.
   baselines slightly; icons align to text cap-height.
 - No horizontal scroll at any width (browser gate, P0).
 
+## Charts
+
+- Bar and column axes start at zero. A truncated axis manufactures
+  a difference the data does not have.
+- One axis per chart. Dual axes let any two series be made to
+  "correlate" by rescaling; if the comparison matters, normalize
+  and say so.
+- Categorical color is a small named set, never a rainbow ramp.
+  More than six hues means the encoding wants labels, not color.
+- Every chart says what it is: title in the product's words, unit
+  on the axis, source or window in the caption line. A chart that
+  needs the surrounding paragraph to be legible is decoration.
+- No 3D, no exploded slices, no chart junk: the ink that is not
+  data must earn its place.
+- Charts are usable without a mouse: values reachable by keyboard
+  focus or present in an adjacent table.
+
+## Craft floor
+
+- Design with real content at real lengths, including the
+  extremes: the longest name, the empty list, the overflowing
+  table, the error at the worst moment. A layout that only works
+  with the demo strings is not finished.
+- Dark mode is a designed system, not an inversion and not a
+  filter: surfaces, ink, and accent chosen and measured in dark,
+  with the same contrast floors as light.
+- Performance is a design constraint: image weight, font count,
+  and animation cost are decided in DESIGN.md like color is. A
+  hero that needs 4MB to say hello has failed before taste starts.
+- States are part of the component, not follow-up work: default,
+  hover, focus, active, disabled, loading, empty, error. A
+  component missing states is a screenshot, not a component.
+
 ## Where it runs
 
 design_check at visual verify with the audit pack; contrast and

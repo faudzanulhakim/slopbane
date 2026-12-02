@@ -162,3 +162,111 @@ Use real list structure and let typography mark the items. An emoji bullet is de
 ### arrow-link
 
 Remove the arrow; make the link text say where it goes. "Read the pricing" beats "Learn more →" twice over.
+
+### transition-all
+
+Name the properties: `transition: opacity .15s, transform .15s`. `all` animates layout properties you never meant to move and hides which change the motion belongs to.
+
+### no-zoom
+
+Remove `user-scalable=no` and any `maximum-scale` below 2 from the viewport meta. If the layout breaks when zoomed, fix the layout; locking zoom locks out low-vision readers.
+
+### question-headline
+
+Answer the question in the headline instead of asking it. "Ready to ship faster?" becomes the claim with its evidence: what ships, how much faster, for whom.
+
+### double-hyphen
+
+Set real punctuation: a comma, a colon, parentheses, or two sentences. `--` is typewriter residue in set type.
+
+### dark-inversion
+
+Design the dark palette as its own system: surfaces, ink, and accent chosen for dark, verified in dark. `filter: invert(1)` inverts photos, shadows, and brand colors into accidents.
+
+### cursor-none
+
+Restore the native cursor. A custom cursor is a second pointer fighting the platform's; if the surface needs a special affordance, change the element, not the pointer.
+
+### infinite-animation
+
+Give the motion an end, or a pause control. A loop that never stops stops meaning anything; if it signals a live state, tie it to the state change.
+
+### slow-transition
+
+Bring interface motion to 150-300ms. Slower is for large, rare scene changes only, and those get named in the motion signature, not sprinkled on hovers.
+
+### typewriter
+
+Set the headline as text. If the product is a terminal, show a real terminal; a typing effect on marketing copy delays the one sentence that matters.
+
+### most-popular
+
+Let the pricing structure come from the offer: how many tiers the product actually has, which one the business wants sold, and why. A ribbon on the middle tier by reflex is pattern, not strategy.
+
+### welcome-hero
+
+Replace the greeting with the product: the actual screen, the actual output, the job done. The first viewport is evidence, not a handshake.
+
+### all-in-one
+
+Name the job, the person, and the outcome: "invoicing for freelancers who bill by the hour" beats any all-in-one claim.
+
+### bento-grid
+
+Use the mosaic only when the items are true peers with genuinely different content shapes. Otherwise compose by importance: one large thing, supporting things, in reading order.
+
+### how-it-works
+
+Name the section after its actual steps ("From upload to invoice in three moves") or fold the steps into the product story. The stock heading promises a template, and the template delivers three numbered circles.
+
+### generic-illustration
+
+Replace library illustrations with product-specific imagery: real screenshots, real photos, a diagram of the actual system, or confident empty space. A borrowed character with no connection to the product is decoration wearing a costume.
+
+### imagine-opener
+
+Describe the real thing. "Imagine if reporting took minutes" becomes "Reports close in four minutes; here is the run log."
+
+### z-index-chaos
+
+Define a layer scale (base, sticky, dropdown, modal, toast) as tokens and use it. A five-digit z-index means two components are fighting and neither knows the stacking order.
+
+### aria-button-div
+
+Use a `button` element. It brings focus, keyboard activation, and the role for free; a div with `role="button"` re-implements all three badly.
+
+### input-zoom-text
+
+Set input font-size to at least 16px. Below that, mobile browsers zoom the page on focus and the form jumps; the fix is one token.
+
+### confetti
+
+Remove the burst. Completion is shown by the result (the order number, the saved state, the next step), not by particles. Celebration effects read as generated delight.
+
+### important-sprawl
+
+Fix the specificity instead: rename, reorder, or scope the rule that loses. Five or more `!important` in one file means the cascade is being fought, and the next fight is already scheduled.
+
+### input-no-label
+
+Give every control a real label: a `<label for>` tied to its id, a wrapping `<label>`, or `aria-label` where a visible label truly cannot exist. Placeholder text disappears on input and was never a label.
+
+### otp-boxes
+
+Use one input with `autocomplete="one-time-code"` and `inputmode="numeric"`. Split digit boxes break paste, password managers, and screen readers for a visual trick.
+
+### no-reduced-motion
+
+Add the `prefers-reduced-motion` path: same state changes, no travel. Every keyframe animation ships with its reduced twin or it does not ship.
+
+### pure-black-white
+
+Pick the pair on purpose: an off-black ink on an off-white ground (or the reverse), from the palette tokens. Pure #000 on pure #fff is the unchosen default and glares at reading sizes.
+
+### accent-sprawl
+
+Cut to one accent family plus neutrals, or write the system that assigns each family a job. Four rainbow accents means the eye has nowhere to land and every section shouts in a different color.
+
+### arbitrary-values
+
+Move the repeated values into the token scale (spacing, size, radius) and reference the tokens. Eight or more one-off pixel values in a file is a scale that exists only by accident.

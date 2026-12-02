@@ -87,6 +87,13 @@ Every Persuade page carries one memorable moment (two on a long page, never thre
   at once. Emphasis is a budget; spend it on one thing per view.
 - **Stock everything:** stock photos, stock icons, stock type,
   stock copy. Each one is a small vote for "generated".
+- **Over-correction:** deviation worn as a costume. Brutalism on a
+  medical dashboard, scroll-jacking on a pricing page, a serif
+  display face on a warehouse tool: the genre mismatch reads as
+  generated just as fast as the template does. The target is
+  intentionality, not distance from the average; a weird choice
+  still needs its one-line reason, and "not the default" is not
+  one.
 
 ## The taste audit (run at visual verify)
 
@@ -94,8 +101,10 @@ Ask, looking at the screenshot only:
 
 1. Cover the logo. Could this be any other product in the
    category? If yes, taste FAIL.
-2. Squint. Is there exactly one dominant element? If everything
-   shouts or nothing does, FAIL.
+2. Squint, or blur the screenshot. Is there exactly one dominant
+   element, and can you still tell what business this is from the
+   blurred shape alone? If everything shouts, nothing does, or
+   the blur could be any SaaS page, FAIL.
 3. Name the one memorable decision in a sentence. If you cannot,
    FAIL.
 4. Find one thing that should be deleted. If deleting it changes

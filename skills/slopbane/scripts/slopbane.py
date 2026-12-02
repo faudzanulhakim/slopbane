@@ -312,6 +312,80 @@ RULES = [
      "interactive elements styled with no hover or focus feedback anywhere, controls that do not respond read as rigid"),
     ("no-motion", "ui", "advisory", UI_EXT, None,
      "interactive page with zero transition or animation, state changes snap and the page feels static"),
+    ("transition-all", "ui", "quality", UI_EXT,
+     r"transition\s*:\s*all\b|transition-all\b",
+     "transition: all, name the properties that actually change"),
+    ("no-zoom", "a11y", "hard", UI_EXT,
+     r"user-scalable\s*=\s*(no|0)\b|maximum-scale\s*=\s*1(\.0)?\b",
+     "viewport blocks pinch zoom, low-vision users are locked out"),
+    ("question-headline", "copy", "advisory", COPY_EXT,
+     r"<h[12][^>]*>[^<]{8,}\?\s*</h[12]>",
+     "headline phrased as a question, state what the visitor gets"),
+    ("double-hyphen", "copy", "advisory", COPY_EXT,
+     r"[A-Za-z] -- [A-Za-z]",
+     "double hyphen standing in for a dash, set real punctuation"),
+    ("dark-inversion", "ui", "purpose", UI_EXT,
+     r"invert\(\s*(1|100%)\s*\)",
+     "dark mode by color inversion, design the dark palette instead"),
+    ("cursor-none", "ui", "advisory", UI_EXT,
+     r"cursor\s*:\s*none\b|cursor-none\b",
+     "native cursor hidden, custom cursors fight the platform"),
+    ("infinite-animation", "ui", "advisory", UI_EXT,
+     r"animation\s*:[^;{}]*\binfinite\b|animation-iteration-count\s*:\s*infinite",
+     "animation loops forever, motion that never ends becomes noise"),
+    ("slow-transition", "ui", "advisory", UI_EXT,
+     r"transition\s*:[^;{}]*[\s:,]([6-9]\d{2}ms|\d{4,}ms|0\.[6-9]\d*s|[1-9]\d*(\.\d+)?s)\b|transition-duration\s*:\s*([6-9]\d{2}ms|\d{4,}ms|0\.[6-9]\d*s|[1-9]\d*(\.\d+)?s)\b",
+     "UI transition slower than 500ms, interface motion should feel instant"),
+    ("typewriter", "ui", "advisory", UI_EXT,
+     r"typewriter|type-writer|typing-effect|text-typing",
+     "typewriter headline effect, the headline should just be readable"),
+    ("most-popular", "copy", "advisory", COPY_EXT,
+     r">\s*(Most Popular|Paling Populer|Terpopuler|Best Value|Paling Laris)\s*<",
+     "most-popular pricing ribbon by reflex, price structure should fit the offer"),
+    ("welcome-hero", "copy", "advisory", COPY_EXT,
+     r"<h1[^>]*>\s*Welcome to\b",
+     "welcome-to hero, show the product instead of greeting the visitor"),
+    ("all-in-one", "copy", "purpose", COPY_EXT,
+     r"\ball[- ]in[- ]one\b",
+     "all-in-one claim, name the job and the person instead"),
+    ("bento-grid", "ui", "advisory", UI_EXT,
+     r"class(Name)?\s*=\s*[\"'][^\"']*\bbento\b",
+     "bento mosaic as the default section layout"),
+    ("how-it-works", "copy", "advisory", COPY_EXT,
+     r"<h[23][^>]*>\s*(how it works|cara kerja(nya)?)\s*</h[23]>",
+     "how-it-works section by template, name the section after the actual steps"),
+    ("generic-illustration", "ui", "purpose", UI_EXT,
+     r"undraw|storyset|humaaans|open-peeps|blush\.design",
+     "stock illustration library, imagery must connect to this product"),
+    ("imagine-opener", "copy", "advisory", COPY_EXT,
+     r"\bImagine (if|a world|yourself|this)\b",
+     "imagine-if opener, describe the real thing instead"),
+    ("z-index-chaos", "code", "advisory", UI_EXT,
+     r"z-index\s*:\s*(9999|99999|999999|2147483647)\b|z-\[9999\]",
+     "magic z-index, stacking belongs to a named layer scale"),
+    ("aria-button-div", "a11y", "quality", UI_EXT,
+     r"<(div|span)[^>]*role\s*=\s*[\"']button[\"']",
+     "ARIA role pasted on a div instead of a real button element"),
+    ("input-zoom-text", "ui", "quality", UI_EXT,
+     r"input[^{]*\{[^}]*font-size\s*:\s*1[0-5]px|<input[^>]*class(Name)?\s*=\s*[\"'][^\"']*\btext-(xs|sm)\b",
+     "input text under 16px, mobile browsers auto-zoom on focus"),
+    ("confetti", "ui", "advisory", UI_EXT,
+     r"confetti",
+     "confetti burst, celebration effects cheapen real completion"),
+    ("important-sprawl", "code", "quality", UI_EXT, None,
+     "many !important declarations, the cascade is being fought instead of fixed"),
+    ("input-no-label", "a11y", "hard", UI_EXT, None,
+     "form control with no label, placeholder text is not a label"),
+    ("otp-boxes", "ui", "advisory", UI_EXT, None,
+     "one-character OTP boxes, they break paste and password managers"),
+    ("no-reduced-motion", "ui", "advisory", UI_EXT, None,
+     "keyframes with no prefers-reduced-motion path"),
+    ("pure-black-white", "ui", "advisory", UI_EXT, None,
+     "pure #000 on pure #fff, a pair nobody actually chose"),
+    ("accent-sprawl", "ui", "advisory", UI_EXT, None,
+     "many accent color families in one surface, no hierarchy"),
+    ("arbitrary-values", "code", "quality", UI_EXT, None,
+     "arbitrary pixel values instead of the token scale"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
@@ -467,6 +541,47 @@ def scan_file(path):
             divs = sum(1 for t in tags if t.lower() == "div")
             if divs / len(tags) > 0.45:
                 add(by_id["div-soup"], 1, f"{divs}/{len(tags)} tags are div")
+        important = len(re.findall(r"!important", text))
+        if important >= 5:
+            add(by_id["important-sprawl"], 1, f"{important} !important declarations")
+        otp = len(re.findall(r"<input[^>]*maxlength\s*=\s*[\"']1[\"']", text, re.I))
+        if otp >= 4:
+            add(by_id["otp-boxes"], 1, f"{otp} single-character OTP boxes")
+        if re.search(r"@keyframes|animation\s*:", text, re.I) and "prefers-reduced-motion" not in low:
+            add(by_id["no-reduced-motion"], 1, "animations with no prefers-reduced-motion path")
+        pure_black = re.search(r"#000000\b|#000\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)", text, re.I)
+        pure_white = re.search(r"#ffffff\b|#fff\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)", text, re.I)
+        if pure_black and pure_white:
+            add(by_id["pure-black-white"], 1, "pure #000 and pure #fff in one surface")
+        fams = set(re.findall(
+            r"\b(?:text|bg|border|ring|from|via|to|fill|stroke)-"
+            r"(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",
+            text))
+        if len(fams) >= 4:
+            add(by_id["accent-sprawl"], 1, f"{len(fams)} accent families: {', '.join(sorted(fams))}")
+        arbitrary = len(re.findall(r"-\[\d+(\.\d+)?(px|rem|em|%)\]", text))
+        if arbitrary >= 8:
+            add(by_id["arbitrary-values"], 1, f"{arbitrary} arbitrary pixel values")
+        if ext in {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"}:
+            label_fors = set(re.findall(r"<label[^>]*\bfor\s*=\s*[\"']([^\"']+)[\"']", text, re.I))
+            label_spans = [(m.start(), m.end())
+                           for m in re.finditer(r"<label\b.*?</label\s*>", text, re.I | re.S)]
+            for m in re.finditer(r"<(input|select|textarea)\b[^>]*>", text, re.I):
+                tag = m.group(0)
+                tlow = tag.lower()
+                if m.group(1).lower() == "input" and re.search(
+                        r"type\s*=\s*[\"'](hidden|submit|button|reset|image)[\"']", tlow):
+                    continue
+                if "aria-label" in tlow:
+                    continue
+                idm = re.search(r"\bid\s*=\s*[\"']([^\"']+)[\"']", tag, re.I)
+                if idm and idm.group(1) in label_fors:
+                    continue
+                if any(s <= m.start() < e for s, e in label_spans):
+                    continue
+                line_no = text.count("\n", 0, m.start()) + 1
+                add(by_id["input-no-label"], line_no,
+                    lines[line_no - 1] if line_no - 1 < len(lines) else tag)
     if ext in COPY_EXT:
         triads = len(re.findall(r"\b\w+,\s+\w+,\s+and\s+\w+\b", text))
         if triads >= 3:

@@ -24,7 +24,7 @@ use std::process::exit;
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 
 const VERSION: &str = "1.1.1";
-const RULES_VERSION: &str = "47r-v1";
+const RULES_VERSION: &str = "125r-v1";
 
 const UI_EXT: &[&str] = &[".html", ".htm", ".css", ".jsx", ".tsx", ".js", ".ts", ".vue", ".svelte"];
 const COPY_EXT: &[&str] = &[".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md"];
@@ -193,6 +193,33 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "stub-implementation", category: "code", severity: "quality", scopes: CODE_EXT, pattern: r"(pass|raise NotImplementedError)\s*#\s*(TODO|implement|stub)|//\s*TODO:?\s*implement\b", message: "stub shipped as finished, label it a stub in the report or implement it", check: None },
             Rule { id: "no-hover-feedback", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "interactive elements styled with no hover or focus feedback anywhere, controls that do not respond read as rigid", check: None },
             Rule { id: "no-motion", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "interactive page with zero transition or animation, state changes snap and the page feels static", check: None },
+            Rule { id: "transition-all", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"transition\s*:\s*all\b|transition-all\b", message: "transition: all, name the properties that actually change", check: None },
+            Rule { id: "no-zoom", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: r"user-scalable\s*=\s*(no|0)\b|maximum-scale\s*=\s*1(\.0)?\b", message: "viewport blocks pinch zoom, low-vision users are locked out", check: None },
+            Rule { id: "question-headline", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"<h[12][^>]*>[^<]{8,}\?\s*</h[12]>", message: "headline phrased as a question, state what the visitor gets", check: None },
+            Rule { id: "double-hyphen", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"[A-Za-z] -- [A-Za-z]", message: "double hyphen standing in for a dash, set real punctuation", check: None },
+            Rule { id: "dark-inversion", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"invert\(\s*(1|100%)\s*\)", message: "dark mode by color inversion, design the dark palette instead", check: None },
+            Rule { id: "cursor-none", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"cursor\s*:\s*none\b|cursor-none\b", message: "native cursor hidden, custom cursors fight the platform", check: None },
+            Rule { id: "infinite-animation", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"animation\s*:[^;{}]*\binfinite\b|animation-iteration-count\s*:\s*infinite", message: "animation loops forever, motion that never ends becomes noise", check: None },
+            Rule { id: "slow-transition", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"transition\s*:[^;{}]*[\s:,]([6-9]\d{2}ms|\d{4,}ms|0\.[6-9]\d*s|[1-9]\d*(\.\d+)?s)\b|transition-duration\s*:\s*([6-9]\d{2}ms|\d{4,}ms|0\.[6-9]\d*s|[1-9]\d*(\.\d+)?s)\b", message: "UI transition slower than 500ms, interface motion should feel instant", check: None },
+            Rule { id: "typewriter", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"typewriter|type-writer|typing-effect|text-typing", message: "typewriter headline effect, the headline should just be readable", check: None },
+            Rule { id: "most-popular", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*(Most Popular|Paling Populer|Terpopuler|Best Value|Paling Laris)\s*<", message: "most-popular pricing ribbon by reflex, price structure should fit the offer", check: None },
+            Rule { id: "welcome-hero", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"<h1[^>]*>\s*Welcome to\b", message: "welcome-to hero, show the product instead of greeting the visitor", check: None },
+            Rule { id: "all-in-one", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"\ball[- ]in[- ]one\b", message: "all-in-one claim, name the job and the person instead", check: None },
+            Rule { id: "bento-grid", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"class(Name)?\s*=\s*["'][^"']*\bbento\b"#, message: "bento mosaic as the default section layout", check: None },
+            Rule { id: "how-it-works", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"<h[23][^>]*>\s*(how it works|cara kerja(nya)?)\s*</h[23]>", message: "how-it-works section by template, name the section after the actual steps", check: None },
+            Rule { id: "generic-illustration", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"undraw|storyset|humaaans|open-peeps|blush\.design", message: "stock illustration library, imagery must connect to this product", check: None },
+            Rule { id: "imagine-opener", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"\bImagine (if|a world|yourself|this)\b", message: "imagine-if opener, describe the real thing instead", check: None },
+            Rule { id: "z-index-chaos", category: "code", severity: "advisory", scopes: UI_EXT, pattern: r"z-index\s*:\s*(9999|99999|999999|2147483647)\b|z-\[9999\]", message: "magic z-index, stacking belongs to a named layer scale", check: None },
+            Rule { id: "aria-button-div", category: "a11y", severity: "quality", scopes: UI_EXT, pattern: r#"<(div|span)[^>]*role\s*=\s*["']button["']"#, message: "ARIA role pasted on a div instead of a real button element", check: None },
+            Rule { id: "input-zoom-text", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r#"input[^{]*\{[^}]*font-size\s*:\s*1[0-5]px|<input[^>]*class(Name)?\s*=\s*["'][^"']*\btext-(xs|sm)\b"#, message: "input text under 16px, mobile browsers auto-zoom on focus", check: None },
+            Rule { id: "confetti", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"confetti", message: "confetti burst, celebration effects cheapen real completion", check: None },
+            Rule { id: "important-sprawl", category: "code", severity: "quality", scopes: UI_EXT, pattern: "", message: "many !important declarations, the cascade is being fought instead of fixed", check: None },
+            Rule { id: "input-no-label", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "form control with no label, placeholder text is not a label", check: None },
+            Rule { id: "otp-boxes", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "one-character OTP boxes, they break paste and password managers", check: None },
+            Rule { id: "no-reduced-motion", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "keyframes with no prefers-reduced-motion path", check: None },
+            Rule { id: "pure-black-white", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "pure #000 on pure #fff, a pair nobody actually chose", check: None },
+            Rule { id: "accent-sprawl", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "many accent color families in one surface, no hierarchy", check: None },
+            Rule { id: "arbitrary-values", category: "code", severity: "quality", scopes: UI_EXT, pattern: "", message: "arbitrary pixel values instead of the token scale", check: None },
         ]
     })
 }
@@ -318,6 +345,26 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "neon-color" => &["#00ff", "#39ff", "#7fff", "#ff00", "#ff10", "#ffff00", "#ff07", "#ccff", "#00e5", "#ffea", "#76ff", "#18ff", "#ff40", "#e040", "#7c4d", "#64ff"],
         "emoji-bullet" => &["✅", "🚀", "💡", "🔥", "⭐", "👉", "📌", "🎯", "💪", "✨", "🔹", "✔️", "➡️"],
         "arrow-link" => &["→", "➜", "⟶"],
+        "transition-all" => &["transition"],
+        "no-zoom" => &["user-scalable", "maximum-scale"],
+        "question-headline" => &["<h1", "<h2"],
+        "double-hyphen" => &[" -- "],
+        "dark-inversion" => &["invert("],
+        "cursor-none" => &["cursor"],
+        "infinite-animation" => &["infinite"],
+        "slow-transition" => &["transition"],
+        "typewriter" => &["typewriter", "type-writer", "typing"],
+        "most-popular" => &["most popular", "paling populer", "terpopuler", "best value", "paling laris"],
+        "welcome-hero" => &["welcome to"],
+        "all-in-one" => &["all-in-one", "all in one"],
+        "bento-grid" => &["bento"],
+        "how-it-works" => &["how it works", "cara kerja"],
+        "generic-illustration" => &["undraw", "storyset", "humaaans", "open-peeps", "blush"],
+        "imagine-opener" => &["imagine"],
+        "z-index-chaos" => &["z-index", "z-["],
+        "aria-button-div" => &["role"],
+        "input-zoom-text" => &["input"],
+        "confetti" => &["confetti"],
         _ => &[],
     }
 }
@@ -470,6 +517,50 @@ fn saas_grad_blue_rx() -> &'static Regex {
 fn inline_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"style=\{\{").unwrap())
+}
+fn otp_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"<input[^>]*maxlength\s*=\s*["']1["']"#))
+}
+fn keyframes_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"@keyframes|animation\s*:"))
+}
+fn pure_black_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"#000000\b|#000\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)"))
+}
+fn pure_white_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"#ffffff\b|#fff\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)"))
+}
+fn accent_fam_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\b(?:text|bg|border|ring|from|via|to|fill|stroke)-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b").unwrap())
+}
+fn arbitrary_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"-\[\d+(\.\d+)?(px|rem|em|%)\]").unwrap())
+}
+fn label_for_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"<label[^>]*\bfor\s*=\s*["']([^"']+)["']"#))
+}
+fn label_span_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?is)<label\b.*?</label\s*>").unwrap())
+}
+fn control_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<(input|select|textarea)\b[^>]*>"))
+}
+fn skip_type_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"type\s*=\s*["'](hidden|submit|button|reset|image)["']"#).unwrap())
+}
+fn id_attr_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"\bid\s*=\s*["']([^"']+)["']"#))
 }
 
 fn truncate160(s: &str) -> String {
@@ -691,6 +782,57 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             let divs = tags.iter().filter(|c| c[1].eq_ignore_ascii_case("div")).count();
             if divs as f64 / tags.len() as f64 > 0.45 {
                 add(rule_by_id("div-soup"), 1, &format!("{}/{} tags are div", divs, tags.len()), &mut findings);
+            }
+        }
+        let important = text.matches("!important").count();
+        if important >= 5 {
+            add(rule_by_id("important-sprawl"), 1, &format!("{important} !important declarations"), &mut findings);
+        }
+        let otp = otp_rx().find_iter(&text).count();
+        if otp >= 4 {
+            add(rule_by_id("otp-boxes"), 1, &format!("{otp} single-character OTP boxes"), &mut findings);
+        }
+        if keyframes_rx().is_match(&text) && !low.contains("prefers-reduced-motion") {
+            add(rule_by_id("no-reduced-motion"), 1, "animations with no prefers-reduced-motion path", &mut findings);
+        }
+        if pure_black_rx().is_match(&text) && pure_white_rx().is_match(&text) {
+            add(rule_by_id("pure-black-white"), 1, "pure #000 and pure #fff in one surface", &mut findings);
+        }
+        let fam_set: HashSet<String> = accent_fam_rx().captures_iter(&text).map(|c| c[1].to_string()).collect();
+        if fam_set.len() >= 4 {
+            let mut fams: Vec<String> = fam_set.iter().cloned().collect();
+            fams.sort();
+            add(rule_by_id("accent-sprawl"), 1, &format!("{} accent families: {}", fam_set.len(), fams.join(", ")), &mut findings);
+        }
+        let arbitrary = arbitrary_rx().find_iter(&text).count();
+        if arbitrary >= 8 {
+            add(rule_by_id("arbitrary-values"), 1, &format!("{arbitrary} arbitrary pixel values"), &mut findings);
+        }
+        if [".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"].contains(&ext.as_str()) {
+            let label_fors: HashSet<String> = label_for_rx().captures_iter(&text).map(|c| c[1].to_string()).collect();
+            let label_spans: Vec<(usize, usize)> = label_span_rx().find_iter(&text).map(|m| (m.start(), m.end())).collect();
+            for cap in control_rx().captures_iter(&text) {
+                let whole = cap.get(0).unwrap();
+                let tag = whole.as_str();
+                let kind = cap[1].to_lowercase();
+                let tlow = tag.to_lowercase();
+                if kind == "input" && skip_type_rx().is_match(&tlow) {
+                    continue;
+                }
+                if tlow.contains("aria-label") {
+                    continue;
+                }
+                if let Some(idm) = id_attr_rx().captures(tag) {
+                    if label_fors.contains(&idm[1]) {
+                        continue;
+                    }
+                }
+                if label_spans.iter().any(|(s, e)| *s <= whole.start() && whole.start() < *e) {
+                    continue;
+                }
+                let line_no = text[..whole.start()].matches('\n').count() + 1;
+                let snippet = if line_no - 1 < lines.len() { lines[line_no - 1] } else { tag };
+                add(rule_by_id("input-no-label"), line_no, snippet, &mut findings);
             }
         }
     }

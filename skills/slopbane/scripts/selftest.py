@@ -1121,6 +1121,86 @@ def main():
               r.returncode == 0 and "recorded:" in r.stdout and "candidate" in r.stdout,
               r.stdout[-160:])
 
+    # 20. Absorbed-pattern rules probe (motion, forms, copy, palette) with
+    # exact cross-implementation parity, plus a clean control probe.
+    with tempfile.TemporaryDirectory() as td:
+        absorbed = os.path.join(td, "absorbed.html")
+        open(absorbed, "w").write(
+            '<html><head><meta name="viewport" content="width=device-width, user-scalable=no">'
+            "<style>"
+            ".a{transition: all .3s ease; cursor: none; z-index: 9999; color:#000; background:#fff}"
+            ".b{transition: opacity 1s; animation: spin 2s linear infinite; filter: invert(1)}"
+            ".c{transition:transform .15s ease}"
+            ".x{color:red!important}.y{color:red!important}.z{color:red!important}"
+            ".w{color:red!important}.v{color:red!important}"
+            "@keyframes spin{to{transform:rotate(360deg)}}"
+            "</style></head><body>"
+            "<h1>Welcome to the thing</h1>"
+            "<h2>Ready to transform your business?</h2>"
+            "<h3>How It Works</h3>"
+            "<p>Fast -- simple -- done. Imagine if everything just worked.</p>"
+            "<p>Your all-in-one platform.</p>"
+            '<div class="bento-grid"><span>Most Popular</span></div>'
+            '<div class="typewriter"></div>'
+            '<img src="https://undraw.co/illustration.svg" alt="x" width="10">'
+            '<div role="button">Click</div>'
+            '<input type="text" placeholder="Name">'
+            '<input type="email" class="text-sm">'
+            '<input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1">'
+            '<label for="ok">OK</label><input id="ok" type="text">'
+            '<label>Wrapped <input type="text"></label>'
+            '<input type="hidden" name="x">'
+            '<div class="text-red-500 bg-blue-500 border-green-500 ring-purple-500 '
+            'w-[347px] h-[123px] mt-[13px] mb-[7px] p-[9px] m-[11px] gap-[5px] text-[13px]"></div>'
+            "<script>confetti();</script>"
+            "</body></html>")
+        want_abs = {"transition-all", "no-zoom", "question-headline", "double-hyphen",
+                    "dark-inversion", "cursor-none", "infinite-animation", "slow-transition",
+                    "typewriter", "most-popular", "welcome-hero", "all-in-one", "bento-grid",
+                    "how-it-works", "generic-illustration", "imagine-opener", "z-index-chaos",
+                    "aria-button-div", "input-zoom-text", "confetti", "important-sprawl",
+                    "input-no-label", "otp-boxes", "no-reduced-motion", "pure-black-white",
+                    "accent-sprawl", "arbitrary-values"}
+
+        def absorbed_ids(cmd):
+            r = run(cmd + ["--json", absorbed])
+            try:
+                data = json.loads(r.stdout)
+                return {f["rule"] for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return set()
+
+        py_abs = absorbed_ids([py, os.path.join(scripts, "slopbane.py")])
+        check("absorbed rules probe (python)", want_abs <= py_abs,
+              ",".join(sorted(want_abs - py_abs)))
+        if os.path.isfile(rust_bin):
+            rs_abs = absorbed_ids([rust_bin])
+            check("absorbed rules probe (rust parity)", rs_abs == py_abs,
+                  ",".join(sorted(py_abs ^ rs_abs)))
+        if os.path.isfile(binary):
+            go_abs = absorbed_ids([binary])
+            check("absorbed rules probe (go parity)", go_abs == py_abs,
+                  ",".join(sorted(py_abs ^ go_abs)))
+        control = os.path.join(td, "control.html")
+        open(control, "w").write(
+            "<html><head><style>.a{transition:opacity .15s ease}"
+            "@media (prefers-reduced-motion: reduce){.a{transition:none}}</style></head><body>"
+            '<label for="n">Name</label><input id="n" type="text">'
+            '<label>City <input type="text"></label>'
+            '<input type="search" aria-label="Search">'
+            '<input type="hidden" name="x">'
+            "</body></html>")
+        r = run([py, os.path.join(scripts, "slopbane.py"), "--json", control])
+        try:
+            dctl = json.loads(r.stdout)
+            ctl_ids = {f["rule"] for res in dctl["results"] for f in res["findings"]}
+        except Exception:
+            ctl_ids = {"parse-error"}
+        check("absorbed rules control probe (python)",
+              not ({"input-no-label", "slow-transition", "no-reduced-motion",
+                    "transition-all", "otp-boxes"} & ctl_ids),
+              ",".join(sorted(ctl_ids)))
+
     print(f"\n{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 

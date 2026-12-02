@@ -15,7 +15,7 @@ An honest capability comparison against comparable open skills in the field. Cla
 | Direction round before building | Design Read + dials | Modes + PRODUCT/DESIGN | Product insight + ask-gate | All three combined, plus concept seeds |
 | Anti-convergence assignment | No | Yes (concept seed) | No | Yes, original 36-world catalog, deterministic |
 | Deterministic detector | No | Yes, via npx | No | Yes, offline Go binary + Python fallback |
-| Detector rules | 40 (judgment) | 62 stated / ~72 ids | None | 84 line rules + deep_scan analyzers |
+| Detector rules | 40 (judgment) | 62 stated / ~72 ids | None | 125 rules + deep_scan analyzers |
 | UI tells | Yes | Yes | Yes | Yes |
 | Code-shape tells (naming, structure, errors, mocks, dead code) | Comments only | No | Partial (workflow) | Yes, rules + AST analysis |
 | Design-token discipline scoring | No | No | No | Yes (deep_scan tokens) |
@@ -33,7 +33,7 @@ An honest capability comparison against comparable open skills in the field. Cla
 
 ## Where slopbane is not the strongest
 
-- The command-suite skill's detector covers more pure-UI micro-rules in raw count (62 stated vs 84 line rules here, different rule shapes). slopbane compensates with deep_scan's system-level analyzers, but a user who wants the largest UI rule catalog should know the count.
+- The command-suite skill's detector covers more pure-UI micro-rules in raw count (62 stated vs 125 rules here, different rule shapes). slopbane compensates with deep_scan's system-level analyzers, but a user who wants the largest UI rule catalog should know the count.
 - The command-suite skill's critique rubric (Nielsen heuristics, cognitive-load checklist) is more developed as a human-judgment framework. slopbane's critique mode borrows the idea but leans on measured scores.
 - The rule-tier skill's tier language (Hard Gate / Purpose-Gate / Quality Locks) is the clearest naming in the field; slopbane keeps its own severity names (hard / purpose / quality / advisory) mapped to the same idea.
 

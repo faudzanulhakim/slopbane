@@ -35,7 +35,7 @@ import (
 )
 
 const version = "1.1.1"
-const rulesVersion = "47r-v1"
+const rulesVersion = "125r-v1"
 
 var uiExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}
 var codeExt = map[string]bool{".html": true, ".htm": true, ".css": true, ".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true, ".py": true, ".go": true, ".rs": true, ".php": true, ".rb": true, ".java": true, ".kt": true, ".swift": true}
@@ -178,6 +178,33 @@ var rules = []*Rule{
 	{"stub-implementation", "code", "quality", codeExt, `(pass|raise NotImplementedError)\s*#\s*(TODO|implement|stub)|//\s*TODO:?\s*implement\b`, "stub shipped as finished, label it a stub in the report or implement it", nil, nil},
 	{"no-hover-feedback", "ui", "quality", uiExt, "", "interactive elements styled with no hover or focus feedback anywhere, controls that do not respond read as rigid", nil, nil},
 	{"no-motion", "ui", "advisory", uiExt, "", "interactive page with zero transition or animation, state changes snap and the page feels static", nil, nil},
+	{"transition-all", "ui", "quality", uiExt, `transition\s*:\s*all\b|transition-all\b`, "transition: all, name the properties that actually change", nil, nil},
+	{"no-zoom", "a11y", "hard", uiExt, `user-scalable\s*=\s*(no|0)\b|maximum-scale\s*=\s*1(\.0)?\b`, "viewport blocks pinch zoom, low-vision users are locked out", nil, nil},
+	{"question-headline", "copy", "advisory", copyExt, `<h[12][^>]*>[^<]{8,}\?\s*</h[12]>`, "headline phrased as a question, state what the visitor gets", nil, nil},
+	{"double-hyphen", "copy", "advisory", copyExt, `[A-Za-z] -- [A-Za-z]`, "double hyphen standing in for a dash, set real punctuation", nil, nil},
+	{"dark-inversion", "ui", "purpose", uiExt, `invert\(\s*(1|100%)\s*\)`, "dark mode by color inversion, design the dark palette instead", nil, nil},
+	{"cursor-none", "ui", "advisory", uiExt, `cursor\s*:\s*none\b|cursor-none\b`, "native cursor hidden, custom cursors fight the platform", nil, nil},
+	{"infinite-animation", "ui", "advisory", uiExt, `animation\s*:[^;{}]*\binfinite\b|animation-iteration-count\s*:\s*infinite`, "animation loops forever, motion that never ends becomes noise", nil, nil},
+	{"slow-transition", "ui", "advisory", uiExt, `transition\s*:[^;{}]*[\s:,]([6-9]\d{2}ms|\d{4,}ms|0\.[6-9]\d*s|[1-9]\d*(\.\d+)?s)\b|transition-duration\s*:\s*([6-9]\d{2}ms|\d{4,}ms|0\.[6-9]\d*s|[1-9]\d*(\.\d+)?s)\b`, "UI transition slower than 500ms, interface motion should feel instant", nil, nil},
+	{"typewriter", "ui", "advisory", uiExt, `typewriter|type-writer|typing-effect|text-typing`, "typewriter headline effect, the headline should just be readable", nil, nil},
+	{"most-popular", "copy", "advisory", copyExt, `>\s*(Most Popular|Paling Populer|Terpopuler|Best Value|Paling Laris)\s*<`, "most-popular pricing ribbon by reflex, price structure should fit the offer", nil, nil},
+	{"welcome-hero", "copy", "advisory", copyExt, `<h1[^>]*>\s*Welcome to\b`, "welcome-to hero, show the product instead of greeting the visitor", nil, nil},
+	{"all-in-one", "copy", "purpose", copyExt, `\ball[- ]in[- ]one\b`, "all-in-one claim, name the job and the person instead", nil, nil},
+	{"bento-grid", "ui", "advisory", uiExt, `class(Name)?\s*=\s*["'][^"']*\bbento\b`, "bento mosaic as the default section layout", nil, nil},
+	{"how-it-works", "copy", "advisory", copyExt, `<h[23][^>]*>\s*(how it works|cara kerja(nya)?)\s*</h[23]>`, "how-it-works section by template, name the section after the actual steps", nil, nil},
+	{"generic-illustration", "ui", "purpose", uiExt, `undraw|storyset|humaaans|open-peeps|blush\.design`, "stock illustration library, imagery must connect to this product", nil, nil},
+	{"imagine-opener", "copy", "advisory", copyExt, `\bImagine (if|a world|yourself|this)\b`, "imagine-if opener, describe the real thing instead", nil, nil},
+	{"z-index-chaos", "code", "advisory", uiExt, `z-index\s*:\s*(9999|99999|999999|2147483647)\b|z-\[9999\]`, "magic z-index, stacking belongs to a named layer scale", nil, nil},
+	{"aria-button-div", "a11y", "quality", uiExt, `<(div|span)[^>]*role\s*=\s*["']button["']`, "ARIA role pasted on a div instead of a real button element", nil, nil},
+	{"input-zoom-text", "ui", "quality", uiExt, `input[^{]*\{[^}]*font-size\s*:\s*1[0-5]px|<input[^>]*class(Name)?\s*=\s*["'][^"']*\btext-(xs|sm)\b`, "input text under 16px, mobile browsers auto-zoom on focus", nil, nil},
+	{"confetti", "ui", "advisory", uiExt, `confetti`, "confetti burst, celebration effects cheapen real completion", nil, nil},
+	{"important-sprawl", "code", "quality", uiExt, "", "many !important declarations, the cascade is being fought instead of fixed", nil, nil},
+	{"input-no-label", "a11y", "hard", uiExt, "", "form control with no label, placeholder text is not a label", nil, nil},
+	{"otp-boxes", "ui", "advisory", uiExt, "", "one-character OTP boxes, they break paste and password managers", nil, nil},
+	{"no-reduced-motion", "ui", "advisory", uiExt, "", "keyframes with no prefers-reduced-motion path", nil, nil},
+	{"pure-black-white", "ui", "advisory", uiExt, "", "pure #000 on pure #fff, a pair nobody actually chose", nil, nil},
+	{"accent-sprawl", "ui", "advisory", uiExt, "", "many accent color families in one surface, no hierarchy", nil, nil},
+	{"arbitrary-values", "code", "quality", uiExt, "", "arbitrary pixel values instead of the token scale", nil, nil},
 }
 
 
@@ -296,6 +323,26 @@ var prefilterByID = map[string][]string{
 	"neon-color":         {"#00ff", "#39ff", "#7fff", "#ff00", "#ff10", "#ffff00", "#ff07", "#ccff", "#00e5", "#ffea", "#76ff", "#18ff", "#ff40", "#e040", "#7c4d", "#64ff"},
 	"emoji-bullet":       {"✅", "🚀", "💡", "🔥", "⭐", "👉", "📌", "🎯", "💪", "✨", "🔹", "✔️", "➡️"},
 	"arrow-link":         {"→", "➜", "⟶"},
+	"transition-all":     {"transition"},
+	"no-zoom":            {"user-scalable", "maximum-scale"},
+	"question-headline":  {"<h1", "<h2"},
+	"double-hyphen":      {" -- "},
+	"dark-inversion":     {"invert("},
+	"cursor-none":        {"cursor"},
+	"infinite-animation": {"infinite"},
+	"slow-transition":    {"transition"},
+	"typewriter":         {"typewriter", "type-writer", "typing"},
+	"most-popular":       {"most popular", "paling populer", "terpopuler", "best value", "paling laris"},
+	"welcome-hero":       {"welcome to"},
+	"all-in-one":         {"all-in-one", "all in one"},
+	"bento-grid":         {"bento"},
+	"how-it-works":       {"how it works", "cara kerja"},
+	"generic-illustration": {"undraw", "storyset", "humaaans", "open-peeps", "blush"},
+	"imagine-opener":     {"imagine"},
+	"z-index-chaos":      {"z-index", "z-["},
+	"aria-button-div":    {"role"},
+	"input-zoom-text":    {"input"},
+	"confetti":           {"confetti"},
 }
 
 func linePassesPrefilter(r *Rule, lower string) bool {
@@ -370,6 +417,17 @@ var (
 	saasGradPurpleRx = regexp.MustCompile(`gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)`)
 	saasGradBlueRx   = regexp.MustCompile(`gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)`)
 	inlineRx  = regexp.MustCompile(`style=\{\{`)
+	otpRx       = regexp.MustCompile(`(?i)<input[^>]*maxlength\s*=\s*["']1["']`)
+	keyframesRx = regexp.MustCompile(`(?i)@keyframes|animation\s*:`)
+	pureBlackRx = regexp.MustCompile(`(?i)#000000\b|#000\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)`)
+	pureWhiteRx = regexp.MustCompile(`(?i)#ffffff\b|#fff\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)`)
+	accentFamRx = regexp.MustCompile(`\b(?:text|bg|border|ring|from|via|to|fill|stroke)-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b`)
+	arbitraryRx = regexp.MustCompile(`-\[\d+(\.\d+)?(px|rem|em|%)\]`)
+	labelForRx  = regexp.MustCompile(`(?i)<label[^>]*\bfor\s*=\s*["']([^"']+)["']`)
+	labelSpanRx = regexp.MustCompile(`(?is)<label\b.*?</label\s*>`)
+	controlRx   = regexp.MustCompile(`(?i)<(input|select|textarea)\b[^>]*>`)
+	skipTypeRx  = regexp.MustCompile(`type\s*=\s*["'](hidden|submit|button|reset|image)["']`)
+	idAttrRx    = regexp.MustCompile(`(?i)\bid\s*=\s*["']([^"']+)["']`)
 )
 
 
@@ -606,6 +664,74 @@ func scanFile(path string, data []byte) FileResult {
 			}
 			if float64(divs)/float64(len(tags)) > 0.45 {
 				add(byID["div-soup"], 1, fmt.Sprintf("%d/%d tags are div", divs, len(tags)))
+			}
+		}
+		if important := strings.Count(text, "!important"); important >= 5 {
+			add(byID["important-sprawl"], 1, fmt.Sprintf("%d !important declarations", important))
+		}
+		if otp := len(otpRx.FindAllString(text, -1)); otp >= 4 {
+			add(byID["otp-boxes"], 1, fmt.Sprintf("%d single-character OTP boxes", otp))
+		}
+		if keyframesRx.MatchString(text) && !strings.Contains(low, "prefers-reduced-motion") {
+			add(byID["no-reduced-motion"], 1, "animations with no prefers-reduced-motion path")
+		}
+		if pureBlackRx.MatchString(text) && pureWhiteRx.MatchString(text) {
+			add(byID["pure-black-white"], 1, "pure #000 and pure #fff in one surface")
+		}
+		famSet := map[string]bool{}
+		for _, m := range accentFamRx.FindAllStringSubmatch(text, -1) {
+			famSet[m[1]] = true
+		}
+		if len(famSet) >= 4 {
+			var fams []string
+			for f := range famSet {
+				fams = append(fams, f)
+			}
+			sort.Strings(fams)
+			add(byID["accent-sprawl"], 1, fmt.Sprintf("%d accent families: %s", len(famSet), strings.Join(fams, ", ")))
+		}
+		if arbitrary := len(arbitraryRx.FindAllString(text, -1)); arbitrary >= 8 {
+			add(byID["arbitrary-values"], 1, fmt.Sprintf("%d arbitrary pixel values", arbitrary))
+		}
+		if ext == ".html" || ext == ".htm" || ext == ".jsx" || ext == ".tsx" || ext == ".vue" || ext == ".svelte" {
+			labelFors := map[string]bool{}
+			for _, m := range labelForRx.FindAllStringSubmatch(text, -1) {
+				labelFors[m[1]] = true
+			}
+			type span struct{ s, e int }
+			var labelSpans []span
+			for _, idx := range labelSpanRx.FindAllStringIndex(text, -1) {
+				labelSpans = append(labelSpans, span{idx[0], idx[1]})
+			}
+			for _, idx := range controlRx.FindAllStringSubmatchIndex(text, -1) {
+				tag := text[idx[0]:idx[1]]
+				kind := strings.ToLower(text[idx[2]:idx[3]])
+				tlow := strings.ToLower(tag)
+				if kind == "input" && skipTypeRx.MatchString(tlow) {
+					continue
+				}
+				if strings.Contains(tlow, "aria-label") {
+					continue
+				}
+				if idm := idAttrRx.FindStringSubmatch(tag); idm != nil && labelFors[idm[1]] {
+					continue
+				}
+				wrapped := false
+				for _, sp := range labelSpans {
+					if sp.s <= idx[0] && idx[0] < sp.e {
+						wrapped = true
+						break
+					}
+				}
+				if wrapped {
+					continue
+				}
+				lineNo := strings.Count(text[:idx[0]], "\n") + 1
+				snippet := tag
+				if lineNo-1 < len(lines) {
+					snippet = lines[lineNo-1]
+				}
+				add(byID["input-no-label"], lineNo, snippet)
 			}
 		}
 	}

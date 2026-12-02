@@ -49,7 +49,7 @@ cp -r skills/slopbane ~/.codex/skills/               # Codex
 python3 skills/slopbane/scripts/selftest.py
 ```
 
-137 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit. Exit 0 means the install is healthy.
+141 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit. Exit 0 means the install is healthy.
 
 ## Usage
 
@@ -98,17 +98,17 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 
 | Script | Purpose |
 |---|---|
-| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 98 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
+| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 125 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
 | `scripts-rust/wasm/slopbane.wasm` + `slopbane.js` | The same detector compiled to WebAssembly for the browser. `loadSlopbane(url)` then `scan(name, text)` returns the CLI `--json` shape (parity-tested). Rebuild with `scripts-rust/build-wasm.sh`. |
 | `scripts-rust-deep/bin/slopbane-deep` | Rust port of the deep scan: tokens, structure, copy and JS code subscores identical to `deep_scan.py`, about 3-4x faster. Python-AST code analysis and `--shot` PNG analysis stay in `deep_scan.py`. Source in `scripts-rust-deep/src/main.rs`, rebuild with `scripts-rust-deep/build.sh`. |
-| `scripts-go/bin/slopbane` | Fast detector, 98 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
+| `scripts-go/bin/slopbane` | Fast detector, 125 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
 | `scripts/slopbane.py` | The same 89-rule detector in Python 3 stdlib, for machines without a matching binary. |
 | `scripts/deep_scan.py` | System-level scan: token discipline, skeleton fingerprint, copy genericness index, Python AST and JS/TS code analysis, screenshot palette. Prints a vibe score with subscores. |
 | `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. |
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 46-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |
 | `scripts/project_audit.py` | Existing-project inventory: stack, pages, components, fonts, colors, detector score per file. |
 | `scripts/install.py` | Multi-agent folder installer: `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
-| `scripts/selftest.py` | Install verification, 137 checks. |
+| `scripts/selftest.py` | Install verification, 141 checks. |
 | `scripts/kickoff.py` | One-command build start: rolls the seed, prints the reference hunt plan, scaffolds DESIGN.md, runs the strict design gate. |
 | `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + design_check + deep_scan with auto-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
 | `scripts/builder_brief.py` | Turns a filled DESIGN.md into a compact paste-ready BUILD SPEC block for builders and other agents. |
