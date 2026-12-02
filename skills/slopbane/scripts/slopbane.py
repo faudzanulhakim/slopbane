@@ -291,7 +291,7 @@ RULES = [
      r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ",
      "binary contrast formula (not X, it's Y), state Y directly"),
     ("neon-color", "ui", "purpose", UI_EXT,
-     r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda)\b",
+     r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda|22d3ee|a3e635|4ade80|34d399|e879f9|f472b6|c084fc|a78bfa|facc15)\b",
      "neon color, the fastest visual tell of generated UI; saturation is not identity"),
     ("emoji-bullet", "copy", "advisory", COPY_EXT,
      r"(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)",
