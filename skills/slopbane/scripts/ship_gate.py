@@ -17,6 +17,10 @@ makes the whole chain mandatory and binary:
   5. skeleton_gate --band   (follows lead reference grammar without
                              cloning it) and --check (not a clone of a
                              previous registered build)
+  5b. zero-tell counterweight (a ~0 detector score must still stand
+                              clearly apart from the slop corpus;
+                              clean score + barely any divergence is a
+                              flat page, not a direction)
   6. tidiness_check         (rendered neatness: aligned edges, 4px
                              gaps, no overflow, even rows) when node
                              and a headless browser are available
@@ -102,11 +106,16 @@ def main():
     project = args.project
     py = sys.executable
     blocked = []
+    skips = []
 
     def step(name, ok, detail=""):
         print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f" - {detail}" if detail else ""))
         if not ok:
             blocked.append(name)
+
+    def skip(name):
+        print(f"  SKIP  {name}")
+        skips.append(name)
 
     print(f"SHIP GATE: {project}")
 
@@ -123,7 +132,7 @@ def main():
     # 1b. spec compliance (builder drift vs DESIGN.md tokens)
     r = run([py, os.path.join(HERE, "spec_compliance.py"), project, "--html", html])
     if r.returncode == 1:
-        print("  SKIP  spec compliance (no DESIGN.md tokens)")
+        skip("spec compliance (no DESIGN.md tokens)")
     else:
         m = re.search(r"(\d+) off-token;.*?(\d+) off-token fonts", r.stdout)
         step("spec compliance (tokens vs build)", r.returncode == 0,
@@ -176,16 +185,22 @@ def main():
     except Exception:
         step("deep_scan", False, "could not parse deep_scan output")
 
+    # The centroid audit is the only check that needs a render; without
+    # a screenshot it silently does not happen, so say so as a SKIP
+    # (it is also listed in the final SKIPPED summary below).
+    if not shot:
+        skip("centroid unchecked (no screenshot)")
+
     # 4e. measured vs promised (render keeps the DESIGN.md ground/accent)
     if shot:
         r = run([py, os.path.join(HERE, "promise_check.py"), project, "--shot", shot])
         if r.returncode == 1:
-            print("  SKIP  promise check (no ground/accent token to measure)")
+            skip("promise check (no ground/accent token to measure)")
         else:
             step("promise check (measured vs DESIGN.md)", r.returncode == 0,
                  "render keeps the promise" if r.returncode == 0 else "render broke the DESIGN.md promise")
     else:
-        print("  SKIP  promise check (no screenshot)")
+        skip("promise check (no screenshot)")
 
     # 4b. data realism (placeholder demo data shipped as content)
     r = run([py, os.path.join(HERE, "data_realism.py"), html])
@@ -227,9 +242,9 @@ def main():
             step("taste conflict (rejected families)", not hits,
                  "no rejected family matched" if not hits else f"matches rejected: {', '.join(hits)}")
         except Exception:
-            print("  SKIP  taste conflict (profile unreadable)")
+            skip("taste conflict (profile unreadable)")
     else:
-        print("  SKIP  taste conflict (no taste profile on this machine)")
+        skip("taste conflict (no taste profile on this machine)")
 
     # 4d. reference clone distance (phash vs viewed references)
     refs_dir = os.path.join(project, ".slopbane", "refs")
@@ -243,7 +258,7 @@ def main():
         step("reference clone distance", bits > 2,
              f"nearest reference {bits} bits away" if bits > 2 else "build is a near-identical clone of a reference")
     else:
-        print("  SKIP  reference clone distance (no screenshot or no refs)")
+        skip("reference clone distance (no screenshot or no refs)")
 
     # 5. skeleton band + clone check (stage DESIGN.md + html together
     # when the build output lives outside the project dir, e.g. an
@@ -264,16 +279,39 @@ def main():
          "" if r.returncode == 0 else "too similar to a registered build")
 
     # 5b. divergence from the slop corpus + convergence vs own builds
-    r = run([py, os.path.join(HERE, "divergence.py"), skel_dir])
+    r = run([py, os.path.join(HERE, "divergence.py"), skel_dir, "--json"])
+    try:
+        div = json.loads(r.stdout)
+        dist = div.get("distance_from_slop")
+    except Exception:
+        dist = None
     step("divergence from slop corpus", r.returncode == 0,
-         "" if r.returncode == 0 else "too close to a known template exemplar")
+         f"distance from slop {dist:.2f}" if dist is not None
+         else ("" if r.returncode == 0 else "too close to a known template exemplar"))
     r = run([py, os.path.join(HERE, "convergence.py"), "--check", skel_dir])
     step("convergence vs previous builds", r.returncode == 0,
          "" if r.returncode == 0 else "material fingerprint converges with a previous build")
 
+    # 5b1. zero-tell counterweight: a clean detector score is not proof
+    # of direction. A build that reaches score ~0 by stripping
+    # everything is a flat page, not a design - so when the score is
+    # very low the build must stand clearly apart from the slop
+    # corpus, not just clear the plain divergence bar. The bar (0.60)
+    # is calibrated on this repo: clean zero-score fixtures measure
+    # 0.67-0.76, the flat/tidy traps 0.35, and the plain divergence
+    # bar is 0.50.
+    det_score = locals().get("score")
+    if dist is None or det_score is None:
+        skip("zero-tell counterweight (no divergence data or no detector score)")
+    elif det_score <= 5:
+        step("zero-tell counterweight (clean score needs divergence)", dist >= 0.6,
+             f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60)")
+    else:
+        print("  SKIP  zero-tell counterweight (detector score above 5)")
+
     # 5c. liveness on the rendered page (hover/click/focus)
     if args.skip_render:
-        print("  SKIP  liveness_check (--skip-render)")
+        skip("liveness_check (--skip-render)")
     elif shutil.which("node"):
         r = run(["node", os.path.join(HERE, "liveness_check.mjs"), html], timeout=180)
         m = re.search(r"(\d+) finding", r.stdout)
@@ -281,22 +319,22 @@ def main():
         step("liveness_check (rendered)", r.returncode == 0 or n < 2,
              "alive" if r.returncode == 0 else f"{n} liveness findings (gate fails at 2+)")
     else:
-        print("  SKIP  liveness_check (node not available)")
+        skip("liveness_check (node not available)")
 
     # 5c1. motion QA under CPU throttle (long tasks, fps, console, sound)
     if args.skip_render:
-        print("  SKIP  motion_qa (--skip-render)")
+        skip("motion_qa (--skip-render)")
     elif shutil.which("node"):
         r = run(["node", os.path.join(HERE, "motion_qa.mjs"), html], timeout=180)
         if r.returncode == 1:
-            print("  SKIP  motion_qa (no browser)")
+            skip("motion_qa (no browser)")
         else:
             m = re.search(r"(\d+) finding", r.stdout)
             n = int(m.group(1)) if m else 0
             step("motion_qa (throttled scroll)", r.returncode == 0 or n < 2,
                  "smooth" if r.returncode == 0 else f"{n} motion findings (gate fails at 2+)")
     else:
-        print("  SKIP  motion_qa (node not available)")
+        skip("motion_qa (node not available)")
 
     # 5c2. voice fingerprint (generated-sounding copy)
     r = run([py, os.path.join(HERE, "voice_check.py"), html])
@@ -307,18 +345,18 @@ def main():
 
     # 5c3. visual fingerprint + layout grammar (rendered distance)
     if args.skip_render:
-        print("  SKIP  visual fingerprint + grammar (--skip-render)")
+        skip("visual fingerprint + grammar (--skip-render)")
     else:
         r = run([py, os.path.join(HERE, "visual_fingerprint.py"), html], timeout=600)
         if r.returncode == 1:
-            print("  SKIP  visual fingerprint (no browser)")
+            skip("visual fingerprint (no browser)")
         else:
             step("visual fingerprint (render vs templates)", r.returncode == 0,
                  "" if r.returncode == 0 else "render sits next to a template")
         if shutil.which("node"):
             r = run(["node", os.path.join(HERE, "grammar_check.mjs"), html], timeout=300)
             if r.returncode == 1:
-                print("  SKIP  grammar check (no browser)")
+                skip("grammar check (no browser)")
             else:
                 step("layout grammar (box tree vs templates)", r.returncode == 0,
                      "" if r.returncode == 0 else "layout grammar matches a template")
@@ -337,21 +375,23 @@ def main():
             step("regression vs shipped baseline", not worse,
                  "no regression" if not worse else f"worse than baseline: {', '.join(worse)}")
         except Exception:
-            print("  SKIP  regression (baseline unreadable)")
+            skip("regression (baseline unreadable)")
     elif current:
-        print("  SKIP  regression (no baseline yet; written on PASS)")
+        skip("regression (no baseline yet; written on PASS)")
 
     # 6. tidiness (rendered neatness)
     if args.skip_render:
-        print("  SKIP  tidiness_check (--skip-render)")
+        skip("tidiness_check (--skip-render)")
     elif shutil.which("node"):
         r = run(["node", os.path.join(HERE, "tidiness_check.mjs"), html], timeout=180)
         step("tidiness_check (rendered neatness)", r.returncode == 0,
              "" if r.returncode == 0 else "rendered layout is untidy")
     else:
-        print("  SKIP  tidiness_check (node not available)")
+        skip("tidiness_check (node not available)")
 
     if blocked:
+        if skips:
+            print(f"SHIP GATE SKIPPED: {'; '.join(skips)}")
         print(f"SHIP GATE FAIL: blocked by {', '.join(blocked)}")
         print("Fix the direction or the build; do not lower the thresholds to pass.")
         return 2
@@ -360,6 +400,7 @@ def main():
         with open(base_path, "w", encoding="utf-8") as fh:
             json.dump(current, fh, indent=2)
         record = dict(current)
+        record["skips"] = skips
         design = os.path.join(project, "DESIGN.md")
         if os.path.isfile(design):
             text = open(design, encoding="utf-8", errors="replace").read()
@@ -372,6 +413,8 @@ def main():
                 record["direction_decision"] = m.group(1).strip()[:80]
         with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:
             json.dump(record, fh, indent=2)
+    if skips:
+        print(f"SHIP GATE SKIPPED: {'; '.join(skips)}")
     print("SHIP GATE PASS: build may ship")
     return 0
 

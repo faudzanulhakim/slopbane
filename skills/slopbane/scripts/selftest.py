@@ -740,6 +740,19 @@ def main():
               "PASS  detector" in r.stdout and "PASS  deep_scan" in r.stdout, r.stdout[:160])
         check("ship_gate runs data realism + taste steps",
               "data_realism" in r.stdout and "taste conflict" in r.stdout, r.stdout[:200])
+        check("ship_gate counterweight passes a divergent clean build",
+              "PASS  zero-tell counterweight" in r.stdout, r.stdout[:200])
+        shutil.copy(os.path.join(skill, "examples", "tidiness-messy.html"),
+                    os.path.join(sg_proj, "index.html"))
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        check("ship_gate counterweight fails a flat clean build",
+              "FAIL  zero-tell counterweight" in r.stdout, r.stdout[:200])
+        shutil.copy(os.path.join(skill, "examples", "zero-tell-midband.html"),
+                    os.path.join(sg_proj, "index.html"))
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        check("ship_gate counterweight fails inside the divergence band",
+              "PASS  divergence from slop corpus" in r.stdout
+              and "FAIL  zero-tell counterweight" in r.stdout, r.stdout[:200])
         r = run([sys.executable, os.path.join(skill, "scripts", "slopbane.py"),
                  os.path.join(skill, "examples", "modern-popular.html"), "--score-only"])
         check("modern-popular example scores <= 10", r.stdout.strip().isdigit() and int(r.stdout.strip()) <= 10, r.stdout[:40])
