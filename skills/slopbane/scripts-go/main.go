@@ -56,11 +56,27 @@ type Rule struct {
 
 func rx(p string) *regexp.Regexp { return regexp.MustCompile("(?i)" + p) }
 
-func hasImgNoAttr(line, attr string) bool {
-	if !strings.Contains(strings.ToLower(line), "<img") {
-		return false
+func imgTagLacksAttr(line string, attrRx *regexp.Regexp) bool {
+	// Mirror Python's <img(?![^>]*\battr\s*=)[^>]*>: fire iff some <img>
+	// tag on the line closes without the attribute inside that tag.
+	// An attribute on another element on the same line does not count.
+	for _, m := range imgRx.FindAllStringIndex(line, -1) {
+		rest := line[m[0]:]
+		end := strings.Index(rest, ">")
+		if end < 0 {
+			return false // unterminated tag: Python needs the closing `>` too
+		}
+		if !attrRx.MatchString(rest[:end]) {
+			return true
+		}
 	}
-	return !altRx.MatchString(line)
+	return false
+}
+
+func hasImgNoAttr(line, attr string) bool {
+	// attr is the attribute name; only "alt" is used today.
+	_ = attr
+	return imgTagLacksAttr(line, altRx)
 }
 
 var rules = []*Rule{
@@ -89,11 +105,15 @@ var rules = []*Rule{
 	{"pulsing-dot", "ui", "advisory", uiExt, `animate-ping|pulsing-dot`, "pulsing status dot decoration", nil, nil},
 	{"mono-costume", "ui", "advisory", uiExt, `font-mono[^>]{0,80}(heading|title|h1|h2)|<h[12][^>]*font-mono`, "monospace used as a technical costume on headings", nil, nil},
 	{"overused-font", "ui", "advisory", uiExt, "", "default AI font stack with no brand reason in file", nil, func(line string) bool {
-		if !fontRx.MatchString(line) {
-			return false
+		// Mirror Python's negative lookahead (?!.*(fallback|brand)):
+		// "fallback"/"brand" only count AFTER the font name on the line.
+		for _, m := range fontRx.FindAllStringIndex(line, -1) {
+			rest := strings.ToLower(line[m[1]:])
+			if !strings.Contains(rest, "fallback") && !strings.Contains(rest, "brand") {
+				return true
+			}
 		}
-		low := strings.ToLower(line)
-		return !strings.Contains(low, "fallback") && !strings.Contains(low, "brand")
+		return false
 	}},
 	{"tiny-text", "ui", "quality", uiExt, `font-size\s*:\s*(1[01]|[0-9])px|text-\[(1[01]|[0-9])px\]`, "text under 12px", nil, nil},
 	{"wide-tracking-caps", "ui", "advisory", uiExt, `letter-spacing\s*:\s*0\.[2-9]em|tracking-\[0\.[2-9]em\]`, "extreme letter spacing on labels", nil, nil},
@@ -102,16 +122,18 @@ var rules = []*Rule{
 	{"clickable-div", "ui", "hard", uiExt, `<(div|span)[^>]*onClick`, "clickable div or span instead of a button or link", nil, nil},
 	{"img-no-alt", "a11y", "hard", uiExt, "", "image without alt", nil, func(line string) bool { return hasImgNoAttr(line, "alt") }},
 	{"img-no-size", "ui", "quality", uiExt, "", "image without width, height or aspect ratio", nil, func(line string) bool {
-		if !strings.Contains(strings.ToLower(line), "<img") {
-			return false
-		}
-		return !imgSizeRx.MatchString(line)
+		return imgTagLacksAttr(line, imgSizeRx)
 	}},
 	{"outline-none", "a11y", "hard", uiExt, "", "focus outline removed", nil, func(line string) bool {
-		if !outlineRx.MatchString(line) {
-			return false
+		// Mirror Python's (?!.*focus): "focus" only counts AFTER the
+		// outline declaration on the line.
+		for _, m := range outlineRx.FindAllStringIndex(line, -1) {
+			rest := strings.ToLower(line[m[1]:])
+			if !strings.Contains(rest, "focus") {
+				return true
+			}
 		}
-		return !strings.Contains(strings.ToLower(line), "focus")
+		return false
 	}},
 	{"gray-on-color", "a11y", "advisory", uiExt, `text-(gray|slate|zinc)-[34]00[^>]{0,120}bg-(blue|purple|indigo|violet|pink|red|green)`, "gray text on a colored surface", nil, nil},
 	{"tailwind-defaults", "ui", "purpose", uiExt, "", "default Tailwind palette utilities dominate, no brand palette", nil, nil},
@@ -467,6 +489,9 @@ var (
 	pillRx    = regexp.MustCompile(`rounded-full|border-radius\s*:\s*(9999px|50%)`)
 	cardRx    = regexp.MustCompile("class(Name)?\\s*=\\s*[\"']([^\"']*(?:card|Card)[^\"']*)[\"']")
 	nestedRx  = regexp.MustCompile(`(?i)<\w+[^>]*card[^>]*>\s*<\w+[^>]*card`)
+	// Case-sensitive, like Python's re.search(r"(card[^\n]{0,200}){2,}", text):
+	// two "card" hits on one line. Deliberately no (?i) here.
+	nestedPairRx = regexp.MustCompile(`(card[^\n]{0,200}){2,}`)
 	fadeRx    = regexp.MustCompile(`(?i)fade[-_ ]?up|FadeUp|data-aos`)
 	interactiveRx = regexp.MustCompile(`<button|<a\s|onclick|addEventListener|@click|onClick`)
 	jsInteractiveRx = regexp.MustCompile(`addEventListener|onclick|@click|onClick`)
@@ -481,6 +506,7 @@ var (
 	wordRx    = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]*\b`)
 	wsRx      = regexp.MustCompile(`\s+`)
 	altRx     = regexp.MustCompile(`(?i)\balt\s*=`)
+	imgRx     = regexp.MustCompile(`(?i)<img`)
 	imgSizeRx = regexp.MustCompile(`(?i)(width|height|aspect-ratio)`)
 	outlineRx = regexp.MustCompile(`(?i)outline\s*:\s*(none|0)\b`)
 	fontRx    = regexp.MustCompile(`(?i)font-family\s*:[^;]*(Inter|Geist|Space Grotesk)\b`)
@@ -604,7 +630,7 @@ func scanFile(path string, data []byte) FileResult {
 				add(byID["identical-cards"], 1, fmt.Sprintf("class '%s' x%d", cls, e.v))
 			}
 		}
-		if strings.Count(text, "card") >= 8 && nestedRx.MatchString(text) {
+		if nestedPairRx.MatchString(text) && strings.Count(text, "card") >= 8 && nestedRx.MatchString(text) {
 			add(byID["nested-cards"], 1, "card element directly inside a card element")
 		}
 		fades := len(fadeRx.FindAllString(text, -1))

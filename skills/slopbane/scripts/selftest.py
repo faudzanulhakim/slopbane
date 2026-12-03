@@ -69,32 +69,43 @@ def main():
         try:
             gj = json.loads(rg.stdout)
             rj = json.loads(rr.stdout)
-            gf = sorted((f["rule"], f["line"], f["snippet"]) for res in gj["results"] for f in res["findings"])
-            rf = sorted((f["rule"], f["line"], f["snippet"]) for res in rj["results"] for f in res["findings"])
+            # Finding identity includes severity: a rule that fires with a
+            # different severity in one implementation (e.g. centered-hero
+            # file-level: quality in Rust vs advisory elsewhere) must fail
+            # here even when rule/line/snippet and the capped score agree.
+            gf = sorted((f["rule"], f["line"], f["severity"], f["snippet"]) for res in gj["results"] for f in res["findings"])
+            rf = sorted((f["rule"], f["line"], f["severity"], f["snippet"]) for res in rj["results"] for f in res["findings"])
             check("rust detector parity (slop-sample)", gf == rf and gj["score"] == rj["score"],
                   f"go {len(gf)} findings, rust {len(rf)}")
         except Exception as e:
             check("rust detector parity (slop-sample)", False, str(e))
 
-    # 2. parity Go vs Python on examples
+    # 2. parity Go vs Python on examples (finding identity + full score,
+    # not just the set of rule ids: severity and snippet are part of the
+    # finding, and the score must agree uncapped as well as capped)
     def findings(cmd):
         r = run(cmd + ["--json", examples])
         try:
             data = json.loads(r.stdout)
         except (json.JSONDecodeError, ValueError):
-            return None
+            return None, -1
         out = set()
         for fr in data["results"]:
             for f in fr["findings"]:
-                out.add((os.path.basename(fr["path"]), f["rule"], f["line"]))
-        return out
+                out.add((os.path.basename(fr["path"]), f["rule"], f["line"],
+                         f["severity"], f["snippet"]))
+        return out, data.get("score", -1)
 
-    py_set = findings([py, os.path.join(scripts, "slopbane.py")])
+    py_set, py_score = findings([py, os.path.join(scripts, "slopbane.py")])
     check("python detector runs on examples", py_set is not None)
     if os.path.isfile(binary) and py_set is not None:
-        go_set = findings([binary])
-        check("go/python parity on examples", go_set == py_set,
-              f"go {len(go_set) if go_set else 0} vs py {len(py_set)} findings")
+        go_set, go_score = findings([binary])
+        check("go/python parity on examples (severity + score)", go_set == py_set and go_score == py_score,
+              f"go {len(go_set) if go_set else 0} findings score {go_score} vs py {len(py_set)} score {py_score}")
+    if os.path.isfile(rust_bin) and py_set is not None:
+        rs_set, rs_score = findings([rust_bin])
+        check("rust/python parity on examples (severity + score)", rs_set == py_set and rs_score == py_score,
+              f"rust {len(rs_set) if rs_set else 0} findings score {rs_score} vs py {len(py_set)} score {py_score}")
 
     # 3. known scores
     def score(cmd, path):
@@ -185,6 +196,68 @@ def main():
         if os.path.isfile(rust_bin):
             check("dark-instrument fires on repo fixture (rust parity)",
                   "dark-instrument" in fixture_ids([rust_bin]) and score([rust_bin], fixture) == 5)
+
+    # 4d. parity-divergence probes: fixtures that used to disagree across
+    # implementations (centered-hero severity, nested-cards prerequisite,
+    # tag-scoped lookaheads) must now agree on finding identity + score.
+    # Python is canonical; the expected score pins its behaviour too.
+    def ident(cmd, path):
+        r = run(cmd + ["--json", path])
+        try:
+            data = json.loads(r.stdout)
+            return (data.get("score", -1),
+                    tuple(sorted((f["rule"], f["line"], f["severity"], f["snippet"])
+                                 for res in data["results"] for f in res["findings"])))
+        except Exception:
+            return (-1, ("parse-error",))
+
+    def check_parity(name, path, want_score):
+        impls = [("python", ident(det, path))]
+        if os.path.isfile(binary):
+            impls.append(("go", ident([binary], path)))
+        if os.path.isfile(rust_bin):
+            impls.append(("rust", ident([rust_bin], path)))
+        vals = {v for _, v in impls}
+        ok = len(vals) == 1 and impls[0][1][0] == want_score
+        check(name, ok, "; ".join(f"{n} score {v[0]}" for n, v in impls))
+
+    with tempfile.TemporaryDirectory() as td:
+        # centered-hero file-level: advisory (weight 1) in every impl.
+        ch = os.path.join(td, "centered-hero.html")
+        open(ch, "w").write('<html><body><div class="text-center justify-center">'
+                            '<h1>Hi</h1></div></body></html>')
+        check_parity("parity: centered-hero file-level advisory + score 1", ch, 1)
+        # nested-cards: 8x "card" + nesting tag pair, but no two "card"
+        # hits on one line, so the (card...){2,} prerequisite fails and
+        # no implementation may fire.
+        nc_neg = os.path.join(td, "nested-cards-neg.html")
+        open(nc_neg, "w").write(
+            "<html><body>\n<div class=\"card\">\n<div class=\"card\">x</div>\n</div>\n"
+            "<p>card one</p>\n<p>card two</p>\n<p>card three</p>\n"
+            "<p>card four</p>\n<p>card five</p>\n<p>card six</p>\n</body></html>\n")
+        check_parity("parity: nested-cards silent without pair prerequisite", nc_neg, 0)
+        # Positive control: both card tags on one line, all three
+        # prerequisites hold, so every implementation must fire.
+        nc_pos = os.path.join(td, "nested-cards-pos.html")
+        open(nc_pos, "w").write(
+            "<html><body>\n<div class=\"card\"><div class=\"card\">x</div></div>\n"
+            "<p>card one</p>\n<p>card two</p>\n<p>card three</p>\n"
+            "<p>card four</p>\n<p>card five</p>\n<p>card six</p>\n</body></html>\n")
+        check_parity("parity: nested-cards fires with all prerequisites", nc_pos, 5)
+        # Lookaheads are tag-scoped (img) / after-declaration (font,
+        # outline) in Python: an attribute or keyword elsewhere on the
+        # same line must not suppress the finding.
+        la = os.path.join(td, "lookahead.html")
+        open(la, "w").write(
+            '<html><body><img src="a.png"> <div style="width:100px">x</div></body></html>\n'
+            "<style>/* brand */ .a{font-family:Inter,sans-serif}</style>\n"
+            "<style>:focus{color:red} .a{outline:none}</style>\n")
+        check_parity("parity: tag-scoped lookahead (img-no-alt/img-no-size/overused-font/outline-none)",
+                     la, 24)
+        la_alt = os.path.join(td, "lookahead-alt.html")
+        open(la_alt, "w").write(
+            '<html><body><img src="a.png"> <a href="/x" alt="pic">y</a></body></html>\n')
+        check_parity("parity: img-no-alt ignores alt on another element", la_alt, 13)
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:

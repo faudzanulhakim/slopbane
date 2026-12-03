@@ -9,7 +9,10 @@ Selftest proves parity on fixtures. This harness proves it on inputs
 nobody curated: seed files are mutated (slop snippets injected, lines
 dropped/duplicated, colors and fonts swapped) with a seeded RNG, then
 Python, Rust, Go and WASM detectors must agree on score and finding
-count for every mutant. Any disagreement saves the mutant for triage.
+identity (rule, line, severity, snippet) for every mutant. Comparing
+only (score, count) is not enough: two implementations can agree on
+score and count while disagreeing on which rule fired where. Any
+disagreement saves the mutant for triage.
 
 Usage: fuzz_parity.py [--n 50] [--seed 42] [--keep-dir dir]
 Exit 0 full parity, 2 mismatches found, 1 infra error. Stdlib only
@@ -73,9 +76,20 @@ def run_json(cmd, path):
 
 
 def norm(report):
-    f = report.get("findings")
-    count = f if isinstance(f, int) else len(f or [])
-    return report.get("score"), count
+    """Full finding identity: (score, sorted finding tuples).
+
+    Each finding is (basename, rule, line, severity, snippet). Two
+    implementations that agree on score and count but not on which rule
+    fired where (e.g. different severity for the same rule) must NOT
+    pass as equal.
+    """
+    found = []
+    for res in report.get("results", []) or []:
+        for f in res.get("findings", []) or []:
+            found.append((os.path.basename(res.get("path", "")),
+                          f.get("rule"), f.get("line"),
+                          f.get("severity"), f.get("snippet")))
+    return report.get("score"), tuple(sorted(found, key=str))
 
 
 def wasm_batch(files):
@@ -90,7 +104,7 @@ def wasm_batch(files):
         f'const sb = await loadSlopbane(readFileSync("{wasm}"));\n'
         'for (const f of process.argv.slice(2)) {\n'
         '  const r = sb.scan(f.split("/").pop(), readFileSync(f, "utf8"));\n'
-        '  console.log(JSON.stringify({file: f, score: r.score, findings: r.findings}));\n'
+        '  console.log(JSON.stringify({file: f, score: r.score, results: r.results}));\n'
         '}\n'
     )
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as tf:
@@ -101,7 +115,7 @@ def wasm_batch(files):
         out = {}
         for line in r.stdout.splitlines():
             d = json.loads(line)
-            out[d["file"]] = (d["score"], d["findings"] if isinstance(d["findings"], int) else len(d["findings"]))
+            out[d["file"]] = norm(d)
         return out
     finally:
         os.unlink(tf_path)
@@ -145,7 +159,11 @@ def main():
             results["wasm"] = wasm.get(p, "MISSING")
         if len(set(results.values())) > 1:
             mismatches += 1
-            print(f"MISMATCH {os.path.basename(p)}: {results}")
+            # Compact summary only: the full identity tuples are large,
+            # the saved mutant file carries the triage detail.
+            summary = {name: (v[0], len(v[1])) if isinstance(v, tuple) else v
+                       for name, v in results.items()}
+            print(f"MISMATCH {os.path.basename(p)}: {summary}")
     legs = "python/rust/go" + ("/wasm" if wasm is not None else " (wasm skipped: no node)")
     print(f"fuzz parity: {args.n} mutants x {legs}, seed {args.seed}: {mismatches} mismatch(es); mutants in {keep}")
     return 2 if mismatches else 0

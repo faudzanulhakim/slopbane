@@ -68,11 +68,32 @@ fn rx(p: &str) -> Regex {
     Regex::new(&format!("(?i){p}")).expect("bad regex")
 }
 
-fn has_img_no_attr(line: &str) -> bool {
-    if !line.to_lowercase().contains("<img") {
-        return false;
+fn img_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<img"))
+}
+
+fn img_tag_lacks_attr(line: &str, attr: &Regex) -> bool {
+    // Mirror Python's <img(?![^>]*\battr\s*=)[^>]*>: fire iff some <img>
+    // tag on the line closes without the attribute inside that tag.
+    // An attribute on another element on the same line does not count.
+    for m in img_rx().find_iter(line) {
+        let after = &line[m.end()..];
+        match after.find('>') {
+            Some(end) => {
+                if !attr.is_match(&after[..end]) {
+                    return true;
+                }
+            }
+            // Unterminated tag: Python needs the closing `>` too.
+            None => return false,
+        }
     }
-    !alt_rx().is_match(line)
+    false
+}
+
+fn has_img_no_attr(line: &str) -> bool {
+    img_tag_lacks_attr(line, &alt_rx())
 }
 
 fn video_segments(line: &str) -> Vec<&str> {
@@ -125,11 +146,16 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "pulsing-dot", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"animate-ping|pulsing-dot", message: "pulsing status dot decoration", check: None },
             Rule { id: "mono-costume", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"font-mono[^>]{0,80}(heading|title|h1|h2)|<h[12][^>]*font-mono", message: "monospace used as a technical costume on headings", check: None },
             Rule { id: "overused-font", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "default AI font stack with no brand reason in file", check: Some(|line: &str| {
-                if !font_rx().is_match(line) {
-                    return false;
+                // Mirror Python's negative lookahead (?!.*(fallback|brand)):
+                // "fallback"/"brand" only count AFTER the font name on the
+                // line, not before it. Try every font match, like re.search.
+                for m in font_rx().find_iter(line) {
+                    let rest = line[m.end()..].to_lowercase();
+                    if !rest.contains("fallback") && !rest.contains("brand") {
+                        return true;
+                    }
                 }
-                let low = line.to_lowercase();
-                !low.contains("fallback") && !low.contains("brand")
+                false
             }) },
             Rule { id: "tiny-text", category: "ui", severity: "quality", scopes: UI_EXT, pattern: r"font-size\s*:\s*(1[01]|[0-9])px|text-\[(1[01]|[0-9])px\]", message: "text under 12px", check: None },
             Rule { id: "wide-tracking-caps", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"letter-spacing\s*:\s*0\.[2-9]em|tracking-\[0\.[2-9]em\]", message: "extreme letter spacing on labels", check: None },
@@ -138,16 +164,18 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "clickable-div", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r"<(div|span)[^>]*onClick", message: "clickable div or span instead of a button or link", check: None },
             Rule { id: "img-no-alt", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "image without alt", check: Some(|line: &str| has_img_no_attr(line)) },
             Rule { id: "img-no-size", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "image without width, height or aspect ratio", check: Some(|line: &str| {
-                if !line.to_lowercase().contains("<img") {
-                    return false;
-                }
-                !img_size_rx().is_match(line)
+                img_tag_lacks_attr(line, &img_size_rx())
             }) },
             Rule { id: "outline-none", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "focus outline removed", check: Some(|line: &str| {
-                if !outline_rx().is_match(line) {
-                    return false;
+                // Mirror Python's (?!.*focus): "focus" only counts AFTER
+                // the outline declaration on the line, not before it.
+                for m in outline_rx().find_iter(line) {
+                    let rest = line[m.end()..].to_lowercase();
+                    if !rest.contains("focus") {
+                        return true;
+                    }
                 }
-                !line.to_lowercase().contains("focus")
+                false
             }) },
             Rule { id: "gray-on-color", category: "a11y", severity: "advisory", scopes: UI_EXT, pattern: r"text-(gray|slate|zinc)-[34]00[^>]{0,120}bg-(blue|purple|indigo|violet|pink|red|green)", message: "gray text on a colored surface", check: None },
             Rule { id: "tailwind-defaults", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "default Tailwind palette utilities dominate, no brand palette", check: None },
@@ -289,7 +317,11 @@ fn rule_regexes() -> &'static Vec<Option<Regex>> {
 }
 
 fn rule_by_id(id: &str) -> &'static Rule {
-    rules().iter().find(|r| r.id == id).expect("rule id")
+    // Last-wins, like Python's {r[0]: r for r in RULES} dict and Go's
+    // byID map: "centered-hero" is registered twice (quality line rule,
+    // advisory file-level rule) and the file-level add must resolve to
+    // the advisory entry (weight 1), not the quality entry (weight 3).
+    rules().iter().rev().find(|r| r.id == id).expect("rule id")
 }
 
 const GENERIC_WORDS: &[&str] = &[
@@ -492,6 +524,12 @@ fn card_rx() -> &'static Regex {
 fn nested_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"<\w+[^>]*card[^>]*>\s*<\w+[^>]*card"))
+}
+fn nested_pair_rx() -> &'static Regex {
+    // Case-sensitive, like Python's re.search(r"(card[^\n]{0,200}){2,}", text):
+    // two "card" hits on one line. Deliberately no (?i) here.
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(card[^\n]{0,200}){2,}").unwrap())
 }
 fn fade_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -759,7 +797,7 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
                 add(rule_by_id("identical-cards"), 1, &format!("class '{cls}' x{v}"), &mut findings);
             }
         }
-        if text.matches("card").count() >= 8 && nested_rx().is_match(&text) {
+        if nested_pair_rx().is_match(&text) && text.matches("card").count() >= 8 && nested_rx().is_match(&text) {
             add(rule_by_id("nested-cards"), 1, "card element directly inside a card element", &mut findings);
         }
         let fades = fade_rx().find_iter(&text).count();
