@@ -242,6 +242,7 @@ def analyze_tokens(texts):
         findings.append(f"font sprawl: {len(real_fonts)} families ({', '.join(sorted(real_fonts)[:5])})")
     font_names = " ".join(sorted(real_fonts)).lower()
     stock_pairs = [
+        ("ibm plex sans", "ibm plex mono"),
         ("archivo", "ibm plex mono"), ("space grotesk", "inter"),
         ("poppins", "inter"), ("plus jakarta sans", "inter"),
         ("playfair display", "inter"), ("montserrat", "open sans"),

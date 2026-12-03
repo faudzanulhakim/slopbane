@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 
 TOOLS = [
-    ("slopbane_detect", "Run the 87-rule slop detector on a project path. Returns findings and score.",
+    ("slopbane_detect", "Run the 148-rule slop detector on a project path. Returns findings and score.",
      {"path": {"type": "string", "description": "project directory or file"}}, ["path"],
      lambda a: [PY, os.path.join(HERE, "slopbane.py"), a["path"]]),
     ("slopbane_deep_scan", "Deep vibe scan (tokens/structure/copy/code + optional screenshot audit with centroid detection).",
@@ -40,7 +40,7 @@ TOOLS = [
     ("slopbane_design_check", "Design-rules lint: spacing scale, line-height, heading order, WCAG+APCA contrast pairs.",
      {"path": {"type": "string"}}, ["path"],
      lambda a: [PY, os.path.join(HERE, "design_check.py"), a["path"]]),
-    ("slopbane_direction_cards", "Render the same mini surface in four material families for a direction pick. Returns the HTML path.",
+    ("slopbane_direction_cards", "Render the same mini surface in seven material families for a direction pick. Returns the HTML path.",
      {"project": {"type": "string"}, "out": {"type": "string"}, "accent": {"type": "string"}}, ["project", "out"],
      lambda a: [PY, os.path.join(HERE, "direction_cards.py"), "--project", a["project"], "--out", a["out"]] + (["--accent", a["accent"]] if a.get("accent") else [])),
     ("slopbane_token_export", "Export DESIGN.md tokens to CSS vars, W3C JSON, Tailwind, and Figma variables.",
