@@ -153,6 +153,8 @@ RULES = [
      "stock AI font pairing shipped as the type system"),
     ("familiar-palette", "ui", "advisory", UI_EXT, None,
      "familiar stock palette combo (paper/ink/red or SaaS purple-blue gradient)"),
+    ("dark-instrument", "ui", "purpose", UI_EXT, None,
+     "stock dark dev-tool look: dark ground + mono everywhere + hairline panels + letterspaced caps + single amber accent"),
     # Copy
     ("em-dash", "copy", "hard", COPY_EXT,
      "—",
@@ -577,6 +579,7 @@ def scan_file(path):
         if "text-center" in low and "justify-center" in low and "<h1" in low:
             add(by_id["centered-hero"], 1, "text-center + justify-center + h1")
         stock_pairs = [
+            ("ibm plex sans", "ibm plex mono"),
             ("archivo", "ibm plex mono"), ("space grotesk", "inter"),
             ("poppins", "inter"), ("plus jakarta sans", "inter"),
             ("playfair display", "inter"), ("montserrat", "open sans"),
@@ -595,6 +598,28 @@ def scan_file(path):
             add(by_id["familiar-palette"], 1, "paper cream + ink black + single red: the stock anti-slop look")
         elif saas_grad:
             add(by_id["familiar-palette"], 1, "purple-to-blue gradient: the stock SaaS look")
+        # Dark instrument cluster: no single tell proves it, the cluster does.
+        # v1 trading dashboard passed the line rules yet read as a stock
+        # dark dev-tool terminal: dark ground + mono everywhere + hairline
+        # panels + letterspaced caps + one amber accent. Fire only when
+        # at least 4 of the 5 signals are present, so a deliberate dark
+        # instrument with its own identity does not trip it.
+        dark_signals = []
+        if any(h in low for h in ("#101418", "#0f1115", "#111418", "#101216", "#0d1117", "#0f1419", "#12161c", "#0d1216")):
+            dark_signals.append("dark ground")
+        mono_hits = len(re.findall(r"ibm plex mono|jetbrains mono|font-mono|monospace", low))
+        if mono_hits >= 4:
+            dark_signals.append(f"mono x{mono_hits}")
+        hairline_hits = len(re.findall(r"1px solid|border:\s*1px|border-width\s*:\s*1px", low))
+        if hairline_hits >= 3 and any(h in low for h in ("#232b33", "#1f2937", "#21262d", "#23272f", "#1e242e")):
+            dark_signals.append(f"hairline panels x{hairline_hits}")
+        caps_hits = len(re.findall(r"text-transform\s*:\s*uppercase", low)) + len(re.findall(r"letter-spacing\s*:\s*0\.0[4-9]em|letter-spacing\s*:\s*[1-9]px", low))
+        if caps_hits >= 3:
+            dark_signals.append(f"letterspaced caps x{caps_hits}")
+        if any(h in low for h in ("#f5a524", "#f59e0b", "#eab308", "#d97706", "#fbbf24")):
+            dark_signals.append("single amber accent")
+        if len(dark_signals) >= 4:
+            add(by_id["dark-instrument"], 1, f"stock dark dev-tool cluster ({len(dark_signals)}/5): {', '.join(dark_signals)}")
         tags = re.findall(r"</?([a-zA-Z][a-zA-Z0-9-]*)", text)
         if len(tags) > 40:
             divs = sum(1 for t in tags if t.lower() == "div")
