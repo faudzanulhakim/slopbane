@@ -156,7 +156,7 @@ RULES = [
     ("dark-instrument", "ui", "purpose", UI_EXT, None,
      "stock dark dev-tool look: dark ground + mono everywhere + hairline panels + letterspaced caps + single amber accent"),
     # Copy
-    ("em-dash", "copy", "hard", COPY_EXT,
+    ("em-dash", "copy", "advisory", COPY_EXT,
      "—",
      "em dash in copy"),
     ("buzzword", "copy", "purpose", COPY_EXT,
@@ -215,7 +215,7 @@ RULES = [
     ("mock-in-prod", "code", "purpose", CODE_EXT,
      r"\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcoded)\b",
      "mock or placeholder data wired as if real"),
-    ("patch-script", "code", "hard", {".py", ".js", ".ts"},
+    ("patch-script", "code", "quality", {".py", ".js", ".ts"},
      r"\.replace\(\s*['\"][^'\"]*['\"]\s*,\s*['\"]|str\.replace\(",
      "possible file or CSS patching by string replacement, verify intent"),
     ("duplicate-block", "code", "quality", CODE_EXT, None,
