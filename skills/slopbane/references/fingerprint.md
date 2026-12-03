@@ -75,6 +75,11 @@ fingerprint survives.
   acid-green highlight. Deep scan: familiar palette (wave 2).
   Banning wave 1 without giving a direction just moves the
   fingerprint; the palette must come from the product world.
+- The dark instrument kit: near-black ground (`#101418` family),
+  IBM Plex Mono on every number and label, identical hairline
+  panels, letterspaced all-caps headings, one amber accent.
+  No single leg proves it; the cluster does. Rule:
+  `dark-instrument`.
 
 ### Layout and components
 
@@ -86,6 +91,10 @@ fingerprint survives.
   shadow, cards nested in cards, identical icon-topped feature
   cards. Rules: `identical-cards`, `nested-cards`,
   `pill-everything`; deep scan card reflex + uniform panel grid.
+- The metronome panel grid: every panel the same flat box, the
+  same 1px hairline, the same radius, the same gap, with a large
+  empty void below the chart and no dominant element. Rule:
+  `dark-instrument`; deep scan uniform panel grid.
 - Gradient-letter testimonial avatars for people who do not
   exist. Rules: `gradient-avatar`, `placeholder-avatar`,
   `fake-proof`.

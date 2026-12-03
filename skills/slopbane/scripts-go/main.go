@@ -122,6 +122,7 @@ var rules = []*Rule{
 	{"centered-hero", "ui", "advisory", uiExt, "", "centered hero with centered buttons, the default generated hero", nil, nil},
 	{"stock-font-pair", "ui", "advisory", uiExt, "", "stock AI font pairing shipped as the type system", nil, nil},
 	{"familiar-palette", "ui", "advisory", uiExt, "", "familiar stock palette combo (paper/ink/red or SaaS purple-blue gradient)", nil, nil},
+	{"dark-instrument", "ui", "purpose", uiExt, "", "stock dark dev-tool look: dark ground + mono everywhere + hairline panels + letterspaced caps + single amber accent", nil, nil},
 	{"em-dash", "copy", "hard", copyExt, `—`, "em dash in copy", nil, nil},
 	{"buzzword", "copy", "purpose", copyExt, `\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b`, "marketing buzzword with no specific claim", nil, nil},
 	{"generic-cta", "copy", "purpose", copyExt, `>\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<`, "generic call to action", nil, nil},
@@ -489,6 +490,9 @@ var (
 	triadRx   = regexp.MustCompile(`\b\w+,\s+\w+,\s+and\s+\w+\b`)
 	saasGradPurpleRx = regexp.MustCompile(`gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)`)
 	saasGradBlueRx   = regexp.MustCompile(`gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)`)
+	darkMonoRx       = regexp.MustCompile(`ibm plex mono|jetbrains mono|font-mono|monospace`)
+	darkHairlineRx   = regexp.MustCompile(`1px solid|border:\s*1px|border-width\s*:\s*1px`)
+	darkCapsRx       = regexp.MustCompile(`text-transform\s*:\s*uppercase|letter-spacing\s*:\s*0\.0[4-9]em|letter-spacing\s*:\s*[1-9]px`)
 	inlineRx  = regexp.MustCompile(`style=\{\{`)
 	otpRx       = regexp.MustCompile(`(?i)<input[^>]*maxlength\s*=\s*["']1["']`)
 	keyframesRx = regexp.MustCompile(`(?i)@keyframes|animation\s*:`)
@@ -705,6 +709,7 @@ func scanFile(path string, data []byte) FileResult {
 			add(byID["centered-hero"], 1, "text-center + justify-center + h1")
 		}
 		stockPairs := [][2]string{
+			{"ibm plex sans", "ibm plex mono"},
 			{"archivo", "ibm plex mono"}, {"space grotesk", "inter"},
 			{"poppins", "inter"}, {"plus jakarta sans", "inter"},
 			{"playfair display", "inter"}, {"montserrat", "open sans"},
@@ -732,6 +737,34 @@ func scanFile(path string, data []byte) FileResult {
 			add(byID["familiar-palette"], 1, "paper cream + ink black + single red: the stock anti-slop look")
 		} else if saasGrad {
 			add(byID["familiar-palette"], 1, "purple-to-blue gradient: the stock SaaS look")
+		}
+		// Dark instrument cluster: no single tell proves it, the cluster does.
+		// v1 trading dashboard passed the line rules yet read as a stock
+		// dark dev-tool terminal: dark ground + mono everywhere + hairline
+		// panels + letterspaced caps + one amber accent. Fire only when
+		// at least 4 of the 5 signals are present, so a deliberate dark
+		// instrument with its own identity does not trip it.
+		var darkSignals []string
+		if containsAny([]string{"#101418", "#0f1115", "#111418", "#101216", "#0d1117", "#0f1419", "#12161c", "#0d1216"}) {
+			darkSignals = append(darkSignals, "dark ground")
+		}
+		monoHits := len(darkMonoRx.FindAllString(low, -1))
+		if monoHits >= 4 {
+			darkSignals = append(darkSignals, fmt.Sprintf("mono x%d", monoHits))
+		}
+		hairlineHits := len(darkHairlineRx.FindAllString(low, -1))
+		if hairlineHits >= 3 && containsAny([]string{"#232b33", "#1f2937", "#21262d", "#23272f", "#1e242e"}) {
+			darkSignals = append(darkSignals, fmt.Sprintf("hairline panels x%d", hairlineHits))
+		}
+		capsHits := len(darkCapsRx.FindAllString(low, -1))
+		if capsHits >= 3 {
+			darkSignals = append(darkSignals, fmt.Sprintf("letterspaced caps x%d", capsHits))
+		}
+		if containsAny([]string{"#f5a524", "#f59e0b", "#eab308", "#d97706", "#fbbf24"}) {
+			darkSignals = append(darkSignals, "single amber accent")
+		}
+		if len(darkSignals) >= 4 {
+			add(byID["dark-instrument"], 1, fmt.Sprintf("stock dark dev-tool cluster (%d/5): %s", len(darkSignals), strings.Join(darkSignals, ", ")))
 		}
 		tags := tagRx.FindAllStringSubmatch(text, -1)
 		if len(tags) > 40 {

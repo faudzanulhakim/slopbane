@@ -134,6 +134,58 @@ def main():
         check("deep_scan flags stock pairing + familiar palette",
               "stock font pairing" in r.stdout and "familiar palette" in r.stdout)
 
+    # 4c. dark-instrument 3-signal control probe: a deliberate dark page
+    # with only 3 of the 5 cluster signals (dark ground, mono, amber;
+    # no hairline panels, no letterspaced caps) must NOT fire the rule.
+    with tempfile.TemporaryDirectory() as td:
+        probe = os.path.join(td, "dark-3signal.html")
+        with open(probe, "w", encoding="utf-8") as fh:
+            fh.write("<style>body{background:#101418;color:#d7dee6;"
+                     "font-family:'IBM Plex Sans',sans-serif}"
+                     ".a{font-family:'IBM Plex Mono',monospace}"
+                     ".b{font-family:'IBM Plex Mono',monospace}"
+                     ".c{font-family:'IBM Plex Mono',monospace}"
+                     ".d{font-family:'IBM Plex Mono',monospace}"
+                     ".accent{color:#f5a524}</style><p>x</p>")
+
+        def dark_ids(cmd):
+            r = run(cmd + ["--json", probe])
+            try:
+                data = json.loads(r.stdout)
+                return {f["rule"] for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return {"parse-error"}
+
+        py_dark = dark_ids(det)
+        check("dark-instrument stays silent on 3-signal control (python)",
+              "dark-instrument" not in py_dark, ",".join(sorted(py_dark)))
+        if os.path.isfile(binary):
+            check("dark-instrument stays silent on 3-signal control (go parity)",
+                  "dark-instrument" not in dark_ids([binary]))
+        if os.path.isfile(rust_bin):
+            check("dark-instrument stays silent on 3-signal control (rust parity)",
+                  "dark-instrument" not in dark_ids([rust_bin]))
+        # Positive case: the repo fixture carries all 5 signals and must
+        # fire in every implementation, with the same score.
+        fixture = os.path.join(examples, "dark-instrument-sample.html")
+
+        def fixture_ids(cmd):
+            r = run(cmd + ["--json", fixture])
+            try:
+                data = json.loads(r.stdout)
+                return {f["rule"] for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return {"parse-error"}
+
+        check("dark-instrument fires on repo fixture (python)",
+              "dark-instrument" in fixture_ids(det) and score(det, fixture) == 5)
+        if os.path.isfile(binary):
+            check("dark-instrument fires on repo fixture (go parity)",
+                  "dark-instrument" in fixture_ids([binary]) and score([binary], fixture) == 5)
+        if os.path.isfile(rust_bin):
+            check("dark-instrument fires on repo fixture (rust parity)",
+                  "dark-instrument" in fixture_ids([rust_bin]) and score([rust_bin], fixture) == 5)
+
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:
         proj = os.path.join(td, "proj")

@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Fixture for the dark-instrument rule: the stock dark dev-tool look.
+     Modelled on the v1 trading dashboard (dark ground #101418, IBM Plex
+     Mono everywhere, 1px hairline panels, letterspaced caps, one amber
+     accent). All five signals present, so the detector must fire.
+     A deliberate dark instrument with its own identity (fewer than 4 of
+     the 5 signals) must NOT fire: see the 3-signal negative probe in
+     selftest.py. -->
+<html>
+<head><style>
+body{background:#101418;color:#d7dee6;font-family:'IBM Plex Mono',monospace}
+.panel{border:1px solid #232b33;background:#12161c;font-family:'IBM Plex Mono',monospace}
+.price{font-family:'IBM Plex Mono',monospace;color:#f5a524}
+.label{text-transform:uppercase;letter-spacing:0.08em;font-family:'IBM Plex Mono',monospace}
+.ticker{border:1px solid #232b33;font-family:'IBM Plex Mono',monospace}
+.ticker .label{text-transform:uppercase;letter-spacing:0.08em}
+.card{border:1px solid #232b33}
+.card .label{text-transform:uppercase;letter-spacing:0.08em}
+.note{border:1px solid #232b33;color:#7d8a99}
+</style></head>
+<body>
+<div class="panel"><span class="label">BTC / USD</span><span class="price">97412.50</span></div>
+<div class="ticker"><span class="label">ETH / USD</span><span class="price">3410.20</span></div>
+<div class="card"><span class="label">24H CHANGE</span><span class="price">+2.41%</span></div>
+<div class="note">Simulated feed, 3s tick.</div>
+</body>
+</html>

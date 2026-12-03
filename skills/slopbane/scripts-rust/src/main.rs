@@ -158,6 +158,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "centered-hero", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "centered hero with centered buttons, the default generated hero", check: None },
             Rule { id: "stock-font-pair", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "stock AI font pairing shipped as the type system", check: None },
             Rule { id: "familiar-palette", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "familiar stock palette combo (paper/ink/red or SaaS purple-blue gradient)", check: None },
+            Rule { id: "dark-instrument", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "stock dark dev-tool look: dark ground + mono everywhere + hairline panels + letterspaced caps + single amber accent", check: None },
             Rule { id: "em-dash", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: "—", message: "em dash in copy", check: None },
             Rule { id: "buzzword", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b", message: "marketing buzzword with no specific claim", check: None },
             Rule { id: "generic-cta", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r">\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<", message: "generic call to action", check: None },
@@ -576,6 +577,18 @@ fn saas_grad_blue_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)").unwrap())
 }
+fn dark_mono_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"ibm plex mono|jetbrains mono|font-mono|monospace").unwrap())
+}
+fn dark_hairline_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"1px solid|border:\s*1px|border-width\s*:\s*1px").unwrap())
+}
+fn dark_caps_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"text-transform\s*:\s*uppercase|letter-spacing\s*:\s*0\.0[4-9]em|letter-spacing\s*:\s*[1-9]px").unwrap())
+}
 fn inline_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"style=\{\{").unwrap())
@@ -837,7 +850,8 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         if low.contains("text-center") && low.contains("justify-center") && low.contains("<h1") {
             add(rule_by_id("centered-hero"), 1, "text-center + justify-center + h1", &mut findings);
         }
-        let stock_pairs: [(&str, &str); 8] = [
+        let stock_pairs: [(&str, &str); 9] = [
+            ("ibm plex sans", "ibm plex mono"),
             ("archivo", "ibm plex mono"),
             ("space grotesk", "inter"),
             ("poppins", "inter"),
@@ -862,6 +876,39 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             add(rule_by_id("familiar-palette"), 1, "paper cream + ink black + single red: the stock anti-slop look", &mut findings);
         } else if saas_grad {
             add(rule_by_id("familiar-palette"), 1, "purple-to-blue gradient: the stock SaaS look", &mut findings);
+        }
+        // Dark instrument cluster: no single tell proves it, the cluster does.
+        // v1 trading dashboard passed the line rules yet read as a stock
+        // dark dev-tool terminal: dark ground + mono everywhere + hairline
+        // panels + letterspaced caps + one amber accent. Fire only when
+        // at least 4 of the 5 signals are present, so a deliberate dark
+        // instrument with its own identity does not trip it.
+        let mut dark_signals: Vec<String> = Vec::new();
+        if contains_any(&["#101418", "#0f1115", "#111418", "#101216", "#0d1117", "#0f1419", "#12161c", "#0d1216"]) {
+            dark_signals.push("dark ground".to_string());
+        }
+        let mono_hits = dark_mono_rx().find_iter(&low).count();
+        if mono_hits >= 4 {
+            dark_signals.push(format!("mono x{mono_hits}"));
+        }
+        let hairline_hits = dark_hairline_rx().find_iter(&low).count();
+        if hairline_hits >= 3 && contains_any(&["#232b33", "#1f2937", "#21262d", "#23272f", "#1e242e"]) {
+            dark_signals.push(format!("hairline panels x{hairline_hits}"));
+        }
+        let caps_hits = dark_caps_rx().find_iter(&low).count();
+        if caps_hits >= 3 {
+            dark_signals.push(format!("letterspaced caps x{caps_hits}"));
+        }
+        if contains_any(&["#f5a524", "#f59e0b", "#eab308", "#d97706", "#fbbf24"]) {
+            dark_signals.push("single amber accent".to_string());
+        }
+        if dark_signals.len() >= 4 {
+            add(
+                rule_by_id("dark-instrument"),
+                1,
+                &format!("stock dark dev-tool cluster ({}/5): {}", dark_signals.len(), dark_signals.join(", ")),
+                &mut findings,
+            );
         }
         let tags: Vec<_> = tag_rx().captures_iter(&text).collect();
         if tags.len() > 40 {
