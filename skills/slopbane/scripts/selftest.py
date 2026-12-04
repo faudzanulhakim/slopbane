@@ -965,13 +965,14 @@ def main():
                     os.path.join(sg_proj, "index.html"))
         r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
         check("ship_gate counterweight fails a flat clean build",
-              "FAIL  zero-tell counterweight" in r.stdout, r.stdout[:200])
+              "FAIL  zero-tell counterweight" in r.stdout
+              and "evidence mass 0.00" in r.stdout, r.stdout[:200])
         shutil.copy(os.path.join(skill, "examples", "zero-tell-midband.html"),
                     os.path.join(sg_proj, "index.html"))
         r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
-        check("ship_gate counterweight fails inside the divergence band",
+        check("ship_gate counterweight passes midband (mass 1.00; derivative, not flat trap)",
               "PASS  divergence from slop corpus" in r.stdout
-              and "FAIL  zero-tell counterweight" in r.stdout, r.stdout[:200])
+              and "PASS  zero-tell counterweight" in r.stdout, r.stdout[:200])
         # Rendered-DOM gate is mandatory now: --skip-render needs a waiver.
         r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
         check("ship_gate rejects --skip-render without a waiver",
@@ -1544,6 +1545,106 @@ def main():
     r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
              os.path.join(examples, "clean-modern.html")])
     check("divergence passes clean-modern", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
+
+    # 13b. similarity() empty-set fix (2026-12-04): shared emptiness is
+    # not similarity. A minimal page (no hex, no fonts, no skeleton,
+    # all-default material) used to score 0.65 vs vibe-sample and 0.85
+    # vs another minimal page, purely from empty colour sets (Jaccard
+    # 1.0) and default material matching 5/5. After the fix those are
+    # 0.0, while exemplar self-similarity stays 1.0 (axes with no
+    # signal are excluded and the weights renormalize, not a flat 0.0
+    # for empty axes).
+    with tempfile.TemporaryDirectory() as td:
+        sim_env = dict(os.environ, HOME=td)
+        def run_home(cmd):
+            return subprocess.run(cmd, capture_output=True, text=True, env=sim_env)
+        minimal = ("<html><head><title>Minimal</title></head><body>"
+                   "<h1>Hello</h1><p>Some plain text, no styling at all.</p></body></html>")
+        min1 = os.path.join(td, "min1")
+        os.makedirs(min1)
+        open(os.path.join(min1, "index.html"), "w").write(minimal)
+        r = run_home([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+                      min1, "--json"])
+        div = json.loads(r.stdout) if r.returncode in (0, 2) else {}
+        check("similarity: minimal page has no free similarity to slop",
+              r.returncode == 0 and div.get("slop_similarity") == 0.0
+              and div.get("distance_from_slop") == 1.0, r.stdout[:160])
+        min2 = os.path.join(td, "min2")
+        os.makedirs(min2)
+        open(os.path.join(min2, "index.html"), "w").write(
+            "<html><head><title>Minimal Two</title></head><body>"
+            "<h1>Another page</h1><p>Different words, also unstyled.</p></body></html>")
+        run_home([sys.executable, os.path.join(skill, "scripts", "convergence.py"),
+                  "--register", min1])
+        r = run_home([sys.executable, os.path.join(skill, "scripts", "convergence.py"),
+                      "--check", min2])
+        check("similarity: two minimal pages do not converge",
+              r.returncode == 0 and "0% similar" in r.stdout, r.stdout[:160])
+        r = run_home([sys.executable, "-c",
+                      "import sys; sys.path.insert(0, %r); "
+                      "from convergence import fingerprint, similarity, _jac; "
+                      "assert _jac([], []) is None; "
+                      "assert similarity(fingerprint(%r), fingerprint(%r)) == 1.0; "
+                      "assert similarity(fingerprint(%r), fingerprint(%r)) == 0.0; "
+                      "print('similarity unit checks ok')"
+                      % (os.path.join(skill, "scripts"),
+                         os.path.join(examples, "vibe-sample.html"),
+                         os.path.join(examples, "vibe-sample.html"),
+                         os.path.join(min1, "index.html"),
+                         os.path.join(min2, "index.html"))])
+        check("similarity: empty sets are no-signal, self-similarity stays 1.0",
+              r.returncode == 0 and "similarity unit checks ok" in r.stdout,
+              (r.stdout + r.stderr)[:160])
+        r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+                 os.path.join(examples, "vibe-sample.html")])
+        check("similarity: divergence still fails the sparse exemplar itself",
+              r.returncode == 2 and "FAIL" in r.stdout, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+                 os.path.join(examples, "saas-2026-sample.html"), "--json"])
+        div = json.loads(r.stdout) if r.returncode in (0, 2) else {}
+        check("similarity: saas-2026 still passes divergence at 0.40 (bar 0.5)",
+              r.returncode == 0 and div.get("slop_similarity") == 0.4, r.stdout[:160])
+        run_home([sys.executable, os.path.join(skill, "scripts", "convergence.py"),
+                  "--register", os.path.join(examples, "vibe-fixed.html")])
+        r = run_home([sys.executable, os.path.join(skill, "scripts", "convergence.py"),
+                      "--check", os.path.join(examples, "zero-tell-midband.html")])
+        check("similarity: convergence bar 0.7 still catches a derived pair",
+              r.returncode == 2 and "75% similar" in r.stdout, r.stdout[:160])
+
+    # 13c. evidence-mass counterweight (2026-12-04, branch B): the
+    # re-based counterweight demands observable identity of its own,
+    # not just distance from slop. Mass is intrinsic to the build
+    # (palette / fonts / skeleton / observed material traits); the
+    # 0.50 bar sits inside the measured gap (trap 0.00, clean builds
+    # >= 0.70, render-only-slop 0.55) and is a judgment call, not a
+    # calibration - see ship_gate.py step 5b1.
+    mass_cases = [
+        ("tidiness-messy.html", 0.0, []),
+        ("clean-sample.html", 0.7, ["colors", "fonts", "skeleton"]),
+        ("clean-modern.html", 1.0, ["colors", "fonts", "skeleton", "material"]),
+        ("zero-tell-midband.html", 1.0, ["colors", "fonts", "skeleton", "material"]),
+        ("render-only-slop.html", 0.55, ["colors", "fonts"]),
+    ]
+    mass_ok = True
+    mass_detail = ""
+    for fname, want_mass, want_axes in mass_cases:
+        r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+                 os.path.join(examples, fname), "--json"])
+        try:
+            div = json.loads(r.stdout)
+        except Exception:
+            div = {}
+        got_mass = div.get("evidence_mass")
+        got_axes = div.get("evidence_axes")
+        if got_mass != want_mass or got_axes != want_axes:
+            mass_ok = False
+            mass_detail += f"{fname}: mass {got_mass} axes {got_axes}, want {want_mass} {want_axes}; "
+    check("evidence mass: trap 0.00, clean builds >= 0.70, render-only-slop 0.55",
+          mass_ok, mass_detail or "all five masses and axes as measured")
+    r = run([sys.executable, os.path.join(skill, "scripts", "divergence.py"),
+             os.path.join(examples, "tidiness-messy.html")])
+    check("divergence report prints evidence mass",
+          r.returncode == 0 and "evidence mass 0.00 (axes: none)" in r.stdout, r.stdout[:160])
 
     with tempfile.TemporaryDirectory() as td:
         dc = os.path.join(td, "dc.html")

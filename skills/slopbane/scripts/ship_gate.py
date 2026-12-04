@@ -478,6 +478,7 @@ def main():
         div = json.loads(r.stdout)
         dist = div.get("distance_from_slop")
     except Exception:
+        div = {}
         dist = None
     step("divergence from slop corpus", r.returncode == 0,
          f"distance from slop {dist:.2f}" if dist is not None
@@ -489,17 +490,40 @@ def main():
     # 5b1. zero-tell counterweight: a clean detector score is not proof
     # of direction. A build that reaches score ~0 by stripping
     # everything is a flat page, not a design - so when the score is
-    # very low the build must stand clearly apart from the slop
-    # corpus, not just clear the plain divergence bar. The bar (0.60)
-    # is calibrated on this repo: clean zero-score fixtures measure
-    # 0.67-0.76, the flat/tidy traps 0.35, and the plain divergence
-    # bar is 0.50.
+    # very low the build must carry observable identity of its own.
+    # Since 2026-12-04 (similarity fix) shared emptiness is no longer
+    # similarity, distance from slop alone cannot catch a flat trap:
+    # tidiness-messy measures distance 1.00 and zero-tell-midband
+    # 0.78, both inside/above the clean range 0.70-1.00 - the old
+    # distance-only bar (0.60, calibrated 2026-12-03: clean 0.67-0.76,
+    # traps 0.35) was using the bug as its signal. The counterweight
+    # now has two legs: distance from slop >= 0.60 (guards against
+    # near-slop builds) AND evidence mass >= 0.50, the sum of axis
+    # weights on which the build itself carries observable signal
+    # (palette, fonts, skeleton, observed material traits; see
+    # evidence_mass() in convergence.py - intrinsic, not vs an
+    # exemplar, or the exemplar side would supply the signal).
+    # Measured 2026-12-04: tidiness-messy mass 0.00 vs clean builds
+    # >= 0.70 (clean-sample 0.70, clean-modern 1.00, vibe-fixed 1.00,
+    # dark-instrument 0.85, midband 1.00, saas-2026 1.00) and
+    # render-only-slop 0.55. The 0.50 bar sits inside the gap
+    # (0.00-0.55) and is NOT calibrated - no fixture falls between
+    # 0.00 and 0.55, so its exact position is a judgment call, not a
+    # measurement.
     det_score = locals().get("score")
     if dist is None or det_score is None:
         skip("zero-tell counterweight (no divergence data or no detector score)")
     elif det_score <= 5:
-        step("zero-tell counterweight (clean score needs divergence)", dist >= 0.6,
-             f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60)")
+        mass = div.get("evidence_mass")
+        axes = div.get("evidence_axes") or []
+        if mass is None:
+            skip("zero-tell counterweight (no evidence-mass data)")
+        else:
+            ok = dist >= 0.6 and mass >= 0.5
+            step("zero-tell counterweight (clean score needs divergence)",
+                 ok,
+                 f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60), "
+                 f"evidence mass {mass:.2f} (min 0.50; axes: {', '.join(axes) or 'none'})")
     else:
         print("  SKIP  zero-tell counterweight (detector score above 5)")
 

@@ -109,18 +109,95 @@ def fingerprint(project):
 
 
 def similarity(a, b):
-    def jac(x, y):
-        x, y = set(x), set(y)
-        if not x and not y:
-            return 1.0
-        return len(x & y) / max(1, len(x | y))
-    c = jac(a["colors"], b["colors"])
-    f = jac(a["fonts"], b["fonts"])
-    s = 1.0 if a["skeleton"] == b["skeleton"] and a["skeleton"] else 0.0
-    ma, mb = a.get("material") or {}, b.get("material") or {}
-    keys = ["shadow", "radius", "mono_labels", "dashed_separators", "border_density"]
-    m = (sum(1 for k in keys if ma.get(k) == mb.get(k) and k in ma) / len(keys)) if ma and mb else 0.0
-    return round(0.35 * c + 0.2 * f + 0.15 * s + 0.3 * m, 3)
+    return _composite(axis_similarities(a, b))
+
+
+# Similarity fix, 2026-12-04: empty sets and default values are
+# not evidence of sameness.
+# Jaccard of two empty sets is undefined (0/0), not 1.0: two pages that
+# both lack a palette are not "identical in palette", they are
+# incomparable on palette. Likewise a material default ("none", False,
+# "low") is the absence of a trait, not a trait two pages share: a
+# minimal page used to score ~0.65 similarity "for free" against
+# vibe-sample (empty colours 0.35 + default material 0.30) and 0.85
+# against another minimal page, purely from shared emptiness. Axes
+# with no signal on either side are excluded from the weighted mean
+# and the weights renormalize, so sim(x, x) is still 1.0 whenever x
+# has any observable identity; a pair with no signal on any axis
+# scores 0.0 (nothing observable in common).
+MATERIAL_DEFAULTS = {"shadow": "none", "radius": "none",
+                     "mono_labels": False, "dashed_separators": False,
+                     "border_density": "low"}
+AXIS_WEIGHTS = {"colors": 0.35, "fonts": 0.2, "skeleton": 0.15, "material": 0.3}
+
+
+def _jac(x, y):
+    x, y = set(x), set(y)
+    if not x and not y:
+        return None
+    return len(x & y) / max(1, len(x | y))
+
+
+def _material_observed(material):
+    m = material or {}
+    return {(k, m[k]) for k in MATERIAL_DEFAULTS
+            if k in m and m[k] != MATERIAL_DEFAULTS[k]}
+
+
+def _material_sim(ma, mb):
+    a, b = _material_observed(ma), _material_observed(mb)
+    if not a and not b:
+        return None
+    return len(a & b) / max(1, len(a | b))
+
+
+def _skeleton_sim(a, b):
+    if not a and not b:
+        return None
+    return 1.0 if a == b else 0.0
+
+
+def axis_similarities(a, b):
+    """Per-axis similarity; None = the axis carries no signal on either side."""
+    return {
+        "colors": _jac(a["colors"], b["colors"]),
+        "fonts": _jac(a["fonts"], b["fonts"]),
+        "skeleton": _skeleton_sim(a["skeleton"], b["skeleton"]),
+        "material": _material_sim(a.get("material") or {}, b.get("material") or {}),
+    }
+
+
+def _composite(axes):
+    num = sum(AXIS_WEIGHTS[k] * v for k, v in axes.items() if v is not None)
+    den = sum(AXIS_WEIGHTS[k] for k, v in axes.items() if v is not None)
+    return round(num / den, 3) if den else 0.0
+
+
+def evidence_axes(fp):
+    """Axes on which this fingerprint itself carries observable signal.
+
+    Intrinsic to the build, not a comparison: an axis counts only when
+    the build itself has something observable on it (a palette, fonts,
+    a skeleton, an observed material trait). A flat page stripped of
+    everything has no axes at all - however similar it looks to a
+    minimal exemplar by shared emptiness. Note the asymmetry with
+    axis_similarities(): there an axis also counts when only the other
+    side has signal (a 0.0 measurement is real evidence of difference),
+    so pairwise mass cannot catch a flat trap - the exemplar side
+    supplies the signal. Identity evidence must be intrinsic.
+    """
+    return {
+        "colors": bool(fp["colors"]),
+        "fonts": bool(fp["fonts"]),
+        "skeleton": bool(fp["skeleton"]),
+        "material": bool(_material_observed(fp.get("material") or {})),
+    }
+
+
+def evidence_mass(fp):
+    """Sum of axis weights the build itself signals on (0.0-1.0)."""
+    axes = evidence_axes(fp)
+    return round(sum(AXIS_WEIGHTS[k] for k, v in axes.items() if v), 3)
 
 
 def load():
@@ -160,7 +237,11 @@ def main():
         if it["project"] == fp["project"]:
             continue
         s = similarity(fp, it)
-        if s > worst[0]:
+        # 0.0 is a real similarity now (empty fingerprints share nothing
+        # observable), so the first compared project must be recorded
+        # even at 0.0; otherwise the check misleadingly reports "no
+        # other registered projects" after actually comparing.
+        if worst[1] is None or s > worst[0]:
             worst = (s, it)
     if args.register:
         items = [i for i in items if i["project"] != fp["project"]] + [fp]

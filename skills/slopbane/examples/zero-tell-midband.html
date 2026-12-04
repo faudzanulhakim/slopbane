@@ -1,8 +1,11 @@
 <!-- Regression fixture for the ship-gate zero-tell counterweight
-     (ship_gate.py step 5b1). Detector score 1, distance from slop 0.54:
-     it passes the plain divergence bar (0.50) but must fail the
-     counterweight bar (0.60). Do not "fix" it into a divergent page;
-     that would defeat the probe. -->
+     (ship_gate.py step 5b1). Detector score 1, distance from slop 0.78,
+     evidence mass 1.00: it passes the plain divergence bar (0.50) and
+     the re-based counterweight (2026-12-04, branch B) - it is a genuine
+     derivative of vibe-fixed (convergence 0.75 vs vibe-fixed), not a
+     flat trap, so the counterweight no longer catches it; the flat-trap
+     probe is tidiness-messy (mass 0.00). Do not "fix" it into a
+     divergent page; that would defeat the probe. -->
 <!doctype html>
 <!-- vibe-fixed.html: the zero-loop output for vibe-sample.html. Same fictional
      product, rebuilt per references/fixes.md. All names, numbers and quotes

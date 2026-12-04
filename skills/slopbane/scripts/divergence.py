@@ -23,7 +23,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from convergence import fingerprint, similarity, load as load_registry
+from convergence import (fingerprint, similarity, load as load_registry,
+                         evidence_mass, evidence_axes)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = os.path.join(HERE, "..", "examples")
@@ -40,20 +41,15 @@ def exemplar_paths():
 
 
 def axes(a, b):
-    def jac(x, y):
-        x, y = set(x), set(y)
-        if not x and not y:
-            return 1.0
-        return round(len(x & y) / max(1, len(x | y)), 3)
-    ma, mb = a.get("material") or {}, b.get("material") or {}
-    keys = ["shadow", "radius", "mono_labels", "dashed_separators", "border_density"]
-    m = round(sum(1 for k in keys if ma.get(k) == mb.get(k) and k in ma) / len(keys), 3) if ma and mb else 0.0
-    return {
-        "colors": jac(a["colors"], b["colors"]),
-        "fonts": jac(a["fonts"], b["fonts"]),
-        "skeleton": 1.0 if a["skeleton"] == b["skeleton"] and a["skeleton"] else 0.0,
-        "material": m,
-    }
+    # Same per-axis values similarity() composites; None = no signal on
+    # either side (empty sets / all-default material). Shared with
+    # convergence.py so the report can never drift from the gate.
+    from convergence import axis_similarities
+    return axis_similarities(a, b)
+
+
+def _fmt_axis(v):
+    return f"{v:.2f}" if v is not None else "n/a"
 
 
 def main():
@@ -85,6 +81,12 @@ def main():
         "slop_similarity": slop_sim,
         "distance_from_slop": round(1 - slop_sim, 3),
         "axes_vs_slop": axes(fp, nearest_slop[1]),
+        # Evidence mass is intrinsic to the build (palette / fonts /
+        # skeleton / observed material traits), not a comparison: the
+        # ship-gate counterweight uses it to tell a real design from
+        # a flat page stripped of everything.
+        "evidence_mass": evidence_mass(fp),
+        "evidence_axes": [k for k, v in evidence_axes(fp).items() if v],
         "nearest_registered": nearest_prev,
         "pass": slop_sim <= 0.5,
     }
@@ -95,14 +97,18 @@ def main():
         print(f"{verdict}: distance from slop {report['distance_from_slop']:.2f} "
               f"(nearest exemplar {nearest_slop[0]}, similarity {slop_sim:.2f})")
         ax = report["axes_vs_slop"]
-        print(f"  axes vs slop: colors {ax['colors']:.2f}, fonts {ax['fonts']:.2f}, "
-              f"skeleton {ax['skeleton']:.2f}, material {ax['material']:.2f}")
+        print(f"  axes vs slop: colors {_fmt_axis(ax['colors'])}, fonts {_fmt_axis(ax['fonts'])}, "
+              f"skeleton {_fmt_axis(ax['skeleton'])}, material {_fmt_axis(ax['material'])}")
+        print(f"  evidence mass {report['evidence_mass']:.2f} "
+              f"(axes: {', '.join(report['evidence_axes']) or 'none'})")
         if nearest_prev:
             print(f"  nearest registered project: {nearest_prev['project']} "
                   f"(similarity {nearest_prev['similarity']:.2f})")
         if not report["pass"]:
-            worst = max(ax, key=ax.get)
-            print(f"  closest axis is {worst}; change that first - a new palette on the same skeleton is still the template")
+            scored = {k: v for k, v in ax.items() if v is not None}
+            worst = max(scored, key=scored.get) if scored else None
+            if worst:
+                print(f"  closest axis is {worst}; change that first - a new palette on the same skeleton is still the template")
     return 0 if report["pass"] else 2
 
 
