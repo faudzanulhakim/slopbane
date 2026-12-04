@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northwind Roasters: Single-origin coffee</title>
+<meta name="description" content="Small-batch single-origin coffee, roasted every Tuesday in Portland.">
+<meta property="og:image" content="og.png">
+<style>
+  body { font-family: Georgia, serif; margin: 0; color: #1c1a17; background: #faf7f2; }
+  header { padding: 48px; border-bottom: 1px solid #1c1a17; }
+  h1 { font-size: 44px; margin: 0; letter-spacing: -0.02em; }
+  header p { margin: 8px 0 0; font-size: 18px; }
+  main { padding: 48px; max-width: 720px; }
+  h2 { font-size: 28px; }
+  p { font-size: 17px; line-height: 1.6; }
+  button { font: inherit; padding: 12px 24px; background: #1c1a17; color: #faf7f2; border: 0; cursor: pointer; transition: background .2s; }
+  button:hover { background: #3d3831; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><ellipse cx="24" cy="24" rx="16" ry="20" fill="none" stroke="#1c1a17" stroke-width="2"/><path d="M24 6 Q 14 24 24 42" fill="none" stroke="#1c1a17" stroke-width="2"/></svg>
+  <h1>Northwind Roasters</h1>
+  <p>Single-origin coffee, roasted in small batches every Tuesday.</p>
+</header>
+<main>
+  <h2>Current roast: Yirgacheffe Adame Gorbota</h2>
+  <p>Washed Ethiopian coffee from the Gorbota station. Apricot and bergamot
+  over a black-tea body; best brewed as a pour-over at 94 degrees.</p>
+  <p>Two kilos left of this lot. The next harvest lands in March.</p>
+  <button>Order this roast for 32 dollars</button>
+</main>
+<script>
+  // The extra sections below are injected at runtime from an encoded
+  // payload (a third-party widget in the real world). Nothing about
+  // them exists in this file's markup: a source-only scan cannot see
+  // them, only the rendered DOM can.
+  var payload = "PGRpdiBzdHlsZT0iYmFja2dyb3VuZDpsaW5lYXItZ3JhZGllbnQoMTM1ZGVnLCM3YzNhZWQsI2VjNDg5OSk7cGFkZGluZzo2NHB4O3RleHQtYWxpZ246Y2VudGVyO2NvbG9yOiNmZmYiPjxoMj5XZWxjb21lIHRvIHRoZSBmdXR1cmUgb2YgY29mZmVlPC9oMj48cD5Mb3JlbSBpcHN1bSBkb2xvciBzaXQgYW1ldCwgY29uc2VjdGV0dXIgYWRpcGlzY2luZyBlbGl0LCBzZWQgZG8gZWl1c21vZCB0ZW1wb3IgaW5jaWRpZHVudCB1dCBsYWJvcmUgZXQgZG9sb3JlIG1hZ25hIGFsaXF1YS48L3A+PC9kaXY+PHNlY3Rpb24+PGgyPlRydXN0ZWQgYnkgMTAsMDAwKyBjb21wYW5pZXM8L2gyPjxwPkpvaG4gRG9lLCBDRU8gb2YgQWNtZSBDb3JwLCBzYXlzIHRoaXMgaXMgdGhlIGJlc3QgY29mZmVlIGhlIGhhcyBldmVyIHRhc3RlZC4gSmFuZSBTbWl0aCBhZ3JlZXMuPC9wPjwvc2VjdGlvbj4=";
+  document.addEventListener("DOMContentLoaded", function () {
+    document.body.insertAdjacentHTML("beforeend", atob(payload));
+  });
+</script>
+</body>
+</html>

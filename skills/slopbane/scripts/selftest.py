@@ -730,12 +730,12 @@ def main():
         os.makedirs(sg_proj, exist_ok=True)
         shutil.copy(os.path.join(skill, "examples", "slop-sample.html"),
                     os.path.join(sg_proj, "index.html"))
-        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
         check("ship_gate blocks a slop build",
               r.returncode == 2 and "SHIP GATE FAIL" in r.stdout, r.stdout[:120])
         shutil.copy(os.path.join(skill, "examples", "clean-modern.html"),
                     os.path.join(sg_proj, "index.html"))
-        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
         check("ship_gate passes detector+deep on clean example",
               "PASS  detector" in r.stdout and "PASS  deep_scan" in r.stdout, r.stdout[:160])
         check("ship_gate runs data realism + taste steps",
@@ -744,15 +744,47 @@ def main():
               "PASS  zero-tell counterweight" in r.stdout, r.stdout[:200])
         shutil.copy(os.path.join(skill, "examples", "tidiness-messy.html"),
                     os.path.join(sg_proj, "index.html"))
-        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
         check("ship_gate counterweight fails a flat clean build",
               "FAIL  zero-tell counterweight" in r.stdout, r.stdout[:200])
         shutil.copy(os.path.join(skill, "examples", "zero-tell-midband.html"),
                     os.path.join(sg_proj, "index.html"))
-        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
         check("ship_gate counterweight fails inside the divergence band",
               "PASS  divergence from slop corpus" in r.stdout
               and "FAIL  zero-tell counterweight" in r.stdout, r.stdout[:200])
+        # Rendered-DOM gate is mandatory now: --skip-render needs a waiver.
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj, "--skip-render"])
+        check("ship_gate rejects --skip-render without a waiver",
+              r.returncode == 2 and "--render-waiver" in r.stdout, r.stdout[:120])
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj,
+                 "--skip-render", "--render-waiver", "selftest probe"])
+        check("ship_gate records a render waiver instead of failing silently",
+              "render waived: selftest probe" in r.stdout
+              and "SKIP  rendered DOM check (waived: selftest probe)" in r.stdout, r.stdout[:200])
+        # A build clean on disk that injects slop at runtime must fail on
+        # the rendered DOM while the source detector still passes.
+        shutil.copy(os.path.join(skill, "examples", "render-only-slop.html"),
+                    os.path.join(sg_proj, "index.html"))
+        r = run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj])
+        check("ship_gate rendered-DOM gate catches render-only slop",
+              "PASS  detector" in r.stdout
+              and "FAIL  rendered DOM (detector on render)" in r.stdout
+              and "render-only: " in r.stdout
+              and "lorem" in r.stdout, r.stdout[:300])
+        # Without a browser the gate must fail explicitly, never pass a
+        # build it never rendered.
+        no_browser_env = dict(os.environ)
+        no_browser_env["HOME"] = os.path.join(td, "empty-home")
+        os.makedirs(no_browser_env["HOME"], exist_ok=True)
+        no_browser_env["PATH"] = os.path.join(td, "empty-path")
+        os.makedirs(no_browser_env["PATH"], exist_ok=True)
+        no_browser_env.pop("CHROME_BIN", None)
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "ship_gate.py"), sg_proj],
+                           capture_output=True, text=True, env=no_browser_env)
+        check("ship_gate fails explicitly with no browser",
+              r.returncode == 2 and "no headless browser found" in r.stdout
+              and "SHIP GATE PASS" not in r.stdout, r.stdout[:300])
         r = run([sys.executable, os.path.join(skill, "scripts", "slopbane.py"),
                  os.path.join(skill, "examples", "modern-popular.html"), "--score-only"])
         check("modern-popular example scores <= 10", r.stdout.strip().isdigit() and int(r.stdout.strip()) <= 10, r.stdout[:40])
@@ -1095,14 +1127,23 @@ def main():
         check("catalog strict still answers real kinds", r.returncode == 0 and "candidates" in r.stdout, r.stdout[:80])
 
         # render_check needs a real Chromium; skip silently without one.
+        # (The Playwright cache counts: that is where this VM's browser
+        # lives, and the old search only looked at CHROME_BIN and
+        # ~/workspace/tools/browsers, so the render probes never ran here.)
         chrome = os.environ.get("CHROME_BIN") or ""
         if not chrome:
-            for cand in (os.path.expanduser("~/workspace/tools/browsers"),):
+            for cand in (os.path.expanduser("~/workspace/tools/browsers"),
+                         os.path.expanduser("~/.cache/ms-playwright"),
+                         os.path.expanduser("~/.cache/puppeteer")):
                 if os.path.isdir(cand):
                     for root, _d, names in os.walk(cand):
                         if "chrome-headless-shell" in names:
                             chrome = os.path.join(root, "chrome-headless-shell")
                             break
+                        if "chrome" in names:
+                            chrome = os.path.join(root, "chrome")
+                    if chrome:
+                        break
         node = shutil.which("node")
         if chrome and node:
             env = dict(os.environ, CHROME_BIN=chrome)
@@ -1124,6 +1165,22 @@ def main():
                                 os.path.join(skill, "examples", "clean-modern.html"), "--widths", "1440"],
                                capture_output=True, text=True, timeout=120, env=env)
             check("tidiness_check passes clean example", r.returncode == 0, r.stdout[:100])
+            dumped = os.path.join(td, "rendered.html")
+            styles = os.path.join(td, "rendered-styles.txt")
+            r = subprocess.run([node, os.path.join(skill, "scripts", "render_dump.mjs"),
+                                os.path.join(skill, "examples", "render-only-slop.html"),
+                                "--out", dumped, "--styles-out", styles],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("render_dump captures JS-injected DOM + computed styles",
+                  r.returncode == 0 and os.path.isfile(dumped) and os.path.isfile(styles)
+                  and "Lorem ipsum" in open(dumped, encoding="utf-8", errors="replace").read()
+                  and "font-family:" in open(styles, encoding="utf-8", errors="replace").read(),
+                  r.stdout[:100])
+            r = subprocess.run([node, os.path.join(skill, "scripts", "grammar_check.mjs"),
+                                os.path.join(skill, "examples", "clean-modern.html")],
+                               capture_output=True, text=True, timeout=180, env=env)
+            check("grammar_check returns a verdict instead of crashing on the corpus",
+                  r.returncode in (0, 2) and "grammar" in r.stdout, r.stdout[:100])
 
     r = run([sys.executable, os.path.join(skill, "scripts", "repo_check.py"), skill])
     check("repo_check consistent on the skill itself", r.returncode == 0, r.stdout[:120])
