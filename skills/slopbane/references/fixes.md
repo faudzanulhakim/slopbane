@@ -13,7 +13,7 @@ A finding is not done when it is understood. It is done when the code changed or
 - **eyebrow-chip**: delete the pill above the headline or fold its text into the headline. A kicker earns its place only when it carries category information the headline cannot.
 - **numbered-sections**: remove decorative numbers, or make the numbers real (steps the reader must follow in order).
 - **hero-metric**: source the number in the file (a comment with the source, or the real data file), replace it with a verifiable fact, or delete the stat block.
-- **identical-cards**: vary the composition: different card sizes, one featured card, a list instead of a grid, or content-shaped layouts per item. If the items are truly peers, differentiate by content weight, not by stamping the same box.
+- **identical-cards**: vary the composition: different card sizes, one featured card, a list instead of a grid, or content-shaped layouts per item. If the items are truly peers, differentiate by content weight, not by stamping the same box. Repeated cards that carry distinct content per card (different text, images, or media) are one component rendered with different data, not identical cards, and are not flagged.
 - **nested-cards**: flatten. The inner card becomes a section with spacing and a divider, not another bordered box.
 - **sparkle-icon**: replace the generic glyph with an icon that depicts the actual feature, a small diagram, or no icon at all.
 - **emoji-icon**: replace emoji with a real icon from the project icon set, or with text. Emoji in product UI reads as placeholder.
@@ -90,7 +90,7 @@ A finding is not done when it is understood. It is done when the code changed or
 - **empty-label-comment**: delete the label, or replace it with the actual constraint the next reader needs.
 - **vague-todo**: write the task (what, where, done when) or delete the TODO. A TODO with no task is a shrug committed to the repo.
 - **console-log**: remove debug output, or route it through the project's logger at debug level.
-- **empty-catch**: handle the error (recover, report, or rethrow with context). An empty catch hides the exact failures the user will hit.
+- **empty-catch**: handle the error (recover, report, or rethrow with context). An empty catch hides the exact failures the user will hit. A deliberate-ignore `catch (_)` in shipped or feature-detection code is not flagged: it is the idiom for an expected, benign failure (for example probing `localStorage` or `navigator.platform`), not a swallowed error in authored code.
 - **any-type**: type the value properly. If the shape is genuinely unknown, use `unknown` and narrow it.
 - **generic-name**: rename from the domain (the invoice, the ledger entry, the retry budget). Generic names mean the code does not know what it is about.
 - **mock-in-prod**: wire the real data source, or gate the mock behind an explicit dev flag and label it in the report.

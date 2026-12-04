@@ -203,7 +203,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "empty-label-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#)\s*(Main logic|Core logic|Business logic|Helper function|Entry point|Error handling)\s*$", message: "empty label comment", check: None },
             Rule { id: "vague-todo", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(TODO|FIXME)\s*:?\s*(improve|fix|optimize|refactor|later|more)?\s*$", message: "vague TODO with no task", check: None },
             Rule { id: "console-log", category: "code", severity: "quality", scopes: CODE_EXT, pattern: r"console\.(log|debug)\(|print\(.*(debug|test|here)", message: "debug output left in code", check: None },
-            Rule { id: "empty-catch", category: "code", severity: "hard", scopes: CODE_EXT, pattern: r"catch\s*(\([^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$", message: "empty catch or except that swallows errors", check: None },
+            Rule { id: "empty-catch", category: "code", severity: "hard", scopes: CODE_EXT, pattern: r"catch\s*(\(\s*\)|\(\s*[^)_\s][^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$", message: "empty catch or except that swallows errors", check: None },
             Rule { id: "any-type", category: "code", severity: "quality", scopes: TS_EXT, pattern: r":\s*any\b|as any\b", message: "any type escape hatch", check: None },
             Rule { id: "generic-name", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: "", message: "generic identifiers (data, item, temp, helper, utils, manager) dominate", check: None },
             Rule { id: "mock-in-prod", category: "code", severity: "purpose", scopes: CODE_EXT, pattern: r"\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcoded)\b", message: "mock or placeholder data wired as if real", check: None },
@@ -521,6 +521,65 @@ fn card_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r#"class(Name)?\s*=\s*["']([^"']*(?:card|Card)[^"']*)["']"#).unwrap())
 }
+fn card_attr_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"(?i)(?:src|srcset|alt|aria-label)\s*=\s*["']([^"']*)["']"#).unwrap())
+}
+
+fn card_content_signature(text: &str, tag_start: usize) -> String {
+    // Content signature of one card element: its visible text plus the
+    // destinations of its media (src/srcset/alt/aria-label). Cards
+    // rendered from one component with different content get different
+    // signatures; cards that only differ in an icon name get the same
+    // one. The window is the element's own subtree (opening tag to its
+    // closing tag, capped at 4000 chars) so a neighbour card's content
+    // cannot leak into the signature.
+    const VOID_TAGS: [&str; 13] = ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"];
+    let rest = text.get(tag_start..).unwrap_or("");
+    let window: String = {
+        let tag = tag_rx().captures(rest)
+            .filter(|c| c.get(0).map(|m| m.start()) == Some(0))
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str().to_lowercase());
+        match tag {
+            Some(t) if VOID_TAGS.contains(&t.as_str()) => {
+                let gt = rest.find('>').map(|i| i + 1).unwrap_or(rest.len());
+                rest.get(..gt).unwrap_or(rest).to_string()
+            }
+            Some(t) => {
+                let gt = rest.find('>').map(|i| i + 1).unwrap_or(rest.len());
+                let close_re = Regex::new(&format!("(?i)</{}[\\s>]", t)).unwrap();
+                match close_re.find(&rest[gt..]) {
+                    Some(m) if m.start() <= 4000 => rest.get(..gt + m.end()).unwrap_or(rest).to_string(),
+                    _ => rest.chars().take(4000).collect(),
+                }
+            }
+            None => rest.chars().take(400).collect(),
+        }
+    };
+    let visible = strip_tag_rx().replace_all(&window, " ");
+    let visible = visible.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    let mut attrs: Vec<String> = card_attr_rx().captures_iter(&window)
+        .filter_map(|c| c.get(1))
+        .map(|m| m.as_str().trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    attrs.sort();
+    attrs.dedup();
+    format!("{} || {}", visible, attrs.join("|"))
+}
+
+fn distinct_card_content(text: &str, positions: &[usize]) -> bool {
+    // True when every occurrence of a repeated card class carries
+    // different content (a legitimate repeated component); False when
+    // at least two occurrences share one signature (copied cards).
+    let mut sigs: HashSet<String> = HashSet::new();
+    for &p in positions {
+        let tag_start = text[..p].rfind('<').unwrap_or(p);
+        sigs.insert(card_content_signature(text, tag_start));
+    }
+    sigs.len() == positions.len()
+}
 fn nested_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"<\w+[^>]*card[^>]*>\s*<\w+[^>]*card"))
@@ -782,9 +841,15 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         if pills >= 6 {
             add(rule_by_id("pill-everything"), 1, &format!("{pills} pill radius uses"), &mut findings);
         }
-        let mut counts: HashMap<String, usize> = HashMap::new();
+        let mut hits: Vec<(String, usize)> = Vec::new();
         for cap in card_rx().captures_iter(&text) {
-            *counts.entry(cap[2].to_string()).or_insert(0) += 1;
+            if let (Some(cls), Some(m)) = (cap.get(2), cap.get(0)) {
+                hits.push((cls.as_str().to_string(), m.start()));
+            }
+        }
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for (cls, _) in &hits {
+            *counts.entry(cls.clone()).or_insert(0) += 1;
         }
         let mut sorted: Vec<(String, usize)> = counts.into_iter().collect();
         sorted.sort_by(|a, b| b.1.cmp(&a.1));
@@ -793,6 +858,10 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
                 break;
             }
             if *v >= 4 {
+                let positions: Vec<usize> = hits.iter().filter(|(c, _)| c == k).map(|(_, p)| *p).collect();
+                if distinct_card_content(&text, &positions) {
+                    continue;
+                }
                 let cls = if k.len() > 60 { &k[..60] } else { k.as_str() };
                 add(rule_by_id("identical-cards"), 1, &format!("class '{cls}' x{v}"), &mut findings);
             }

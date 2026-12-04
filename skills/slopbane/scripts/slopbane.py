@@ -205,7 +205,7 @@ RULES = [
      r"console\.(log|debug)\(|print\(.*(debug|test|here)",
      "debug output left in code"),
     ("empty-catch", "code", "hard", CODE_EXT,
-     r"catch\s*(\([^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$",
+     r"catch\s*(\(\s*\)|\(\s*[^)_\s][^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$",
      "empty catch or except that swallows errors"),
     ("any-type", "code", "quality", {".ts", ".tsx"},
      r":\s*any\b|as any\b",
@@ -472,6 +472,55 @@ def disabled_rules(text):
     return out
 
 
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+             "link", "meta", "source", "track", "wbr"}
+
+
+def card_content_signature(text, tag_start):
+    """Content signature of one card element: its visible text plus the
+    destinations of its media (src/srcset/alt/aria-label). Cards rendered
+    from one component with different content (different image, logo,
+    title, description) get different signatures; cards that only differ
+    in an icon name get the same one. The window is the element's own
+    subtree (opening tag to its closing tag, capped at 4000 chars) so a
+    neighbour card's content cannot leak into the signature."""
+    rest = text[tag_start:]
+    m = re.match(r"<([A-Za-z][A-Za-z0-9]*)", rest[:32])
+    if not m:
+        window = rest[:400]
+    else:
+        tag = m.group(1).lower()
+        gt = rest.find(">")
+        if gt == -1:
+            window = rest[:400]
+        elif tag in VOID_TAGS:
+            window = rest[:gt + 1]
+        else:
+            close = re.search(r"</" + tag + r"[\s>]", rest[gt:], re.I)
+            if close and close.start() <= 4000:
+                window = rest[:gt + close.end()]
+            else:
+                window = rest[:4000]
+    visible = " ".join(re.sub(r"<[^>]+>", " ", window).split()).lower()
+    attrs = sorted({a.strip().lower() for a in
+                    re.findall(r"(?:src|srcset|alt|aria-label)\s*=\s*[\"']([^\"']*)[\"']",
+                               window, re.I) if a.strip()})
+    return visible + " || " + "|".join(attrs)
+
+
+def distinct_card_content(text, positions):
+    """True when every occurrence of a repeated card class carries
+    different content (a legitimate repeated component); False when at
+    least two occurrences share one signature (copied cards)."""
+    sigs = set()
+    for p in positions:
+        tag_start = text.rfind("<", 0, p)
+        if tag_start == -1:
+            tag_start = p
+        sigs.add(card_content_signature(text, tag_start))
+    return len(sigs) == len(positions)
+
+
 def scan_file(path):
     ext = os.path.splitext(path)[1].lower()
     try:
@@ -513,10 +562,14 @@ def scan_file(path):
         pills = len(re.findall(r"rounded-full|border-radius\s*:\s*(9999px|50%)", text))
         if pills >= 6:
             add(by_id["pill-everything"], 1, f"{pills} pill radius uses")
-        card_classes = re.findall(r'class(Name)?\s*=\s*["\']([^"\']*(?:card|Card)[^"\']*)["\']', text)
-        counts = Counter(c[1] for c in card_classes)
+        card_hits = [(m.group(2), m.start()) for m in re.finditer(
+            r'class(Name)?\s*=\s*["\']([^"\']*(?:card|Card)[^"\']*)["\']', text)]
+        counts = Counter(c for c, _ in card_hits)
         for cls, n in counts.most_common(3):
             if n >= 4:
+                positions = [p for c, p in card_hits if c == cls]
+                if distinct_card_content(text, positions):
+                    continue
                 add(by_id["identical-cards"], 1, f"class '{cls[:60]}' x{n}")
         if re.search(r"(card[^\n]{0,200}){2,}", text) and text.count("card") >= 8:
             # crude nesting signal, flagged once

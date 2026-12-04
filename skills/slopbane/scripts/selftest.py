@@ -10,6 +10,7 @@
 # slopbane-disable buzzword-comment: probe fixtures below contain a buzzword comment on purpose
 # slopbane-disable print-banner: probe fixtures below contain a print banner on purpose
 # slopbane-disable stub-implementation: probe fixtures below contain a stub on purpose
+# slopbane-disable empty-catch: probe fixtures below contain an authored empty catch on purpose
 """selftest.py - verify a slopbane install end to end (stdlib only).
 
 Checks: detector binary present and versioned, Go/Python finding parity on
@@ -258,6 +259,65 @@ def main():
         open(la_alt, "w").write(
             '<html><body><img src="a.png"> <a href="/x" alt="pic">y</a></body></html>\n')
         check_parity("parity: img-no-alt ignores alt on another element", la_alt, 13)
+
+    # 4e. FP-fix probes (benchmark 2026-12-04): empty-catch must stay
+    # silent on deliberate-ignore `catch (_)` (feature detection in
+    # shipped/built JS) but still fire on an authored empty catch with
+    # a named parameter; identical-cards must stay silent on repeated
+    # cards that carry distinct content, but still fire on copied cards.
+    with tempfile.TemporaryDirectory() as td:
+        # Authored empty catch: named param, still a swallow.
+        ec_pos = os.path.join(td, "catch-authored.html")
+        open(ec_pos, "w").write(
+            "<html><body><script>try{ risky() }catch(e){}</script></body></html>\n")
+        check_parity("parity: empty-catch fires on authored empty catch", ec_pos, 10)
+        # Deliberate-ignore catch: the tailwindcss.com theme script
+        # (feature detection over localStorage / navigator.platform).
+        ec_neg = os.path.join(td, "catch-feature-detect.html")
+        open(ec_neg, "w").write(
+            "<html><head><script>\n"
+            "    function _updateTheme(t){ document.documentElement.setAttribute('data-theme', t) }\n"
+            "    try {\n"
+            "      _updateTheme(localStorage.currentTheme)\n"
+            "    } catch (_) {}\n"
+            "\n"
+            "    try {\n"
+            "      if (/(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {\n"
+            "        document.documentElement.classList.add('os-macos')\n"
+            "      }\n"
+            "    } catch (_) {}\n"
+            "  </script></head><body><p>x</p></body></html>\n")
+        check_parity("parity: empty-catch silent on catch(_) feature detection", ec_neg, 0)
+        # Same code inside one minified line (tailwindcss.com line 49):
+        # the exemption is the deliberate-ignore idiom, not line length.
+        ec_min = os.path.join(td, "catch-minified.html")
+        open(ec_min, "w").write(
+            "<html><body><script>var _pad=\"" + "x" * 1400 + "\";"
+            " try{ _updateTheme(localStorage.currentTheme) }catch(_){} </script>"
+            "<p>x</p></body></html>\n")
+        check_parity("parity: empty-catch silent on minified catch(_)", ec_min, 0)
+        # Copied cards: same heading/text, only the icon differs.
+        ic_pos = os.path.join(td, "cards-identical.html")
+        open(ic_pos, "w").write(
+            "<html><body>\n"
+            "<div class=\"card\"><Sparkles size={20}/><h3>Feature</h3><p>Text</p></div>\n"
+            "<div class=\"card\"><Zap size={20}/><h3>Feature</h3><p>Text</p></div>\n"
+            "<div class=\"card\"><Rocket size={20}/><h3>Feature</h3><p>Text</p></div>\n"
+            "<div class=\"card\"><Bot size={20}/><h3>Feature</h3><p>Text</p></div>\n"
+            "</body></html>\n")
+        check_parity("parity: identical-cards fires on copied cards", ic_pos, 26)
+        # Distinct cards: one component rendered with different content
+        # (stripe.com case-study cards: distinct link, image, title,
+        # description each). identical-cards must stay silent here.
+        ic_neg = os.path.join(td, "cards-distinct.html")
+        open(ic_neg, "w").write(
+            "<html><body>\n"
+            "<a class=\"case-study-card\" href=\"/customers/lovable\"><div class=\"case-study-card__media\"><picture><img class=\"case-study-card__image\" src=\"https://images.stripeassets.com/lovable.png\" alt=\"\"></picture></div><div class=\"case-study-card__title\"><h3>Lovable grows into a vibe-coding juggernaut with Stripe</h3><p>Read Lovable's story</p></div></a>\n"
+            "<a class=\"case-study-card\" href=\"/customers/gamma\"><div class=\"case-study-card__media\"><picture><img class=\"case-study-card__image\" src=\"https://images.stripeassets.com/gamma.png\" alt=\"\"></picture></div><div class=\"case-study-card__title\"><h3>Gamma expands to $100M ARR and 70 million users with Stripe</h3><p>Read Gamma's story</p></div></a>\n"
+            "<a class=\"case-study-card\" href=\"/customers/runway\"><div class=\"case-study-card__media\"><picture><img class=\"case-study-card__image\" src=\"https://images.stripeassets.com/runway.png\" alt=\"\"></picture></div><div class=\"case-study-card__title\"><h3>Runway protects developer time with no-code solutions from Stripe</h3><p>Read Runway's story</p></div></a>\n"
+            "<a class=\"case-study-card\" href=\"/customers/ramp\"><div class=\"case-study-card__media\"><picture><img class=\"case-study-card__image\" src=\"https://images.stripeassets.com/ramp.png\" alt=\"\"></picture></div><div class=\"case-study-card__title\"><h3>Ramp scales finance automation for thousands of businesses</h3><p>Read Ramp's story</p></div></a>\n"
+            "</body></html>\n")
+        check_parity("parity: identical-cards silent on distinct-content cards", ic_neg, 17)
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:

@@ -161,7 +161,7 @@ var rules = []*Rule{
 	{"empty-label-comment", "code", "advisory", codeExt, `(//|#)\s*(Main logic|Core logic|Business logic|Helper function|Entry point|Error handling)\s*$`, "empty label comment", nil, nil},
 	{"vague-todo", "code", "advisory", codeExt, `(TODO|FIXME)\s*:?\s*(improve|fix|optimize|refactor|later|more)?\s*$`, "vague TODO with no task", nil, nil},
 	{"console-log", "code", "quality", codeExt, `console\.(log|debug)\(|print\(.*(debug|test|here)`, "debug output left in code", nil, nil},
-	{"empty-catch", "code", "hard", codeExt, `catch\s*(\([^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$`, "empty catch or except that swallows errors", nil, nil},
+	{"empty-catch", "code", "hard", codeExt, `catch\s*(\(\s*\)|\(\s*[^)_\s][^)]*\))?\s*\{\s*\}|except[^:]*:\s*(pass|\.\.\.)\s*$`, "empty catch or except that swallows errors", nil, nil},
 	{"any-type", "code", "quality", map[string]bool{".ts": true, ".tsx": true}, `:\s*any\b|as any\b`, "any type escape hatch", nil, nil},
 	{"generic-name", "code", "advisory", codeExt, "", "generic identifiers (data, item, temp, helper, utils, manager) dominate", nil, nil},
 	{"mock-in-prod", "code", "purpose", codeExt, `\b(mockData|fakeData|dummyData|sampleData|placeholderData|hardcoded)\b`, "mock or placeholder data wired as if real", nil, nil},
@@ -488,6 +488,9 @@ var (
 	blurRx    = regexp.MustCompile(`(?i)backdrop-(blur|filter)|backdrop-filter\s*:\s*blur`)
 	pillRx    = regexp.MustCompile(`rounded-full|border-radius\s*:\s*(9999px|50%)`)
 	cardRx    = regexp.MustCompile("class(Name)?\\s*=\\s*[\"']([^\"']*(?:card|Card)[^\"']*)[\"']")
+	cardAttrRx = regexp.MustCompile(`(?i)(?:src|srcset|alt|aria-label)\s*=\s*["']([^"']*)["']`)
+	cardTagRx  = regexp.MustCompile(`^</?([A-Za-z][A-Za-z0-9-]*)`)
+	voidTags   = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true, "input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true}
 	nestedRx  = regexp.MustCompile(`(?i)<\w+[^>]*card[^>]*>\s*<\w+[^>]*card`)
 	// Case-sensitive, like Python's re.search(r"(card[^\n]{0,200}){2,}", text):
 	// two "card" hits on one line. Deliberately no (?i) here.
@@ -539,6 +542,63 @@ var (
 	disabledAttrRx = regexp.MustCompile(`(?i)<(button|input|select|textarea)\b[^>]*\bdisabled\b`)
 )
 
+func cardContentSignature(text string, tagStart int) string {
+	// Content signature of one card element: its visible text plus the
+	// destinations of its media (src/srcset/alt/aria-label). Cards
+	// rendered from one component with different content get different
+	// signatures; cards that only differ in an icon name get the same
+	// one. The window is the element's own subtree (opening tag to its
+	// closing tag, capped at 4000 chars) so a neighbour card's content
+	// cannot leak into the signature.
+	rest := text[tagStart:]
+	window := rest
+	if m := cardTagRx.FindStringSubmatch(rest); m != nil {
+		tag := strings.ToLower(m[1])
+		gt := strings.Index(rest, ">")
+		if gt < 0 {
+			window = rest[:min(400, len(rest))]
+		} else if voidTags[tag] {
+			window = rest[:gt+1]
+		} else {
+			closeRx := regexp.MustCompile(`(?i)</` + tag + `[\s>]`)
+			loc := closeRx.FindStringIndex(rest[gt:])
+			if loc != nil && loc[0] <= 4000 {
+				window = rest[:gt+loc[1]]
+			} else {
+				window = rest[:min(4000, len(rest))]
+			}
+		}
+	} else {
+		window = rest[:min(400, len(rest))]
+	}
+	visible := strings.ToLower(strings.Join(strings.Fields(stripTagRx.ReplaceAllString(window, " ")), " "))
+	var attrs []string
+	seen := map[string]bool{}
+	for _, m := range cardAttrRx.FindAllStringSubmatch(window, -1) {
+		a := strings.ToLower(strings.TrimSpace(m[1]))
+		if a != "" && !seen[a] {
+			seen[a] = true
+			attrs = append(attrs, a)
+		}
+	}
+	sort.Strings(attrs)
+	return visible + " || " + strings.Join(attrs, "|")
+}
+
+func distinctCardContent(text string, positions []int) bool {
+	// True when every occurrence of a repeated card class carries
+	// different content (a legitimate repeated component); False when
+	// at least two occurrences share one signature (copied cards).
+	sigs := map[string]bool{}
+	for _, p := range positions {
+		tagStart := strings.LastIndex(text[:p], "<")
+		if tagStart < 0 {
+			tagStart = p
+		}
+		sigs[cardContentSignature(text, tagStart)] = true
+	}
+	return len(sigs) == len(positions)
+}
 
 func scanFile(path string, data []byte) FileResult {
 	ext := strings.ToLower(filepath.Ext(path))
@@ -605,9 +665,17 @@ func scanFile(path string, data []byte) FileResult {
 			add(byID["pill-everything"], 1, fmt.Sprintf("%d pill radius uses", pills))
 		}
 		
+		type cardHit struct {
+			cls string
+			pos int
+		}
+		var hits []cardHit
+		for _, m := range cardRx.FindAllStringSubmatchIndex(text, -1) {
+			hits = append(hits, cardHit{text[m[4]:m[5]], m[0]})
+		}
 		counts := map[string]int{}
-		for _, m := range cardRx.FindAllStringSubmatch(text, -1) {
-			counts[m[2]]++
+		for _, h := range hits {
+			counts[h.cls]++
 		}
 		type kv struct {
 			k string
@@ -623,6 +691,15 @@ func scanFile(path string, data []byte) FileResult {
 				break
 			}
 			if e.v >= 4 {
+				var positions []int
+				for _, h := range hits {
+					if h.cls == e.k {
+						positions = append(positions, h.pos)
+					}
+				}
+				if distinctCardContent(text, positions) {
+					continue
+				}
 				cls := e.k
 				if len(cls) > 60 {
 					cls = cls[:60]
