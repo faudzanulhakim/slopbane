@@ -10,7 +10,7 @@
 // Exit 0 = smooth, 2 = findings, 1 = infra error. Stdlib + CDP only.
 // Thresholds are deliberately conservative: headless software rendering
 // inflates frame cost, so only clearly bad numbers count as findings.
-import { spawn } from "node:child_process";
+import { spawnChrome, killChrome, installChromeCleanup } from "./chrome_spawn.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -40,9 +40,9 @@ if (!file || !existsSync(file)) { console.error("usage: motion_qa.mjs <file.html
 const chrome = findChrome();
 if (!chrome) { console.error("motion qa: no chromium found (set CHROME_BIN)"); process.exit(1); }
 
-const proc = spawn(chrome, ["--headless", "--no-sandbox", "--disable-gpu",
-  `--remote-debugging-port=${PORT}`, "--window-size=1440,900", "about:blank"],
-  { stdio: "ignore" });
+const proc = spawnChrome(chrome, ["--headless", "--no-sandbox", "--disable-gpu",
+  `--remote-debugging-port=${PORT}`, "--window-size=1440,900", "about:blank"]);
+installChromeCleanup(proc);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function cdp(ws, method, params = {}, idRef) {
@@ -159,5 +159,5 @@ try {
   console.error(`motion qa infra error: ${e.message}`);
   process.exit(1);
 } finally {
-  proc.kill();
+  await killChrome(proc);
 }

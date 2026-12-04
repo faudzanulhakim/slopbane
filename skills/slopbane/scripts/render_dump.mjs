@@ -24,7 +24,7 @@
 // page never produced a body, probe empty). Chromium discovery:
 // $CHROME_BIN, puppeteer/playwright caches, system paths.
 // Install one with: npx @puppeteer/browsers install chrome-headless-shell
-import { spawn } from "node:child_process";
+import { spawnChrome, killChrome, installChromeCleanup } from "./chrome_spawn.mjs";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -108,10 +108,11 @@ async function main() {
     process.exit(1);
   }
   const port = 9345;
-  const proc = spawn(chrome, [
+  const proc = spawnChrome(chrome, [
     "--headless", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${port}`,
     "--remote-debugging-address=127.0.0.1", `--window-size=${width},900`, "about:blank",
-  ], { stdio: "ignore" });
+  ]);
+  installChromeCleanup(proc);
   try {
     let version = null;
     for (let i = 0; i < 50; i++) {
@@ -157,7 +158,7 @@ async function main() {
     ws.close();
     console.log(`render dump: ${v.elements} elements, rendered DOM -> ${out}` + (stylesOut ? `, styles -> ${stylesOut}` : ""));
   } finally {
-    proc.kill();
+    await killChrome(proc);
   }
 }
 

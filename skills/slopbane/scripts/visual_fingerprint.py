@@ -15,6 +15,7 @@ import argparse
 import glob
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -78,11 +79,34 @@ def find_chrome():
 
 
 def shoot(chrome, html, out):
-    subprocess.run([chrome, "--headless", "--no-sandbox", "--disable-gpu",
-                    "--force-prefers-reduced-motion", "--virtual-time-budget=8000",
-                    "--window-size=1440,900", f"--screenshot={out}",
-                    "file://" + os.path.abspath(html)],
-                   capture_output=True, timeout=120)
+    # Chrome runs in its own session so a timeout kills the whole
+    # Chrome tree, not just the main process (same leak as
+    # ship_gate.run: plain subprocess.run orphans Chrome's children).
+    proc = subprocess.Popen(
+        [chrome, "--headless", "--no-sandbox", "--disable-gpu",
+         "--force-prefers-reduced-motion", "--virtual-time-budget=8000",
+         "--window-size=1440,900", f"--screenshot={out}",
+         "file://" + os.path.abspath(html)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True)
+    try:
+        proc.wait(timeout=120)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
     return os.path.isfile(out) and os.path.getsize(out) > 0
 
 

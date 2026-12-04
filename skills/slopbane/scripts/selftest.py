@@ -1241,6 +1241,10 @@ def main():
                                capture_output=True, text=True, timeout=180, env=env)
             check("grammar_check returns a verdict instead of crashing on the corpus",
                   r.returncode in (0, 2) and "grammar" in r.stdout, r.stdout[:100])
+            r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "chrome_leak_check.py")],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("chrome leak check: forced timeout leaves no orphan Chrome",
+                  r.returncode == 0, r.stdout[:100])
 
     r = run([sys.executable, os.path.join(skill, "scripts", "repo_check.py"), skill])
     check("repo_check consistent on the skill itself", r.returncode == 0, r.stdout[:120])

@@ -7,7 +7,7 @@
 //
 // Usage: node grammar_check.mjs <file.html> [--threshold 0.7]
 // Exit 0 distinct, 2 template grammar, 1 infra error.
-import { spawn } from "node:child_process";
+import { spawnChrome, killChrome, installChromeCleanup } from "./chrome_spawn.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -40,8 +40,9 @@ const chrome = findChrome();
 if (!chrome) { console.error("grammar check: no chromium found (set CHROME_BIN)"); process.exit(1); }
 
 const PORT = 9346;
-const proc = spawn(chrome, ["--headless", "--no-sandbox", "--disable-gpu",
-  `--remote-debugging-port=${PORT}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
+const proc = spawnChrome(chrome, ["--headless", "--no-sandbox", "--disable-gpu",
+  `--remote-debugging-port=${PORT}`, "--window-size=1440,900", "about:blank"]);
+installChromeCleanup(proc);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
@@ -149,4 +150,4 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((e) => { console.error(`grammar check infra error: ${e.message}`); process.exit(1); }).finally(() => proc.kill());
+main().catch((e) => { console.error(`grammar check infra error: ${e.message}`); process.exit(1); }).finally(() => killChrome(proc));

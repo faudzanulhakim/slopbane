@@ -6,7 +6,7 @@
 //
 // Usage: node liveness_check.mjs <file.html> [--port N]
 // Exit 0 = alive, 2 = findings, 1 = infra error. Stdlib + CDP only.
-import { spawn } from "node:child_process";
+import { spawnChrome, killChrome, installChromeCleanup } from "./chrome_spawn.mjs";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -34,9 +34,9 @@ if (!file || !existsSync(file)) { console.error("usage: liveness_check.mjs <file
 const chrome = findChrome();
 if (!chrome) { console.error("liveness check: no chromium found (set CHROME_BIN)"); process.exit(1); }
 
-const proc = spawn(chrome, ["--headless", "--no-sandbox", "--disable-gpu",
-  `--remote-debugging-port=${PORT}`, "--window-size=1440,900", "about:blank"],
-  { stdio: "ignore" });
+const proc = spawnChrome(chrome, ["--headless", "--no-sandbox", "--disable-gpu",
+  `--remote-debugging-port=${PORT}`, "--window-size=1440,900", "about:blank"]);
+installChromeCleanup(proc);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function cdp(ws, method, params = {}, idRef) {
@@ -200,5 +200,5 @@ try {
   console.error(`liveness check infra error: ${e.message}`);
   process.exit(1);
 } finally {
-  proc.kill();
+  await killChrome(proc);
 }

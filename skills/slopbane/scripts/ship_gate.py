@@ -55,6 +55,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -68,8 +69,50 @@ NODE_INSTALL = ("node is required for the render checks - "
                 "install Node.js (https://nodejs.org)")
 
 
+def _kill_group(proc, grace=5.0):
+    """SIGTERM a whole process group, then SIGKILL what remains.
+
+    The child runs in its own session (start_new_session), so the
+    group is the child plus everything it spawned. SIGTERM first:
+    a node step's SIGTERM handler kills its Chrome group and exits
+    cleanly (see chrome_spawn.mjs). SIGKILL is only the backstop.
+    """
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        return
+    try:
+        proc.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+
+
 def run(args, timeout=300):
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    """Run a gate step in its own process group.
+
+    Plain subprocess.run only kills the direct child on timeout: the
+    node process died instantly, its .finally() never ran, and its
+    Chrome was orphaned (PPID 1, holding the debug port). Here the
+    child is a session leader, so a timeout kills the whole group
+    (SIGTERM, grace, SIGKILL) and the TimeoutExpired contract is
+    preserved for callers.
+    """
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_group(proc)
+        out, err = proc.communicate()
+        raise subprocess.TimeoutExpired(args, timeout, out, err)
+    return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
 def find_chrome():

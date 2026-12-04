@@ -51,6 +51,20 @@ patterns fail there even when the source is clean. Exit 0 dumped,
 has no body yet while the parser stalls there; the dump waits for a
 body (same guard as `grammar_check.mjs`) instead of probing null.
 
+## Chrome lifecycle (`scripts/chrome_spawn.mjs`)
+
+Every script that spawns Chrome goes through `chrome_spawn.mjs`:
+Chrome runs detached in its own process group, and cleanup kills
+the whole group (SIGTERM, short grace, SIGKILL). Never spawn Chrome
+directly with `proc.kill()`: that kills the main process only and
+leaves the renderer/GPU children orphaned (PPID 1, holding the
+debug port; ~250 orphans after one long verification session in
+Dec 2026). `process.exit()` inside a try block also skips finally
+blocks, so the module installs a synchronous `exit` backstop and
+SIGTERM/SIGINT handlers. `ship_gate.py` runs each step in its own
+session and kills the whole group on timeout. Regression check:
+`python3 scripts/chrome_leak_check.py` (also a selftest probe).
+
 ## Where it runs
 
 Visual verify, after the static scans and before the gate report:

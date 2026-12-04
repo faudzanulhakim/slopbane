@@ -9,7 +9,7 @@
 // Usage: node render_check.mjs <url-or-file> [--widths 1440,390]
 // Exit 0 clean, 2 findings, 1 infra error (no Chromium found).
 // Chromium discovery: $CHROME_BIN, puppeteer/playwright caches, system paths.
-import { spawn } from "node:child_process";
+import { spawnChrome, killChrome, installChromeCleanup } from "./chrome_spawn.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -124,10 +124,11 @@ async function main() {
     process.exit(1);
   }
   const port = 9341;
-  const proc = spawn(chrome, [
+  const proc = spawnChrome(chrome, [
     "--headless", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${port}`,
     "--remote-debugging-address=127.0.0.1", "about:blank",
-  ], { stdio: "ignore" });
+  ]);
+  installChromeCleanup(proc);
   const findings = [];
   try {
     let version = null;
@@ -173,7 +174,7 @@ async function main() {
     }
     ws.close();
   } finally {
-    proc.kill();
+    await killChrome(proc);
   }
   if (findings.length) {
     console.log(`render check: ${findings.length} finding(s)`);
