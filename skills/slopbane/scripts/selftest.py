@@ -319,6 +319,100 @@ def main():
             "</body></html>\n")
         check_parity("parity: identical-cards silent on distinct-content cards", ic_neg, 17)
 
+    # 4f. 2026 SaaS cluster + severity layers (slice 2026-12-04): the
+    # cluster rule needs the full palette core (cream + terracotta +
+    # serif) AND >= 2 stock support signals. A deliberate cream page
+    # (vibe-fixed: cream + serif, no terracotta, no support) and a
+    # stock SaaS page (support signals, no core) must stay silent; the
+    # repo fixture carries the core + 3 support signals and must fire
+    # in every implementation with the same score and snippet.
+    # Layers: hard/purpose findings are "delivery", quality/advisory
+    # are "style"; --list-rules shows the layer column.
+    with tempfile.TemporaryDirectory() as td:
+        def rule_ids(cmd, path):
+            r = run(cmd + ["--json", path])
+            try:
+                data = json.loads(r.stdout)
+                return {f["rule"] for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return {"parse-error"}
+
+        def triples(cmd, path):
+            r = run(cmd + ["--json", path])
+            try:
+                data = json.loads(r.stdout)
+                return {(f["rule"], f["severity"], f.get("layer"))
+                        for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return {("parse-error", "", "")}
+
+        fixture = os.path.join(examples, "saas-2026-sample.html")
+        check_parity("parity: saas-2026-cluster fires on repo fixture, score 14", fixture, 14)
+        check("saas-2026-cluster fires on repo fixture (python)",
+              "saas-2026-cluster" in rule_ids(det, fixture)
+              and score(det, fixture) == 14,
+              ",".join(sorted(rule_ids(det, fixture))))
+        check("saas-2026-cluster is a delivery finding (python)",
+              ("saas-2026-cluster", "purpose", "delivery") in triples(det, fixture))
+        check("layer mapping holds on slop-sample (python)",
+              all(l == ("delivery" if s in ("hard", "purpose") else "style")
+                  for (_, s, l) in triples(det, os.path.join(examples, "slop-sample.html"))))
+        check("saas-2026-cluster stays silent on vibe-fixed (python)",
+              "saas-2026-cluster" not in rule_ids(det, os.path.join(examples, "vibe-fixed.html")))
+        check("saas-2026-cluster stays silent on zero-tell-midband (python)",
+              "saas-2026-cluster" not in rule_ids(det, os.path.join(examples, "zero-tell-midband.html")))
+        # Negative control A: full palette core, zero support signals
+        # (plain left-aligned copy, one font family, no bento/blob/
+        # count-up/eyebrow). serif-terracotta must fire; the cluster
+        # must not - a deliberate cream page is not slop.
+        core_only = os.path.join(td, "core-only.html")
+        open(core_only, "w").write(
+            "<html><head><style>body{background:#f7f5ef;color:#1a1a18;"
+            "font-family:Arial,sans-serif}h1{font-family:'Playfair Display',"
+            "Georgia,serif;color:#c2410c}</style></head><body>"
+            "<h1>Crumb and Craft</h1><p>Sourdough baked at dawn, sold "
+            "until the rack is empty. Rye on Tuesdays, olive loaf on "
+            "Fridays, whole grain every day.</p></body></html>")
+        check("saas-2026-cluster silent on core-only page (python)",
+              "saas-2026-cluster" not in rule_ids(det, core_only)
+              and "serif-terracotta" in rule_ids(det, core_only))
+        if os.path.isfile(binary):
+            check("saas-2026-cluster silent on core-only page (go parity)",
+                  "saas-2026-cluster" not in rule_ids([binary], core_only))
+        if os.path.isfile(rust_bin):
+            check("saas-2026-cluster silent on core-only page (rust parity)",
+                  "saas-2026-cluster" not in rule_ids([rust_bin], core_only))
+        # Negative control B: support signals, no palette core
+        # (stock font pair + centered hero + buzzword + bento +
+        # count-up, on a white ground with a blue accent). The support
+        # rules must fire; the cluster must not - a stock SaaS layout
+        # without the 2026 palette core is not this cluster.
+        support_only = os.path.join(td, "support-only.html")
+        open(support_only, "w").write(
+            "<html><head><style>body{background:#ffffff;color:#111111;"
+            "font-family:'Inter',sans-serif}h1{font-family:'Space Grotesk',"
+            "sans-serif;color:#2563eb}</style></head><body>"
+            "<div class=\"text-center justify-center\"><h1>Seamless team "
+            "work, finally simple</h1></div>"
+            "<section class=\"bento\"><div class=\"bento-card\">"
+            "<span data-count=\"120\">120</span> teams onboard"
+            "</div></section></body></html>")
+        check("saas-2026-cluster silent on support-only page (python)",
+              "saas-2026-cluster" not in rule_ids(det, support_only)
+              and "stock-font-pair" in rule_ids(det, support_only)
+              and "bento-grid" in rule_ids(det, support_only))
+        if os.path.isfile(binary):
+            check("saas-2026-cluster silent on support-only page (go parity)",
+                  "saas-2026-cluster" not in rule_ids([binary], support_only))
+        if os.path.isfile(rust_bin):
+            check("saas-2026-cluster silent on support-only page (rust parity)",
+                  "saas-2026-cluster" not in rule_ids([rust_bin], support_only))
+        r = run(det + ["--list-rules"])
+        check("list-rules shows layers and 149 rules",
+              r.returncode == 0 and "\nsaas-2026-cluster\tui\tpurpose\tdelivery\t" in r.stdout
+              and "\nem-dash\tcopy\tadvisory\tstyle\t" in r.stdout
+              and r.stdout.strip().endswith("149 rules."), r.stdout[-80:])
+
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:
         proj = os.path.join(td, "proj")
@@ -705,6 +799,32 @@ def main():
         check("icon_fetch CLI loads", r.returncode == 0 and "slugs" in r.stdout, r.stdout[:80])
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_hunt.py"), "commerce", "--project", "Probe Shop"])
         check("reference_hunt emits a research plan", r.returncode == 0 and "Reference grammar" in r.stdout and "Baymard" in r.stdout, r.stdout[:80])
+        # --search really searches: a stub web-search binary prints
+        # canned JSON in the real format; the record file must contain
+        # the stub URLs/titles. A missing binary must fail loudly,
+        # not pretend the search ran.
+        stub = os.path.join(td, "web-search")
+        with open(stub, "w") as fh:
+            fh.write("#!/bin/sh\n"
+                     "printf '%s\\n' '{\"top\": [{\"title\": \"Stub Result\", "
+                     "\"url\": \"https://example.com/stub\", \"domain\": \"example.com\", "
+                     "\"excerpt\": \"stub excerpt\"}]}'\n")
+        os.chmod(stub, 0o755)
+        hunt_proj = os.path.join(td, "huntproj")
+        r = run([sys.executable, os.path.join(skill, "scripts", "reference_hunt.py"),
+                 "landing", "--project", "Probe", "--out", hunt_proj, "--search",
+                 "--search-bin", stub])
+        hunt_rec = os.path.join(hunt_proj, ".slopbane", "refs", "hunt-landing.md")
+        hunt_ok = (r.returncode == 0 and os.path.isfile(hunt_rec)
+                   and "https://example.com/stub" in open(hunt_rec).read()
+                   and "Stub Result" in open(hunt_rec).read()
+                   and "3 results across 3 queries" in r.stdout)
+        check("reference_hunt --search records stub results", hunt_ok, r.stdout[-120:])
+        r = run([sys.executable, os.path.join(skill, "scripts", "reference_hunt.py"),
+                 "landing", "--project", "Probe", "--out", hunt_proj, "--search",
+                 "--search-bin", "/nonexistent/web-search"])
+        check("reference_hunt --search fails loudly without a search binary",
+              r.returncode == 1 and "no search returned results" in r.stderr, r.stderr[:120])
         mat_probe = os.path.join(td, "matprobe")
         os.makedirs(mat_probe, exist_ok=True)
         with open(os.path.join(mat_probe, "index.html"), "w") as f:
@@ -759,7 +879,46 @@ def main():
         cards_out = os.path.join(td, "cards.html")
         r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"), "--project", "Probe", "--out", cards_out])
         check("direction_cards renders families", r.returncode == 0 and os.path.isfile(cards_out) and "Soft elevation" in open(cards_out).read(), r.stdout[:80])
-        tp_env = dict(os.environ, SLOPANE_HOME=os.path.join(td, "tastehome"))
+        # Taste filter: the dark card is named "dark-instrument" (same
+        # name as the taste profile family and the detector rule). A
+        # profile that rejects it must skip the card by default, render
+        # it with --include-rejected, and render all 7 with no profile.
+        dc_home = os.path.join(td, "dc-taste")
+        os.makedirs(dc_home, exist_ok=True)
+        with open(os.path.join(dc_home, "taste-profile.json"), "w") as fh:
+            json.dump({"verdicts": [{"date": "2026-12-04", "verdict": "rejected",
+                                     "family": "dark-instrument", "project": "Probe",
+                                     "note": "probe"}], "preferences": []}, fh)
+        dc_env = dict(os.environ, SLOPBANE_HOME=dc_home)
+        dc_out = os.path.join(td, "cards-dc.html")
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                            "--project", "Probe", "--out", dc_out],
+                           capture_output=True, text=True, env=dc_env)
+        dc_html = open(dc_out).read() if os.path.isfile(dc_out) else ""
+        check("direction_cards skips taste-rejected dark-instrument",
+              r.returncode == 0 and "<h2>Dark instrument</h2>" not in dc_html
+              and "skipped rejected family: Dark instrument" in r.stdout
+              and dc_html.count('<section class="direction-card">') == 6, r.stdout[:120])
+        dc_out2 = os.path.join(td, "cards-dc2.html")
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                            "--project", "Probe", "--out", dc_out2, "--include-rejected"],
+                           capture_output=True, text=True, env=dc_env)
+        dc_html2 = open(dc_out2).read() if os.path.isfile(dc_out2) else ""
+        check("direction_cards --include-rejected renders the rejected card",
+              r.returncode == 0 and "<h2>Dark instrument</h2>" in dc_html2
+              and dc_html2.count('<section class="direction-card">') == 7, r.stdout[:80])
+        dc_home_empty = os.path.join(td, "dc-taste-empty")
+        os.makedirs(dc_home_empty, exist_ok=True)
+        dc_out3 = os.path.join(td, "cards-dc3.html")
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                            "--project", "Probe", "--out", dc_out3],
+                           capture_output=True, text=True,
+                           env=dict(os.environ, SLOPBANE_HOME=dc_home_empty))
+        dc_html3 = open(dc_out3).read() if os.path.isfile(dc_out3) else ""
+        check("direction_cards renders all 7 with no taste profile",
+              r.returncode == 0 and "<h2>Dark instrument</h2>" in dc_html3
+              and dc_html3.count('<section class="direction-card">') == 7, r.stdout[:80])
+        tp_env = dict(os.environ, SLOPBANE_HOME=os.path.join(td, "tastehome"))
         r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "record",
                             "--verdict", "rejected", "--family", "soft elevation", "--project", "Probe",
                             "--note", "probe"], capture_output=True, text=True, env=tp_env)
@@ -769,7 +928,7 @@ def main():
         tp_exp = os.path.join(td, "tp-export.json")
         r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "export", tp_exp],
                            capture_output=True, text=True, env=tp_env)
-        tp_env2 = dict(os.environ, SLOPANE_HOME=os.path.join(td, "tastehome-b"))
+        tp_env2 = dict(os.environ, SLOPBANE_HOME=os.path.join(td, "tastehome-b"))
         r2 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "import", tp_exp],
                             capture_output=True, text=True, env=tp_env2)
         r3 = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "import", tp_exp],
@@ -884,7 +1043,7 @@ def main():
             json.dump({"verdicts": [{"date": "2026-11-30", "verdict": "rejected",
                                      "family": "dark instrument", "project": "Probe",
                                      "note": "probe"}], "preferences": []}, f)
-        cs_env = dict(os.environ, SLOPANE_HOME=taste_home)
+        cs_env = dict(os.environ, SLOPBANE_HOME=taste_home)
         r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "concept_seed.py"),
                             "--mode", "Operate", "--seed", "probe", "--avoid-used", "--json"],
                            capture_output=True, text=True, env=cs_env)
@@ -895,6 +1054,21 @@ def main():
         except (ValueError, KeyError, TypeError):
             cs_ok = False
         check("concept_seed surfaces and avoids rejected families", cs_ok, r.stdout[:120])
+        # Legacy alias: the misspelled SLOPANE_HOME is still honored
+        # (concept_seed used to read only it), but the canonical name
+        # is SLOPBANE_HOME. A run with only the legacy var set must
+        # read the same profile.
+        cs_legacy_env = dict(os.environ, SLOPANE_HOME=taste_home)
+        cs_legacy_env.pop("SLOPBANE_HOME", None)
+        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "concept_seed.py"),
+                            "--mode", "Operate", "--seed", "probe", "--avoid-used", "--json"],
+                           capture_output=True, text=True, env=cs_legacy_env)
+        try:
+            cs_legacy = json.loads(r.stdout)
+            cs_legacy_ok = "dark instrument" in cs_legacy.get("rejected_before", [])
+        except ValueError:
+            cs_legacy_ok = False
+        check("concept_seed still honors legacy SLOPANE_HOME", cs_legacy_ok, r.stdout[:120])
         # direction_cards renders the product's real rows
         cards_rows = os.path.join(td, "cards_rows.html")
         r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
@@ -1002,6 +1176,39 @@ def main():
             check("motion_qa + liveness + tidiness syntax", _syntax_ok)
         r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"), "--png", os.path.join(skill, "examples", "shot.png")]) if os.path.isfile(os.path.join(skill, "examples", "shot.png")) else run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py")])
         check("reference_analyze runs", r.returncode in (0, 1), r.stdout[:80])
+        # JPG/WebP support: build the same image in three formats with
+        # Pillow; all three must analyze (exit 0, palette numbers), and
+        # --distance must work with JPG refs (same image = clone-close).
+        try:
+            from PIL import Image as _PILImage
+            _pil_ok = True
+        except ImportError:
+            _pil_ok = False
+        if _pil_ok:
+            _img = _PILImage.new("RGB", (120, 80))
+            _px = _img.load()
+            for _y in range(80):
+                for _x in range(120):
+                    _px[_x, _y] = (_x * 2 % 256, 120 + _y, 200 - _x)
+            _img.save(os.path.join(td, "shot.png"))
+            _img.save(os.path.join(td, "shot.jpg"), quality=90)
+            _img.save(os.path.join(td, "shot.webp"), quality=90)
+            _ra_ok = True
+            for _fmt in ("shot.png", "shot.jpg", "shot.webp"):
+                _r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"),
+                          "--png", os.path.join(td, _fmt)])
+                _ra_ok = _ra_ok and _r.returncode == 0 and "color buckets" in _r.stdout
+            check("reference_analyze reads PNG + JPG + WebP", _ra_ok)
+            _refs = os.path.join(td, "raproj", ".slopbane", "refs")
+            os.makedirs(_refs, exist_ok=True)
+            shutil.copy(os.path.join(td, "shot.jpg"), os.path.join(_refs, "shot.jpg"))
+            _r = run([sys.executable, os.path.join(skill, "scripts", "reference_analyze.py"),
+                      os.path.join(td, "raproj"), "--distance", os.path.join(td, "shot.png")])
+            check("reference_analyze --distance works on JPG refs",
+                  _r.returncode == 2 and "CLONE WARNING" in _r.stdout and "shot.jpg" in _r.stdout,
+                  _r.stdout[-120:])
+        else:
+            check("reference_analyze reads PNG + JPG + WebP", False, "PIL missing in test env")
         bounce_probe = os.path.join(td, "bounce.html")
         with open(bounce_probe, "w") as f:
             f.write('<div class="debounce-handler">x</div>')
@@ -1422,6 +1629,29 @@ def main():
         ok = r.returncode == 0 and all(w in r.stdout for w in want)
         check("slash command files planned for all command-file agents", ok,
               r.stdout[-160:])
+
+    # 16b. Installer smoke verification: a fresh project install must
+    # print "install selftest: PASS"; a dry run installs nothing and
+    # prints no selftest line.
+    with tempfile.TemporaryDirectory() as td:
+        r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
+                 "--agent", "muse", "--scope", "project", "--project-dir", td])
+        ok = (r.returncode == 0
+              and "install selftest: PASS" in r.stdout
+              and "149 rules." in r.stdout
+              and os.path.isfile(os.path.join(td, ".agents", "skills", "slopbane", "SKILL.md")))
+        check("installer smoke check passes on a fresh install", ok, r.stdout[-160:])
+        r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
+                 "--agent", "muse", "--scope", "project", "--project-dir", td])
+        check("installer skips smoke check when nothing freshly installed",
+              r.returncode == 0 and "install selftest: SKIP" in r.stdout, r.stdout[-120:])
+    with tempfile.TemporaryDirectory() as td:
+        r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
+                 "--agent", "muse", "--scope", "project", "--project-dir", td, "--dry-run"])
+        check("installer dry run installs nothing and skips selftest",
+              r.returncode == 0 and "install selftest" not in r.stdout
+              and not os.path.exists(os.path.join(td, ".agents", "skills", "slopbane")),
+              r.stdout[-120:])
 
     r = run([sys.executable, os.path.join(skill, "scripts", "catalog_search.py"), "--kind", "finance"])
     check("catalog covers finance with avoid list",

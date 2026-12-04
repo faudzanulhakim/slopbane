@@ -52,6 +52,16 @@ fn severity_weight(sev: &str) -> i64 {
     }
 }
 
+// Layer of a finding: delivery = evidence the page was AI-delivered
+// (blocks the gate), style = reads as generated (advisory). Derived
+// from severity so no rule needs a second severity-like label.
+fn layer_of(sev: &str) -> &'static str {
+    match sev {
+        "hard" | "purpose" => "delivery",
+        _ => "style",
+    }
+}
+
 type CheckFn = fn(&str) -> bool;
 
 struct Rule {
@@ -292,6 +302,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "webgl-no-reduced-motion", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "WebGL render loop with no prefers-reduced-motion path", check: None },
             Rule { id: "fake-form-thanks", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "form says thanks without sending anything, a success state with no network behind it", check: None },
             Rule { id: "serif-terracotta", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "serif display + terracotta accent + cream ground, the converged generated cluster", check: None },
+            Rule { id: "saas-2026-cluster", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "2026 AI-startup SaaS cluster: cream ground + terracotta accent + serif display with 2+ stock signals", check: None },
             Rule { id: "no-focus-visible", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "hover states styled but no focus style anywhere, keyboard users get no indicator", check: None },
             Rule { id: "no-disabled-state", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "disabled controls in markup with no disabled styling, the state exists but is undesigned", check: None },
             Rule { id: "monotonous-spacing", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "every section padded identically, rhythm replaced by repetition", check: None },
@@ -492,6 +503,8 @@ struct Finding {
     rule: String,
     category: String,
     severity: String,
+    #[serde(default)]
+    layer: String,
     line: usize,
     message: String,
     snippet: String,
@@ -806,6 +819,7 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             rule: r.id.to_string(),
             category: r.category.to_string(),
             severity: r.severity.to_string(),
+            layer: layer_of(r.severity).to_string(),
             line: line_no,
             message: r.message.to_string(),
             snippet: s,
@@ -1060,6 +1074,51 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         let terracotta = contains_any(&["#c05621", "#c2410c", "#9a3412", "#b4552d", "#a0522d", "#c66a3d", "#a44a24", "#b45309"]);
         if serif_display && terracotta && cream {
             add(rule_by_id("serif-terracotta"), 1, "serif display + terracotta accent + cream ground", &mut findings);
+        }
+        // 2026 AI-startup SaaS cluster: the converged 2026 default is a
+        // palette core (cream ground + terracotta accent + serif display)
+        // PLUS stock supporting signals. The core alone is not slop - a
+        // deliberate cream page with its own serif has only 2 of the 3
+        // core legs and no support, and a real SaaS page has the support
+        // signals but none of the core. Fire only when the full core is
+        // present AND >= 2 support signals converge, so neither a
+        // deliberate cream background nor a stock SaaS layout trips it
+        // on its own.
+        if serif_display && terracotta && cream {
+            let fired: HashSet<&str> = findings.iter().map(|f| f.rule.as_str()).collect();
+            let mut support: Vec<&str> = Vec::new();
+            if fired.contains("stock-font-pair") {
+                support.push("stock font pair");
+            }
+            if fired.contains("centered-hero") {
+                support.push("centered hero");
+            }
+            if fired.contains("buzzword") {
+                support.push("buzzwords");
+            }
+            if saas_grad {
+                support.push("purple-blue gradient");
+            }
+            if fired.contains("bento-grid") {
+                support.push("bento grid");
+            }
+            if fired.contains("gradient-blob") {
+                support.push("gradient blob");
+            }
+            if fired.contains("count-up-stats") {
+                support.push("count-up stats");
+            }
+            if fired.contains("eyebrow-chip") {
+                support.push("eyebrow chip");
+            }
+            if support.len() >= 2 {
+                add(
+                    rule_by_id("saas-2026-cluster"),
+                    1,
+                    &format!("2026 SaaS cluster (support {}/8): {}", support.len(), support.join(", ")),
+                    &mut findings,
+                );
+            }
         }
         let hover_styled = low.contains(":hover") || low.contains("hover:");
         let focus_styled = low.contains(":focus") || low.contains("focus:") || low.contains("focus-visible:");
@@ -1744,7 +1803,7 @@ fn main() {
     }
     if has("--list-rules") {
         for r in rules() {
-            println!("{}\t{}\t{}\t{}", r.id, r.category, r.severity, r.message);
+            println!("{}\t{}\t{}\t{}\t{}", r.id, r.category, r.severity, layer_of(r.severity), r.message);
         }
         println!("\n{} rules.", rules().len());
         return;
@@ -1941,12 +2000,14 @@ fn main() {
 
     let (mut total, mut raw) = (0usize, 0i64);
     let mut by_sev: HashMap<&str, usize> = HashMap::new();
+    let mut by_layer: HashMap<&str, usize> = HashMap::new();
     let mut blocking = false;
     for r in &results {
         for f in &r.findings {
             total += 1;
             raw += severity_weight(&f.severity);
             *by_sev.entry(f.severity.as_str()).or_insert(0) += 1;
+            *by_layer.entry(f.layer.as_str()).or_insert(0) += 1;
             if f.severity == "hard" || f.severity == "purpose" {
                 blocking = true;
             }
@@ -1981,13 +2042,24 @@ fn main() {
             println!("\n{}", r.path);
             let mut sorted = r.findings.clone();
             sorted.sort_by_key(|f| f.line);
-            for f in &sorted {
-                println!("  L{} [{}] {}: {}\n      {}", f.line, f.severity, f.rule, f.message, f.snippet);
+            let delivery: Vec<&Finding> = sorted.iter().filter(|f| f.severity == "hard" || f.severity == "purpose").collect();
+            let style: Vec<&Finding> = sorted.iter().filter(|f| f.severity != "hard" && f.severity != "purpose").collect();
+            if !delivery.is_empty() {
+                println!("  Delivery artifacts (evidence the page was AI-delivered):");
+                for f in &delivery {
+                    println!("    L{} [{}] {}: {}\n        {}", f.line, f.severity, f.rule, f.message, f.snippet);
+                }
+            }
+            if !style.is_empty() {
+                println!("  Style warnings (reads as generated, justify or change):");
+                for f in &style {
+                    println!("    L{} [{}] {}: {}\n        {}", f.line, f.severity, f.rule, f.message, f.snippet);
+                }
             }
         }
         let scope_note = if new_only { " new against baseline," } else { "" };
         println!(
-            "\nSlop score: {}/100 across {} files,{} {} findings (hard {}, purpose {}, quality {}, advisory {})",
+            "\nSlop score: {}/100 across {} files,{} {} findings (hard {}, purpose {}, quality {}, advisory {}) [delivery {}, style {}]",
             score,
             results.len(),
             scope_note,
@@ -1995,7 +2067,9 @@ fn main() {
             by_sev.get("hard").copied().unwrap_or(0),
             by_sev.get("purpose").copied().unwrap_or(0),
             by_sev.get("quality").copied().unwrap_or(0),
-            by_sev.get("advisory").copied().unwrap_or(0)
+            by_sev.get("advisory").copied().unwrap_or(0),
+            by_layer.get("delivery").copied().unwrap_or(0),
+            by_layer.get("style").copied().unwrap_or(0)
         );
         println!("A finding is not a verdict. Justify it in one line or change it.");
     }
@@ -2017,7 +2091,7 @@ fn build_sarif(results: &[FileResult]) -> String {
                 "id": r.id,
                 "name": r.id,
                 "shortDescription": { "text": r.message },
-                "properties": { "category": r.category, "severity": r.severity },
+                "properties": { "category": r.category, "severity": r.severity, "layer": layer_of(r.severity) },
             })
         })
         .collect();

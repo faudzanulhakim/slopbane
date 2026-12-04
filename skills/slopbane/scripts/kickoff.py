@@ -124,9 +124,13 @@ def main():
         print("   rejected before (do not propose): " + ", ".join(rejected))
 
     hunt = run([os.path.join(HERE, "reference_hunt.py"), a.surface,
-                "--project", name])
+                "--project", name, "--search", "--out", proj])
     print("\n== reference hunt plan")
     print(hunt.stdout.strip())
+    if hunt.returncode != 0:
+        print("   warning: reference search did not complete "
+              f"({hunt.stderr.strip()[:200]}) - plan printed above, "
+              "run reference_hunt.py --search by hand before the gate")
 
     design = os.path.join(proj, "DESIGN.md")
     if not os.path.exists(design):

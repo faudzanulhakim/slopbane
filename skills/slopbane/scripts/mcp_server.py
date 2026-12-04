@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 
 TOOLS = [
-    ("slopbane_detect", "Run the 148-rule slop detector on a project path. Returns findings and score.",
+    ("slopbane_detect", "Run the 149-rule slop detector on a project path. Returns findings and score.",
      {"path": {"type": "string", "description": "project directory or file"}}, ["path"],
      lambda a: [PY, os.path.join(HERE, "slopbane.py"), a["path"]]),
     ("slopbane_deep_scan", "Deep vibe scan (tokens/structure/copy/code + optional screenshot audit with centroid detection).",

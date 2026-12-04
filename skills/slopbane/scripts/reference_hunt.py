@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
-"""Print the reference-research plan for a surface kind.
+"""Print the reference-research plan for a surface kind, and with
+--search actually run the searches and record the results.
 
-The agent runs the searches itself (browser.search / browser.open);
-this script emits the query angles, the extraction checklist, and a
-DESIGN.md section scaffold so the research is recorded, not vibes.
+The plan alone was a checklist the agent could skip: it printed query
+angles and the agent was expected to run them itself (browser.search /
+browser.open). With --search this script runs each query through the
+`web-search` CLI (found on PATH, or --search-bin) and writes the
+results to <project>/.slopbane/refs/hunt-<surface>.md, so the research
+exists on disk whether or not the agent follows up. Default (no
+--search) still prints the plan only, for a quick look at the angles.
 """
 import argparse
+import json
+import os
+import shutil
+import subprocess
 import sys
+from datetime import date
 
 PLANS = {
     "commerce": {
@@ -73,11 +83,51 @@ PLANS = {
 }
 
 
+def find_search_bin(explicit):
+    if explicit:
+        return explicit
+    return shutil.which("web-search")
+
+
+def run_search(search_bin, query):
+    """Run one query through the web-search CLI. Returns (results, error):
+    results is a list of {title, url, domain, excerpt} (possibly empty),
+    error is '' on success or a one-line failure reason."""
+    try:
+        r = subprocess.run([search_bin, query], capture_output=True,
+                           text=True, timeout=90)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [], f"cannot run {search_bin} ({e})"
+    if r.returncode != 0:
+        return [], f"web-search exit {r.returncode}: {(r.stderr or r.stdout).strip()[:200]}"
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        return [], "web-search returned non-JSON output"
+    items = data.get("top") or data.get("results") or []
+    results = []
+    for it in items:
+        if not isinstance(it, dict) or not it.get("url"):
+            continue
+        results.append({"title": it.get("title") or it["url"],
+                        "url": it["url"],
+                        "domain": it.get("domain") or "",
+                        "excerpt": it.get("excerpt") or ""})
+    return results, ""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("surface", choices=sorted(PLANS))
     ap.add_argument("--project", default="this project")
     ap.add_argument("--year", default="2026")
+    ap.add_argument("--search", action="store_true",
+                    help="actually run the queries via the web-search CLI and "
+                         "record results to <out>/.slopbane/refs/hunt-<surface>.md")
+    ap.add_argument("--search-bin", default="",
+                    help="web-search binary to run (default: web-search on PATH)")
+    ap.add_argument("--out", default=".",
+                    help="project dir the hunt record is written under (default: .)")
     args = ap.parse_args()
     plan = PLANS[args.surface]
     print(f"# Reference research plan: {args.project} ({args.surface})")
@@ -103,6 +153,49 @@ def main():
     print("- Refused (their brand clothes, their cliches): ...")
     print("\nGate: no URLs in DESIGN.md = research not done = direction incomplete. scripts/design_gate.py enforces the record.")
     print("Verify: screenshot must not be mistakable for one reference, must not read as a material costume, and must do one thing better than every reference.")
+    if not args.search:
+        return 0
+    search_bin = find_search_bin(args.search_bin)
+    if not search_bin:
+        print("error: --search needs the web-search CLI on PATH "
+              "(or pass --search-bin <path>); plan printed above, nothing recorded",
+              file=sys.stderr)
+        return 1
+    queries = [q.format(project=args.project, year=args.year) for q in plan["queries"]]
+    refs_dir = os.path.join(args.out, ".slopbane", "refs")
+    os.makedirs(refs_dir, exist_ok=True)
+    record_path = os.path.join(refs_dir, f"hunt-{args.surface}.md")
+    lines = [f"# Reference hunt: {args.project} ({args.surface})",
+             "",
+             f"Searched {date.today().isoformat()} via `{search_bin}`; "
+             "snippets are not research - open the pages and screenshot "
+             "the real product into this same refs/ dir.",
+             ""]
+    total = 0
+    for q in queries:
+        results, err = run_search(search_bin, q)
+        lines.append(f"## Query: {q}")
+        if err:
+            lines.append(f"- search failed: {err}")
+            print(f"warning: search failed for {q!r}: {err}")
+        elif not results:
+            lines.append("- no results")
+            print(f"warning: no results for {q!r}")
+        else:
+            total += len(results)
+            for it in results:
+                lines.append(f"- [{it['title']}]({it['url']})"
+                             + (f" - {it['domain']}" if it["domain"] else ""))
+                if it["excerpt"]:
+                    lines.append(f"  > {it['excerpt']}")
+        lines.append("")
+    with open(record_path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+    print(f"\nsearch: {total} results across {len(queries)} queries -> {record_path}")
+    if total == 0:
+        print("error: no search returned results; record lists the failures",
+              file=sys.stderr)
+        return 1
     return 0
 
 

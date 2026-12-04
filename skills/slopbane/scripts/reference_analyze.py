@@ -8,11 +8,13 @@ profile, edge density as a density proxy) and token candidates with
 WCAG contrast ratios. Research becomes numbers, not vibes.
 
 Usage:
-  reference_analyze.py <project>            # analyze .slopbane/refs/*.png
-  reference_analyze.py --png <file.png>     # analyze one screenshot
+  reference_analyze.py <project>            # analyze .slopbane/refs/*.{png,jpg,jpeg,webp}
+  reference_analyze.py --png <file>         # analyze one screenshot (png, jpg, or webp)
   reference_analyze.py <project> --distance <build-shot.png>
       # phash distance from build shot to each reference (clone check)
-Exit 0 ok, 2 clone-close (distance mode), 1 infra error. Stdlib only.
+Exit 0 ok, 2 clone-close (distance mode), 1 infra error. PNG decodes
+with the stdlib; JPG/WebP need Pillow (pip install Pillow) and fail
+with a clear message without it.
 """
 # slopbane-disable console-log: CLI analyzer; printed measurements are the product
 import argparse
@@ -21,12 +23,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from deep_scan import decode_png
-from phash import dhash
+from phash import dhash, load_image
 
 
 def pixels(path):
-    width, height, channels, colortype, palette, rows = decode_png(path)
+    width, height, rows = load_image(path)
     step = max(1, (width * height) // 120000)
     counts = collections.Counter()
     total = 0
@@ -34,17 +35,10 @@ def pixels(path):
     edges = 0
     prev = None
     for row in rows:
-        for x in range(width):
+        for rgb in row:
             seen += 1
             if seen % step:
                 continue
-            off = x * channels
-            if colortype == 3:
-                rgb = palette[row[off]] if palette else (row[off],) * 3
-            elif colortype == 0:
-                rgb = (row[off],) * 3
-            else:
-                rgb = tuple(row[off:off + 3])
             counts[(rgb[0] // 16, rgb[1] // 16, rgb[2] // 16)] += 1
             if prev is not None and sum(abs(a - b) for a, b in zip(rgb, prev)) > 90:
                 edges += 1
@@ -104,6 +98,9 @@ def analyze(path):
     return {"gray": grays / total, "sat": sat / total, "density": density}
 
 
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("project", nargs="?")
@@ -111,7 +108,11 @@ def main():
     ap.add_argument("--distance", metavar="BUILD_SHOT")
     args = ap.parse_args()
     if args.png:
-        analyze(args.png)
+        try:
+            analyze(args.png)
+        except (ValueError, OSError) as e:
+            print(f"reference_analyze: cannot decode {args.png} ({e})", file=sys.stderr)
+            return 1
         return 0
     if not args.project:
         ap.print_help()
@@ -120,17 +121,29 @@ def main():
     if not os.path.isdir(refs):
         print(f"no .slopbane/refs in {args.project}: save real product screenshots there first")
         return 1
-    files = sorted(f for f in os.listdir(refs) if f.lower().endswith(".png"))
+    files = sorted(f for f in os.listdir(refs) if f.lower().endswith(IMAGE_EXTS))
     if not files:
-        print("no PNG screenshots in .slopbane/refs")
+        print("no image screenshots (.png/.jpg/.jpeg/.webp) in .slopbane/refs")
         return 1
     for f in files:
-        analyze(os.path.join(refs, f))
+        try:
+            analyze(os.path.join(refs, f))
+        except (ValueError, OSError) as e:
+            print(f"reference_analyze: cannot decode {f} ({e})", file=sys.stderr)
+            return 1
     if args.distance:
-        bh = dhash(args.distance)
+        try:
+            bh = dhash(args.distance)
+        except (ValueError, OSError) as e:
+            print(f"reference_analyze: cannot decode {args.distance} ({e})", file=sys.stderr)
+            return 1
         worst = (65, None)
         for f in files:
-            d = bin(bh ^ dhash(os.path.join(refs, f))).count("1")
+            try:
+                d = bin(bh ^ dhash(os.path.join(refs, f))).count("1")
+            except (ValueError, OSError) as e:
+                print(f"reference_analyze: cannot decode {f} ({e})", file=sys.stderr)
+                return 1
             print(f"  distance to {f}: {d} bits")
             if d < worst[0]:
                 worst = (d, f)

@@ -217,7 +217,7 @@ Vibe: mechanical, tireless, zero taste.
 Voice: counts and locations. A finding is a coordinate, not an accusation.
 Signature move: same input, same output, every run. Says so when a rule cannot see something.
 Refuses: judging intent, waiving findings, claiming a clean bill beyond its rules.
-Entry: "Scanner running. 148 rules, no opinions."
+Entry: "Scanner running. 149 rules, no opinions."
 Exit: "Scan complete. Findings need a fix or a one-line justification."
 
 ### The Analyst: `deep`

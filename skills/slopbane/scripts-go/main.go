@@ -43,6 +43,17 @@ var copyExt = map[string]bool{".html": true, ".htm": true, ".jsx": true, ".tsx":
 var skipDirs = map[string]bool{"node_modules": true, ".git": true, "dist": true, "build": true, ".next": true, "__pycache__": true, "vendor": true}
 var severityWeight = map[string]int{"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
 
+// layerOf returns the layer of a finding: delivery = evidence the page
+// was AI-delivered (blocks the gate), style = reads as generated
+// (advisory). Derived from severity so no rule needs a second
+// severity-like label.
+func layerOf(sev string) string {
+	if sev == "hard" || sev == "purpose" {
+		return "delivery"
+	}
+	return "style"
+}
+
 type Rule struct {
 	ID       string
 	Category string
@@ -260,6 +271,7 @@ var rules = []*Rule{
 	{"webgl-no-reduced-motion", "ui", "advisory", uiExt, "", "WebGL render loop with no prefers-reduced-motion path", nil, nil},
 	{"fake-form-thanks", "ui", "purpose", uiExt, "", "form says thanks without sending anything, a success state with no network behind it", nil, nil},
 	{"serif-terracotta", "ui", "advisory", uiExt, "", "serif display + terracotta accent + cream ground, the converged generated cluster", nil, nil},
+	{"saas-2026-cluster", "ui", "purpose", uiExt, "", "2026 AI-startup SaaS cluster: cream ground + terracotta accent + serif display with 2+ stock signals", nil, nil},
 	{"no-focus-visible", "ui", "quality", uiExt, "", "hover states styled but no focus style anywhere, keyboard users get no indicator", nil, nil},
 	{"no-disabled-state", "ui", "advisory", uiExt, "", "disabled controls in markup with no disabled styling, the state exists but is undesigned", nil, nil},
 	{"monotonous-spacing", "ui", "advisory", uiExt, "", "every section padded identically, rhythm replaced by repetition", nil, nil},
@@ -471,6 +483,7 @@ type Finding struct {
 	Rule     string `json:"rule"`
 	Category string `json:"category"`
 	Severity string `json:"severity"`
+	Layer    string `json:"layer"`
 	Line     int    `json:"line"`
 	Message  string `json:"message"`
 	Snippet  string `json:"snippet"`
@@ -630,7 +643,7 @@ func scanFile(path string, data []byte) FileResult {
 		if r := []rune(s); len(r) > 160 {
 			s = string(r[:160])
 		}
-		findings = append(findings, Finding{r.ID, r.Category, r.Severity, lineNo, r.Message, s})
+		findings = append(findings, Finding{r.ID, r.Category, r.Severity, layerOf(r.Severity), lineNo, r.Message, s})
 	}
 	byID := map[string]*Rule{}
 	for _, r := range rules {
@@ -920,6 +933,49 @@ func scanFile(path string, data []byte) FileResult {
 		terracotta := containsAny([]string{"#c05621", "#c2410c", "#9a3412", "#b4552d", "#a0522d", "#c66a3d", "#a44a24", "#b45309"})
 		if serifDisplay && terracotta && cream {
 			add(byID["serif-terracotta"], 1, "serif display + terracotta accent + cream ground")
+		}
+		// 2026 AI-startup SaaS cluster: the converged 2026 default is a
+		// palette core (cream ground + terracotta accent + serif display)
+		// PLUS stock supporting signals. The core alone is not slop - a
+		// deliberate cream page with its own serif has only 2 of the 3
+		// core legs and no support, and a real SaaS page has the support
+		// signals but none of the core. Fire only when the full core is
+		// present AND >= 2 support signals converge, so neither a
+		// deliberate cream background nor a stock SaaS layout trips it
+		// on its own.
+		if serifDisplay && terracotta && cream {
+			fired := map[string]bool{}
+			for _, f := range findings {
+				fired[f.Rule] = true
+			}
+			var support []string
+			if fired["stock-font-pair"] {
+				support = append(support, "stock font pair")
+			}
+			if fired["centered-hero"] {
+				support = append(support, "centered hero")
+			}
+			if fired["buzzword"] {
+				support = append(support, "buzzwords")
+			}
+			if saasGrad {
+				support = append(support, "purple-blue gradient")
+			}
+			if fired["bento-grid"] {
+				support = append(support, "bento grid")
+			}
+			if fired["gradient-blob"] {
+				support = append(support, "gradient blob")
+			}
+			if fired["count-up-stats"] {
+				support = append(support, "count-up stats")
+			}
+			if fired["eyebrow-chip"] {
+				support = append(support, "eyebrow chip")
+			}
+			if len(support) >= 2 {
+				add(byID["saas-2026-cluster"], 1, fmt.Sprintf("2026 SaaS cluster (support %d/8): %s", len(support), strings.Join(support, ", ")))
+			}
 		}
 		hoverStyled := strings.Contains(low, ":hover") || strings.Contains(low, "hover:")
 		focusStyled := strings.Contains(low, ":focus") || strings.Contains(low, "focus:") || strings.Contains(low, "focus-visible:")
@@ -1216,7 +1272,7 @@ func main() {
 	}
 	if has("--list-rules") {
 		for _, r := range rules {
-			fmt.Printf("%s\t%s\t%s\t%s\n", r.ID, r.Category, r.Severity, r.Message)
+			fmt.Printf("%s\t%s\t%s\t%s\t%s\n", r.ID, r.Category, r.Severity, layerOf(r.Severity), r.Message)
 		}
 		fmt.Printf("\n%d rules.\n", len(rules))
 		return
@@ -1402,12 +1458,14 @@ func main() {
 
 	total, raw := 0, 0
 	bySev := map[string]int{}
+	byLayer := map[string]int{}
 	blocking := false
 	for _, r := range results {
 		for _, f := range r.Findings {
 			total++
 			raw += severityWeight[f.Severity]
 			bySev[f.Severity]++
+			byLayer[f.Layer]++
 			if f.Severity == "hard" || f.Severity == "purpose" {
 				blocking = true
 			}
@@ -1442,16 +1500,33 @@ func main() {
 			fmt.Printf("\n%s\n", r.Path)
 			sorted := append([]Finding{}, r.Findings...)
 			sort.Slice(sorted, func(i, j int) bool { return sorted[i].Line < sorted[j].Line })
+			var delivery, style []Finding
 			for _, f := range sorted {
-				fmt.Printf("  L%d [%s] %s: %s\n      %s\n", f.Line, f.Severity, f.Rule, f.Message, f.Snippet)
+				if f.Severity == "hard" || f.Severity == "purpose" {
+					delivery = append(delivery, f)
+				} else {
+					style = append(style, f)
+				}
+			}
+			if len(delivery) > 0 {
+				fmt.Println("  Delivery artifacts (evidence the page was AI-delivered):")
+				for _, f := range delivery {
+					fmt.Printf("    L%d [%s] %s: %s\n        %s\n", f.Line, f.Severity, f.Rule, f.Message, f.Snippet)
+				}
+			}
+			if len(style) > 0 {
+				fmt.Println("  Style warnings (reads as generated, justify or change):")
+				for _, f := range style {
+					fmt.Printf("    L%d [%s] %s: %s\n        %s\n", f.Line, f.Severity, f.Rule, f.Message, f.Snippet)
+				}
 			}
 		}
 		scopeNote := ""
 		if newOnly {
 			scopeNote = " new against baseline,"
 		}
-		fmt.Printf("\nSlop score: %d/100 across %d files,%s %d findings (hard %d, purpose %d, quality %d, advisory %d)\n",
-			score, len(results), scopeNote, total, bySev["hard"], bySev["purpose"], bySev["quality"], bySev["advisory"])
+		fmt.Printf("\nSlop score: %d/100 across %d files,%s %d findings (hard %d, purpose %d, quality %d, advisory %d) [delivery %d, style %d]\n",
+			score, len(results), scopeNote, total, bySev["hard"], bySev["purpose"], bySev["quality"], bySev["advisory"], byLayer["delivery"], byLayer["style"])
 		fmt.Println("A finding is not a verdict. Justify it in one line or change it.")
 	}
 	if blocking {
@@ -1486,7 +1561,7 @@ func buildSARIF(results []FileResult) string {
 	for _, r := range rules {
 		sRules = append(sRules, sarifRule{ID: r.ID, Name: r.ID,
 			ShortDescription: map[string]string{"text": r.Message},
-			Properties:       map[string]interface{}{"category": r.Category, "severity": r.Severity}})
+			Properties:       map[string]interface{}{"category": r.Category, "severity": r.Severity, "layer": layerOf(r.Severity)}})
 	}
 	var sResults []sarifResult
 	for _, res := range results {

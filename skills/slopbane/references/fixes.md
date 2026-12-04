@@ -2,6 +2,12 @@
 
 A finding is not done when it is understood. It is done when the code changed or a one line justification exists in the gate report. This file gives the concrete repair for every detector rule and every deep_scan subscore, so the `zero` mode loop always has a next action. Work rule by rule, rerun the detector after each batch, and never suppress a rule to reach zero.
 
+## Layers: what kind of evidence is this?
+
+Every finding carries a layer, derived from its severity. The layer never changes a score or a gate bar; it says what to do first.
+- **delivery** (hard + purpose): evidence the page was AI-delivered - a stock template, a generated cluster, a placeholder, a fake state. These block the gate; fix or justify each one before anything else. The human report lists them first under "Delivery artifacts".
+- **style** (quality + advisory): reads as generated or needs a reason (sprawl, a stock pairing, one familiar palette leg). Advisory by itself; fix in the zero loop, justify, or leave. The human report lists them under "Style warnings".
+
 ## UI surface
 
 - **ai-gradient**: replace the blue-purple gradient with the brand color as a flat surface, or a gradient built from two brand hues with a reason (depth, state, image blend). If the gradient carries no information, delete it.
@@ -64,6 +70,7 @@ A finding is not done when it is understood. It is done when the code changed or
 - **webgl-no-reduced-motion**: gate the render loop on `matchMedia('(prefers-reduced-motion: reduce)')`: render one static frame, or stop the loop entirely, for users who asked for stillness.
 - **fake-form-thanks**: wire the form to its real endpoint, or label the demo honestly in the UI. A thanks message with no network call behind it is a lie the interface tells.
 - **serif-terracotta**: break the cluster: change one leg of the trio (a grotesk display face, a non-terracotta accent, or a ground that is not cream) and re-derive the palette from the audience world.
+- **saas-2026-cluster**: break the cluster, not one leg: the rule only fires on the full palette core (cream + terracotta + serif) with 2+ stock signals, so removing any core leg clears it - but a retint that keeps the core and swaps one signal for another is not a fix. Give the page its own identity: a display face chosen for this product's world, an accent with a named job, a hero composed around a real artifact instead of the centered stack, and sections shaped by the content instead of the bento grid. A deliberate cream background with its own serif and no stock signals never trips this rule; keep it that way.
 - **no-focus-visible**: add a `:focus-visible` style from the palette (a ring token at 3:1 contrast or better, drawn instantly, never transitioned). Hover without focus leaves keyboard users blind.
 - **no-disabled-state**: style `:disabled` (and `[disabled]`) so the state reads as intentional: reduced contrast, no hover response, cursor unchanged. A disabled control that looks enabled is a trap.
 - **monotonous-spacing**: vary section padding by content weight: hero and closing sections breathe, dense sections tighten. One value everywhere is rhythm replaced by repetition.

@@ -263,7 +263,8 @@ WORLDS = [
 
 
 REGISTRY = os.path.expanduser("~/.slopbane/used-worlds.json")
-TASTE_HOME = os.environ.get("SLOPANE_HOME") or os.path.expanduser("~/.slopbane")
+TASTE_HOME = (os.environ.get("SLOPBANE_HOME") or os.environ.get("SLOPANE_HOME")
+              or os.path.expanduser("~/.slopbane"))
 TASTE_PATH = os.path.join(TASTE_HOME, "taste-profile.json")
 
 # Taste families are material-system names ("flat editorial", "dark

@@ -13,8 +13,11 @@ Usage:
   direction_cards.py --project "LacakAset" --out cards.html \
       --headline "14 aset, 4 butuh perhatian" --cta "Checkout aset" \
       --rows "ThinkPad X1 Carbon|terlambat 1 hari;MacBook Pro 14|2 jam lagi"
-Families rendered: modern, vivid, app, soft, hard, dark, hairline
-(drop with --skip <family>).
+Families rendered: modern, vivid, app, soft, hard, dark-instrument, hairline
+(drop with --skip <family>). Families the taste profile records as
+rejected are skipped by default (use --include-rejected to show them);
+the family key is the canonical material-system name, so it matches
+the taste profile and the detector rule of the same name.
 
 Field lesson (2026-11-30): generic swatch cards read as recycled
 families and were rejected as slop themselves. Pass --rows with the
@@ -23,7 +26,26 @@ product surface in that material, not a placeholder mockup. Stdlib only.
 """
 import argparse
 import html
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import taste_profile  # noqa: E402  (same scripts dir; reads the taste profile)
+
+
+def _norm(name):
+    return " ".join(str(name).lower().replace("-", " ").split())
+
+
+def rejected_families():
+    """Families the taste profile records as rejected, normalized so
+    'dark-instrument' and 'dark instrument' are the same family."""
+    try:
+        data = taste_profile.load()
+    except Exception:
+        return set()
+    return {_norm(v.get("family", "")) for v in data.get("verdicts", [])
+            if v.get("verdict") == "rejected" and v.get("family")}
 
 FAMILIES = {
     "modern": {
@@ -120,7 +142,7 @@ FAMILIES = {
           .c input{width:100%;border:3px solid #111;padding:10px 12px;font-size:13px;margin-top:10px}
         """,
     },
-    "dark": {
+    "dark-instrument": {
         "name": "Dark instrument",
         "answers": "depth: surface steps, no shadow · edge: 1px hairline · geometry: 6px · surface: flat dark · type: sans + mono numerals",
         "css": """
@@ -191,21 +213,35 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--accent", default="#2b5cff")
     ap.add_argument("--skip", default="")
+    ap.add_argument("--include-rejected", action="store_true",
+                    help="also render families the taste profile records as rejected")
     ap.add_argument("--headline", default="", help="hero headline from the product's real copy")
     ap.add_argument("--sub", default="", help="hero supporting sentence from the product's real copy")
     ap.add_argument("--cta", default="", help="primary action label from the product")
     ap.add_argument("--rows", default="",
                     help="product core-surface rows as 'Title|detail;Title|detail' (max 3 rendered)")
     args = ap.parse_args()
-    skip = {s.strip() for s in args.skip.split(",") if s.strip()}
+    # "dark" is the pre-rename key; it still works as a --skip alias.
+    skip = {("dark-instrument" if s.strip() == "dark" else s.strip())
+            for s in args.skip.split(",") if s.strip()}
     rows = []
     for part in args.rows.split(";"):
         if "|" in part:
             t, d = part.split("|", 1)
             rows.append((t.strip(), d.strip()))
-    cards = [card_html(k, f, args.project, args.accent, args.headline, args.sub,
-                       args.cta, rows or None)
-             for k, f in FAMILIES.items() if k not in skip]
+    rejected = set() if args.include_rejected else rejected_families()
+    skipped_taste = []
+    cards = []
+    for k, f in FAMILIES.items():
+        if k in skip:
+            continue
+        if _norm(k) in rejected or _norm(f["name"]) in rejected:
+            skipped_taste.append(f["name"])
+            continue
+        cards.append(card_html(k, f, args.project, args.accent, args.headline, args.sub,
+                               args.cta, rows or None))
+    for name in skipped_taste:
+        print(f"skipped rejected family: {name} (taste profile; use --include-rejected to show it)")
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Direction cards: {html.escape(args.project)}</title>

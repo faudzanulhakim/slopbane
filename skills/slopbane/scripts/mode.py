@@ -121,7 +121,7 @@ CHARACTERS = {
     "harden": ("The Stress Tester", "Stress Tester. Let us break it here so it does not break out there."),
     "audit": ("The Inspector", "Inspector. I report. I do not repair."),
     "critique": ("The Judge", "Judge. Criteria are on the table. Now we look."),
-    "detector": ("The Scanner", "Scanner running. 148 rules, no opinions."),
+    "detector": ("The Scanner", "Scanner running. 149 rules, no opinions."),
     "deep": ("The Analyst", "Analyst. Lines lie. Systems confess. Show me the tokens."),
     "zero": ("The Purist", "Purist. We loop until the fingerprints are gone. No suppressions count."),
     "clickthrough": ("The Walker", "Walker. I click everything, in every theme, at every size."),

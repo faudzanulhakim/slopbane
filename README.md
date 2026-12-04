@@ -10,7 +10,7 @@ Everything runs offline. No API key, no network, no dependencies: Python 3 stand
 
 - **Direction before building.** A one-line Design Read (surface, audience, visual language, ENERGY/RHYTHM/MOTION dials, visitor mode), an anti-convergence round that excludes the category default and its predictable opposite, and `PRODUCT.md` + `DESIGN.md` written into the project from templates.
 - **A session flow with choices.** Five phases (START, DIRECTION, BUILD, VERIFY, STOP) holding 31 modes. Every mode ends at a choice point with numbered options; picks are recorded in `<project>/.slopbane/session.json` so any agent can resume the session. Every mode has a character: a behavioral contract for voice, signature move, and hard refusals.
-- **Two deterministic scanners.** A 148-rule line detector (Rust, Go, and Python builds, identical findings including baseline keys) covering UI tells, code shape, and copy. A deep scanner measuring design-token discipline, page-skeleton match against canonical templates, copy genericness, code AST shape, and screenshot palette.
+- **Two deterministic scanners.** A 149-rule line detector (Rust, Go, and Python builds, identical findings including baseline keys) covering UI tells, code shape, and copy. A deep scanner measuring design-token discipline, page-skeleton match against canonical templates, copy genericness, code AST shape, and screenshot palette.
 - **A fix loop to zero.** Every rule has a concrete fix recipe. The `zero` mode loops scan, fix, rescan until there are 0 blocking findings and the deep vibe score is under threshold (max 5 rounds; suppression comments never count as a fix).
 - **Redesign of finished projects.** Inventory first, preserve-or-replace stated in one line, migration in per-commit slices with rollback, baseline gating so legacy findings outside the slice do not block it, and a regression pass before reporting.
 - **Honesty rules.** No invented statistics, testimonials, customers, or proof. Stand-ins are labeled in code and in the report. No check is claimed unless it ran.
@@ -98,11 +98,11 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 
 | Script | Purpose |
 |---|---|
-| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 148 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
+| `scripts-rust/bin/slopbane` | Fastest detector (Rust), 149 rules, parallel scan, cache, SARIF. Identical findings to the Go and Python builds (parity-tested), about 4x faster than Go locally. Prebuilt for linux/amd64; source in `scripts-rust/src/main.rs`, rebuild with `scripts-rust/build.sh`. |
 | `scripts-rust/wasm/slopbane.wasm` + `slopbane.js` | The same detector compiled to WebAssembly for the browser. `loadSlopbane(url)` then `scan(name, text)` returns the CLI `--json` shape (parity-tested). Rebuild with `scripts-rust/build-wasm.sh`. |
 | `scripts-rust-deep/bin/slopbane-deep` | Rust port of the deep scan: tokens, structure, copy and JS code subscores identical to `deep_scan.py`, about 3-4x faster. Python-AST code analysis and `--shot` PNG analysis stay in `deep_scan.py`. Source in `scripts-rust-deep/src/main.rs`, rebuild with `scripts-rust-deep/build.sh`. |
-| `scripts-go/bin/slopbane` | Fast detector, 148 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
-| `scripts/slopbane.py` | The same 148-rule detector in Python 3 stdlib, for machines without a matching binary. |
+| `scripts-go/bin/slopbane` | Fast detector, 149 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
+| `scripts/slopbane.py` | The same 149-rule detector in Python 3 stdlib, for machines without a matching binary. |
 | `scripts/deep_scan.py` | System-level scan: token discipline, skeleton fingerprint, copy genericness index, Python AST and JS/TS code analysis, screenshot palette. Prints a vibe score with subscores. |
 | `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. |
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 46-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |

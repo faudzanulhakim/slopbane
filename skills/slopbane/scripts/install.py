@@ -12,6 +12,15 @@ Usage:
   python3 install.py --agent hermes --scope project --project-dir ~/myapp
   python3 install.py --agent claude --dry-run
   python3 install.py --agent claude --remove
+  python3 install.py --agent muse --scope project --selftest
+      # after install, run the installed scripts/selftest.py (takes
+      # minutes) and report PASS/FAIL
+
+Every install runs a smoke check on each freshly installed copy
+(SKILL.md present, installed detector lists the same rule count as
+the source, installed detector scores the source clean-sample 0) and
+prints "install selftest: PASS/FAIL". A failed smoke check exits 1:
+the copy on disk is not a working install.
 
 Agents: claude, codex, antigravity, opencode, cursor, cline, amp,
 gemini, hermes, copilot, kimi, deepseek, muse, kilo, qoder, pi, qwen, all
@@ -24,6 +33,7 @@ not both, or the same skill name lands twice.
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 
 SKILL_NAME = "slopbane"
@@ -96,6 +106,43 @@ def pointer_block():
     return f"\n{MARKER}\n{POINTER}\n"
 
 
+def _rule_count(det):
+    """Rule count from `slopbane.py --list-rules` (its trailing 'N rules.' line)."""
+    r = subprocess.run([sys.executable, det, "--list-rules"],
+                       capture_output=True, text=True, timeout=60)
+    for ln in reversed(r.stdout.strip().splitlines()):
+        if ln.strip().endswith(" rules."):
+            return ln.strip()
+    return ""
+
+
+def smoke_check(dest, source):
+    """Verify one freshly installed skill dir. Returns (ok, detail)."""
+    if not os.path.isfile(os.path.join(dest, "SKILL.md")):
+        return False, f"{dest}: SKILL.md missing after install"
+    det = os.path.join(dest, "scripts", "slopbane.py")
+    if not os.path.isfile(det):
+        return False, f"{dest}: scripts/slopbane.py missing after install"
+    src_det = os.path.join(source, "scripts", "slopbane.py")
+    try:
+        src_n = _rule_count(src_det)
+        dst_n = _rule_count(det)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"{dest}: cannot run detector ({e})"
+    if not dst_n or src_n != dst_n:
+        return False, f"{dest}: rule count {dst_n or '?'} != source {src_n or '?'}"
+    clean = os.path.join(source, "examples", "clean-sample.html")
+    if os.path.isfile(clean):
+        try:
+            r = subprocess.run([sys.executable, det, "--score-only", clean],
+                               capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as e:
+            return False, f"{dest}: cannot score clean sample ({e})"
+        if r.stdout.strip() != "0":
+            return False, f"{dest}: clean-sample scores {r.stdout.strip()} (want 0)"
+    return True, f"{dest}: {dst_n}, clean-sample 0"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", default=None,
@@ -108,6 +155,9 @@ def main():
     ap.add_argument("--remove", action="store_true")
     ap.add_argument("--no-pointer", action="store_true")
     ap.add_argument("--list", action="store_true", help="list supported agents and exit")
+    ap.add_argument("--selftest", action="store_true",
+                    help="after install, run the installed scripts/selftest.py "
+                         "(takes minutes) and report PASS/FAIL")
     args = ap.parse_args()
 
     if args.list:
@@ -152,6 +202,7 @@ def main():
                 targets.setdefault(extra, []).append(a)
 
     installed_dirs = []
+    fresh_dirs = []
     for rel, covered in sorted(targets.items()):
         dest = os.path.join(base, rel, SKILL_NAME)
         installed_dirs.append(rel)
@@ -172,6 +223,7 @@ def main():
                 shutil.rmtree(dest)
             shutil.copytree(source, dest,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
+            fresh_dirs.append(dest)
 
     # Slash command files: every agent with a command-file mechanism gets a
     # /slopbane entry point in its own format, at project and global scope.
@@ -322,6 +374,40 @@ def main():
         print(f"note: {n}")
     if not args.remove:
         print("done. Start a new agent session so the skill loads.")
+
+    # Smoke verification of the freshly installed copies: a copy that
+    # does not run is not an install. Skipped when nothing was freshly
+    # installed (already installed; use --force to reinstall and verify)
+    # and skipped on --dry-run / --remove.
+    if not args.remove and not args.dry_run:
+        if not fresh_dirs:
+            print("install selftest: SKIP (nothing freshly installed)")
+        else:
+            failed = []
+            for dest in fresh_dirs:
+                ok, detail = smoke_check(dest, source)
+                print(f"install selftest: {'PASS' if ok else 'FAIL'} - {detail}")
+                if not ok:
+                    failed.append(dest)
+            if failed:
+                return 1
+        if args.selftest:
+            # Full selftest of the installed copy. Slow (minutes); the
+            # user asked for it explicitly with --selftest.
+            dest = fresh_dirs[0] if fresh_dirs else os.path.join(
+                base, sorted(targets)[0], SKILL_NAME)
+            st = os.path.join(dest, "scripts", "selftest.py")
+            print(f"running full installed selftest (takes minutes): {st}")
+            try:
+                r = subprocess.run([sys.executable, st],
+                                   capture_output=True, text=True)
+            except (OSError, subprocess.SubprocessError) as e:
+                print(f"install selftest: FAIL - cannot run {st} ({e})")
+                return 1
+            tail = "\n".join(r.stdout.strip().splitlines()[-3:])
+            print(tail)
+            print(f"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}")
+            return r.returncode
     return 0
 
 

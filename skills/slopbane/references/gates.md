@@ -60,7 +60,7 @@ Toolchain: a headless browser (Playwright Chromium, chrome-headless-shell, or a 
 
 1. Gate line first: `GATE: PASS` or `GATE: FAIL` with the failing items, or `GATE: MANUAL` with why a gate could not run. Never claim a check that did not run.
 2. Design Read and chosen direction, two lines.
-3. Detector result: score, findings by severity, each purpose finding with its fix or one-line justification.
+3. Detector result: score, findings by severity and by layer (delivery first, then style), each purpose finding with its fix or one-line justification.
 4. What replaced each borrowed part, one line each.
 5. Assets drawn: what, where it went, provider and fallback hop, cost. Full cost ledger when anything was spent: balance at start, planned total and its approval, processing lines, running total, fixes with their approvals, balance left.
 6. Click-through evidence, element by element, plus themes and breakpoints exercised.
@@ -72,7 +72,7 @@ Toolchain: a headless browser (Playwright Chromium, chrome-headless-shell, or a 
 ## Detector in CI
 
 - Install the gate into a project with `scripts/gate_install.py <project> [--baseline]`: it copies the GitHub Actions workflow (`templates/github-actions/slopbane.yml`: detector with SARIF upload to code scanning, then deep scan at `--fail-over 40`) and the pre-commit hook (`templates/githooks/pre-commit`, staged files only; framework users take `templates/pre-commit/.pre-commit-hooks.yaml`). Activate hooks with `git config core.hooksPath .githooks`. On legacy projects `--baseline` snapshots current findings so only new ones fail; uncomment `BASELINE` in the workflow.
-- Prefer the Go binary (`scripts-go/bin/slopbane`) in CI and pre-commit hooks. It runs the same 148 rules as `scripts/slopbane.py` with identical findings, scans files in parallel, and with `--cache <file>` skips unchanged files on rescans.
+- Prefer the Go binary (`scripts-go/bin/slopbane`) in CI and pre-commit hooks. It runs the same 149 rules as `scripts/slopbane.py` with identical findings, scans files in parallel, and with `--cache <file>` skips unchanged files on rescans.
 - Pair it with `scripts/deep_scan.py <project> --fail-over 40` in CI for the system-level fingerprints the line rules cannot see: token discipline, skeleton match, copy genericness, code AST, screenshot palette. The `zero` mode loop in `references/fixes.md` is the procedure when either gate fails.
 - Use `--sarif` output for GitHub code scanning or any SARIF consumer, `--baseline <file>` on legacy projects so only new findings gate, and `--fail-over <score>` as the CI threshold.
 - Rebuild binaries from source with `scripts-go/build.sh` (Go 1.23+, no dependencies).

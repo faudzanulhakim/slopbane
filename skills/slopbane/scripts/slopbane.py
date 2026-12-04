@@ -26,6 +26,18 @@ Usage:
 
 Exit codes: 0 = no blocking findings, 2 = blocking findings, 1 = scan error.
 Suppress one rule in a file with a comment: slopbane-disable <rule-id>: <reason> (legacy slop-disable and untemplated-disable still work)
+
+Layers: every finding belongs to one of two layers, derived from its
+severity - the layer never changes a score or a gate bar, it only says
+what kind of evidence the finding is:
+  delivery  hard + purpose: evidence the page was AI-delivered (a stock
+            template, a generated cluster, a placeholder, a fake state).
+            These block the gate; fix or justify each one.
+  style     quality + advisory: reads as generated / needs a reason
+            (sprawl, stock pairing, a single familiar palette leg).
+            Advisory by itself; fix in the zero loop, justify, or leave.
+The human report groups delivery first, then style; --json findings
+carry a "layer" field and --list-rules shows a layer column.
 """
 
 import json
@@ -439,6 +451,8 @@ RULES = [
      "form says thanks without sending anything, a success state with no network behind it"),
     ("serif-terracotta", "ui", "advisory", UI_EXT, None,
      "serif display + terracotta accent + cream ground, the converged generated cluster"),
+    ("saas-2026-cluster", "ui", "purpose", UI_EXT, None,
+     "2026 AI-startup SaaS cluster: cream ground + terracotta accent + serif display with 2+ stock signals"),
     ("no-focus-visible", "ui", "quality", UI_EXT, None,
      "hover states styled but no focus style anywhere, keyboard users get no indicator"),
     ("no-disabled-state", "ui", "advisory", UI_EXT, None,
@@ -450,6 +464,15 @@ RULES = [
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
+
+# Layer of a finding: delivery = evidence the page was AI-delivered
+# (blocks the gate), style = reads as generated (advisory). Derived
+# from severity so no rule needs a second severity-like label.
+DELIVERY_SEVERITIES = ("hard", "purpose")
+
+
+def layer_of(severity):
+    return "delivery" if severity in DELIVERY_SEVERITIES else "style"
 
 
 def iter_files(paths):
@@ -538,6 +561,7 @@ def scan_file(path):
             return
         findings.append({
             "rule": rid, "category": cat, "severity": sev,
+            "layer": layer_of(sev),
             "line": line_no, "message": rule[5],
             "snippet": snippet.strip()[:160],
         })
@@ -716,6 +740,37 @@ def scan_file(path):
             "#c05621", "#c2410c", "#9a3412", "#b4552d", "#a0522d", "#c66a3d", "#a44a24", "#b45309"))
         if serif_display and terracotta and cream:
             add(by_id["serif-terracotta"], 1, "serif display + terracotta accent + cream ground")
+        # 2026 AI-startup SaaS cluster: the converged 2026 default is a
+        # palette core (cream ground + terracotta accent + serif display)
+        # PLUS stock supporting signals. The core alone is not slop - a
+        # deliberate cream page with its own serif has only 2 of the 3
+        # core legs and no support, and a real SaaS page has the support
+        # signals but none of the core. Fire only when the full core is
+        # present AND >= 2 support signals converge, so neither a
+        # deliberate cream background nor a stock SaaS layout trips it
+        # on its own.
+        if serif_display and terracotta and cream:
+            fired = {f["rule"] for f in findings}
+            support = []
+            if "stock-font-pair" in fired:
+                support.append("stock font pair")
+            if "centered-hero" in fired:
+                support.append("centered hero")
+            if "buzzword" in fired:
+                support.append("buzzwords")
+            if saas_grad:
+                support.append("purple-blue gradient")
+            if "bento-grid" in fired:
+                support.append("bento grid")
+            if "gradient-blob" in fired:
+                support.append("gradient blob")
+            if "count-up-stats" in fired:
+                support.append("count-up stats")
+            if "eyebrow-chip" in fired:
+                support.append("eyebrow chip")
+            if len(support) >= 2:
+                add(by_id["saas-2026-cluster"], 1,
+                    f"2026 SaaS cluster (support {len(support)}/8): {', '.join(support)}")
         hover_styled = ":hover" in low or "hover:" in low
         focus_styled = ":focus" in low or "focus:" in low or "focus-visible:" in low
         if interactive >= 3 and styled and hover_styled and not focus_styled:
@@ -803,7 +858,7 @@ def scan_file(path):
 def main(argv):
     if "--list-rules" in argv:
         for r in RULES:
-            print(f"{r[0]}\t{r[1]}\t{r[2]}\t{r[5]}")
+            print(f"{r[0]}\t{r[1]}\t{r[2]}\t{layer_of(r[2])}\t{r[5]}")
         print(f"\n{len(RULES)} rules.")
         return 0
     as_json = "--json" in argv
@@ -882,15 +937,26 @@ def main(argv):
             if not r["findings"]:
                 continue
             print(f"\n{r['path']}")
-            for f in sorted(r["findings"], key=lambda x: x["line"]):
-                print(f"  L{f['line']} [{f['severity']}] {f['rule']}: {f['message']}")
-                print(f"      {f['snippet']}")
+            delivery = [f for f in r["findings"] if f["severity"] in DELIVERY_SEVERITIES]
+            style = [f for f in r["findings"] if f["severity"] not in DELIVERY_SEVERITIES]
+            if delivery:
+                print("  Delivery artifacts (evidence the page was AI-delivered):")
+                for f in sorted(delivery, key=lambda x: x["line"]):
+                    print(f"    L{f['line']} [{f['severity']}] {f['rule']}: {f['message']}")
+                    print(f"        {f['snippet']}")
+            if style:
+                print("  Style warnings (reads as generated, justify or change):")
+                for f in sorted(style, key=lambda x: x["line"]):
+                    print(f"    L{f['line']} [{f['severity']}] {f['rule']}: {f['message']}")
+                    print(f"        {f['snippet']}")
         by_sev = Counter(f["severity"] for f in all_findings)
+        by_layer = Counter(f["layer"] for f in all_findings)
         scope_note = " new against baseline," if new_only else ""
         print(f"\nSlop score: {score}/100 across {len(results)} files,{scope_note} "
               f"{len(all_findings)} findings "
               f"(hard {by_sev.get('hard',0)}, purpose {by_sev.get('purpose',0)}, "
-              f"quality {by_sev.get('quality',0)}, advisory {by_sev.get('advisory',0)})")
+              f"quality {by_sev.get('quality',0)}, advisory {by_sev.get('advisory',0)}) "
+              f"[delivery {by_layer.get('delivery',0)}, style {by_layer.get('style',0)}]")
         print("A finding is not a verdict. Justify it in one line or change it.")
     return 2 if blocking else 0
 
