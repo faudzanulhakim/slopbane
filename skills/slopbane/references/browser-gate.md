@@ -36,6 +36,21 @@ noise, and **neon share** (pixels with saturation over 0.85 at
 mid-high lightness). Neon in the render fails even when the CSS
 hexes looked tame, because gradients and images render too.
 
+## Rendered-DOM dump (`scripts/render_dump.mjs`)
+
+The line detector reads code; the dump reads what the browser built.
+`render_dump.mjs <page> --out rendered.html --styles-out rendered-styles.txt`
+loads the page in headless Chromium, waits for the DOM to settle
+(scripts run, classes applied, content injected), then writes the
+rendered `outerHTML` and a computed-style inventory as plain text
+(font families, colors, radii, shadows with element counts). The
+ship gate runs the detector and deep_scan on that render with the
+same bars as the source, so JS-injected sections and stylesheet-only
+patterns fail there even when the source is clean. Exit 0 dumped,
+1 infra error. A page with a slow render-blocking script in `<head>`
+has no body yet while the parser stalls there; the dump waits for a
+body (same guard as `grammar_check.mjs`) instead of probing null.
+
 ## Where it runs
 
 Visual verify, after the static scans and before the gate report:
@@ -43,3 +58,10 @@ detector, deep_scan, browser gate, shot diff against the approved
 baseline when one exists. A browser-gate FAIL is P0 (the page is
 broken, not ugly). A shot-diff regression is P1 until a human
 approves the new baseline.
+
+The rendered-DOM gate runs inside `ship_gate.py` (step 2b) and is
+mandatory: no browser or no node fails the gate with install
+instructions, it never passes a build it did not render. The only
+escape hatch is an explicit recorded waiver (`--skip-render
+--render-waiver <reason>`). See `references/gates.md` (Rendered-DOM
+gate) for the full contract.

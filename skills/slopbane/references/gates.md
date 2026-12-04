@@ -36,6 +36,14 @@ Then run the visual verify from `references/visual-verify.md`: screenshot every 
 
 Look at the rendered result once, at the sizes it ships at, and check together: contrast, spacing rhythm, type measure and overflow with real copy, one authored motion moment, all states, browser surfaces themed (selection, caret, scrollbar, focus), copy naming actions and recoveries, every brief requirement findable within seconds. Fix what one look shows before looking again. At most three check renders per pass.
 
+## Rendered-DOM gate (mandatory, inside ship_gate.py)
+
+The source is not the product; the render is. `ship_gate.py` step 2b runs the detector and deep_scan on the DOM the browser actually built, with the same bars as the source (detector score <= 10, zero hard/purpose, no no-imagery; deep_scan vibe <= 25, genericness <= 40), plus `render_check.mjs` geometry (widow lines, unbalanced headings, heading rhythm, over-long rendered lines, first viewport with no visible action). `render_dump.mjs` captures that DOM (scripts run, classes applied, content injected) and a computed-style inventory as plain text, so stylesheet-only patterns and JS-injected sections are scanned like source. A build clean on disk that injects slop at runtime fails here; the gate names the render-only rules in the failure line.
+
+The screenshot for the deep_scan centroid audit is mandatory too: without a render there is no centroid audit, and a gate that never looked at the render must not pass. Liveness, motion QA, visual fingerprint, layout grammar, and tidiness are render checks as well; a missing browser or node fails them with install instructions, never a silent skip.
+
+Toolchain: a headless browser (Playwright Chromium, chrome-headless-shell, or a system Chromium) plus node. Install with `npx @puppeteer/browsers install chrome-headless-shell`, or set `CHROME_BIN` to a Chromium binary; the Playwright cache is found automatically. The only escape hatch is an explicit recorded waiver: `--skip-render --render-waiver <reason>`, printed on the PASS line and stored in ship-record.json. `--max-score`/`--max-vibe`/`--max-generic` are capped at their defaults (10/25/40) and can only make the gate stricter. Never lower a threshold to pass; fix the direction or the build.
+
 ## Gate 5: Critique score (for reviews and major redesigns)
 
 - Cognitive load checklist, 8 items: single focus, chunking at most 4 per group, grouping, clear hierarchy, one thing at a time, at most 4 visible options per decision, no working-memory bridge across screens, progressive disclosure. 0 to 1 failures is low, 2 to 3 moderate, 4 or more critical.
