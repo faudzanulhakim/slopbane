@@ -252,7 +252,7 @@
     "skills/slopbane/scripts/kickoff.py|vague-todo|50|- Refused: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|53|- Ground: TODO",
     "skills/slopbane/scripts/kickoff.py|vague-todo|54|- Surface: TODO",
-    "skills/slopbane/scripts/selftest.py|long-file|1|1550 lines",
+    "skills/slopbane/scripts/selftest.py|long-file|1|1577 lines",
     "skills/slopbane/scripts/selftest.py|patch-script|588|design.replace(\"- dark ground\", \"- asymmetric split hero with overlap\"))",
     "skills/slopbane/scripts/selftest.py|patch-script|591|design_layout = design.replace(\"- dark ground\", \"- asymmetric split hero with overlap\")",
     "skills/slopbane/scripts/selftest.py|patch-script|593|design_layout.replace(\"- gold accent on CTAs\", \"- modern clean premium look\"))",

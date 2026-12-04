@@ -321,7 +321,7 @@ def main():
                 r = run(["node", os.path.join(HERE, "render_check.mjs"), html], timeout=180)
                 if r.returncode == 0:
                     step("rendered DOM (render_check geometry)", True,
-                         "no widow lines, balanced headings, action above the fold")
+                         "no widow lines, balanced headings, action above the fold, contrast ok, padding ok")
                 elif r.returncode == 2:
                     first = [ln.strip() for ln in r.stdout.splitlines()
                              if ln.strip().startswith("[")][:2]

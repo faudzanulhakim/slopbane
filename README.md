@@ -49,7 +49,7 @@ cp -r skills/slopbane ~/.codex/skills/               # Codex
 python3 skills/slopbane/scripts/selftest.py
 ```
 
-173 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit. Exit 0 means the install is healthy.
+177 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit. Exit 0 means the install is healthy.
 
 ## Usage
 
@@ -108,7 +108,7 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 46-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |
 | `scripts/project_audit.py` | Existing-project inventory: stack, pages, components, fonts, colors, detector score per file. |
 | `scripts/install.py` | Multi-agent folder installer: `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
-| `scripts/selftest.py` | Install verification, 173 checks. |
+| `scripts/selftest.py` | Install verification, 177 checks. |
 | `scripts/kickoff.py` | One-command build start: rolls the seed, prints the reference hunt plan, scaffolds DESIGN.md, runs the strict design gate. |
 | `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
 | `scripts/builder_brief.py` | Turns a filled DESIGN.md into a compact paste-ready BUILD SPEC block for builders and other agents. |
@@ -117,7 +117,7 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts/skeleton_gate.py` | Page-skeleton similarity against previously shipped builds; fails near-clones. |
 | `scripts/divergence.py` | Distance of a build from the slop corpus; fails template-close results. |
 | `scripts/comp_spec.py` + `capture_spec.mjs` + `comp_gate.py` + `build_phase.py` | Comp-led path: measure a supplied example (image or live page), build in gated phases, verify with SSIM + masked mismatch + region veto. |
-| `scripts/render_check.mjs` | Rendered-truth geometry checks in a real browser engine (overflow, overlap, orphan lines). |
+| `scripts/render_check.mjs` | Rendered-truth geometry checks in a real browser engine (contrast, padding, orphan lines). |
 | `scripts/taste_profile.py` | Records accepted/rejected direction families per user; the seed roll warns on conflicts. |
 | `scripts/finish_review.py` | Cold finish-review ledger: ship / fix / rebuild verdicts with fix items carried forward. |
 | `scripts/repo_check.py` + `ignore_audit.py` + `wiring.py` | Repo self-lint: version lockstep, stale suppression (waiver rot) audit, lost-connection detection after edits. |

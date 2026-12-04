@@ -1216,6 +1216,33 @@ def main():
                                 widow, "--widths", "1440"],
                                capture_output=True, text=True, timeout=120, env=env)
             check("render_check catches widow line", r.returncode == 2 and "widow" in r.stdout, r.stdout[:100])
+            contrast = os.path.join(td, "contrast.html")
+            open(contrast, "w").write(
+                "<html><head><title>Low contrast fixture</title><style>"
+                "button.cta{color:#fff;background:linear-gradient(90deg,#ff5d3a,#ffb03a);font-size:15px;padding:10px 18px}"
+                "span.tag{color:#ff5d3a;background:#ffe3d3;font-size:13px;padding:4px 8px}"
+                "</style></head><body>"
+                "<button class=\"cta\">Start now</button> <span class=\"tag\">New</span> <a href=\"/x\">Action</a></body></html>")
+            r = subprocess.run([node, os.path.join(skill, "scripts", "render_check.mjs"),
+                                contrast, "--widths", "1440"],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("render_check catches low contrast (1.8:1 / 2.5:1)",
+                  r.returncode == 2 and "low contrast" in r.stdout and "1.8:1" in r.stdout, r.stdout[:200])
+            cramped = os.path.join(td, "cramped.html")
+            open(cramped, "w").write(
+                "<html><head><title>Cramped padding fixture</title><style>"
+                "div.note{border:1px solid #333;padding:0;font-size:14px}</style></head><body>"
+                "<div class=\"note\">Text touches the border</div> <a href=\"/x\">Action</a></body></html>")
+            r = subprocess.run([node, os.path.join(skill, "scripts", "render_check.mjs"),
+                                cramped, "--widths", "1440"],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("render_check catches cramped padding",
+                  r.returncode == 2 and "cramped padding" in r.stdout, r.stdout[:200])
+            r = subprocess.run([node, os.path.join(skill, "scripts", "render_check.mjs"),
+                                os.path.join(skill, "examples", "clean-modern.html"), "--widths", "1440"],
+                               capture_output=True, text=True, timeout=120, env=env)
+            check("render_check passes clean example (contrast + padding)",
+                  r.returncode == 0, r.stdout[:100])
             messy = os.path.join(skill, "examples", "tidiness-messy.html")
             r = subprocess.run([node, os.path.join(skill, "scripts", "tidiness_check.mjs"),
                                 messy, "--widths", "1440"],

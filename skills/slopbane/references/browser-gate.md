@@ -51,6 +51,41 @@ patterns fail there even when the source is clean. Exit 0 dumped,
 has no body yet while the parser stalls there; the dump waits for a
 body (same guard as `grammar_check.mjs`) instead of probing null.
 
+## Computed geometry (`scripts/render_check.mjs`)
+
+Beyond the browser gate's structural checks, `render_check.mjs`
+measures the painted page in headless Chromium at 1440/390px:
+widow lines, unbalanced headings, heading rhythm, over-long
+rendered lines, a first viewport with no visible action, and two
+computed-geometry rules that read the rendered DOM, never the
+source:
+
+- **Low contrast**: the WCAG ratio from the computed `color`
+  against the effective background - the ancestor walk finds the
+  first opaque `background-color`, compositing translucent layers
+  over what is below. Normal text must reach 4.5:1, large text
+  (>=24px, or >=18.66px bold) 3:1. A gradient counts as a set of
+  candidate backgrounds and the text is flagged only when it fails
+  against *every* stop (a gradient that is dark enough on part of
+  its range does not condemn the text); a photo, radial/conic
+  gradient, or multi-layer background is unmeasurable and skipped,
+  never guessed. Gradient-clipped text and transparent colors are
+  skipped too. Findings name the element, size, measured ratio,
+  and the colors.
+- **Cramped padding**: a block-level box that draws its own
+  background or border but gives its direct text less than 4px of
+  breathing room on some side - the text touches the box edge.
+  Direct text only: text inside a nested padded wrapper, or
+  centred by flex, does not count, so a header whose inner wrapper
+  carries the padding never fires.
+
+Both rules are calibrated against the repo's own examples:
+clean-sample, clean-modern, and vibe-fixed stay clean (a
+deliberate cream background or a distinctive font is never
+flagged), while a page with white text on a light-orange gradient
+fails at 1.8:1. Exit 0 clean, 2 findings, 1 infra error. The gate
+runs it at step 2b alongside the rendered-DOM dump.
+
 ## Chrome lifecycle (`scripts/chrome_spawn.mjs`)
 
 Every script that spawns Chrome goes through `chrome_spawn.mjs`:
