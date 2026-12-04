@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Tide Tables: harbour movements</title>
+<meta property="og:image" content="https://tidetables.harbour/tide.jpg">
+<style>
+body{font-family:Georgia,serif;color:#14202b;background:#eef3f6;margin:0}
+main{max-width:68ch;margin:auto;padding:24px}
+h1{font-size:40px}h2{font-size:24px}
+.hero{background-attachment:fixed;background-color:#dbe7ee;padding:64px 24px}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.rise1{animation:rise .6s ease both}
+.rise2{animation:rise .6s ease .1s both}
+.rise3{animation:rise .6s ease .2s both}
+.rise4{animation:rise .6s ease .3s both}
+.rise5{animation:rise .6s ease .4s both}
+.rise6{animation:rise .6s ease .5s both}
+.scrollcue{animation:rise .6s ease both;animation-timeline:scroll()}
+.fade{transition:opacity .3s ease}
+.fade:hover{opacity:.7}
+@media (prefers-reduced-motion: reduce){.rise1,.rise2,.rise3,.rise4,.rise5,.rise6,.scrollcue{animation:none}.fade{transition:none}}
+</style>
+</head>
+<body><main>
+<section class="hero rise1"><h1>Tide Tables</h1><p>Harbour movements for the week, read top to bottom as the water rises.</p></section>
+<section class="rise2"><h2 class="fade">Monday, high water 06:40</h2><p>Ferries leave on the flood. Fishing boats wait for the ebb.</p></section>
+<section class="rise3"><h2 class="fade">Tuesday, high water 07:25</h2><p>Low water exposes the sand bar. The dredger works the channel.</p></section>
+<section class="rise4"><h2>Wednesday, high water 08:10</h2><p>Spring tide. The quay steps disappear under the water by noon.</p></section>
+<section class="rise5"><h2>Thursday, high water 08:55</h2><p>Neap tide follows. Small boats can cross the bar all day.</p></section>
+<section class="rise6"><h2>Friday, high water 09:40</h2><p>Weekend traffic builds from Friday afternoon. Book the ferry early.</p></section>
+<p class="scrollcue">The table scrolls with the tide: the cue above is tied to scroll position.</p>
+</main></body>
+</html>

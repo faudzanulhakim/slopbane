@@ -413,6 +413,125 @@ def main():
               and "\nem-dash\tcopy\tadvisory\tstyle\t" in r.stdout
               and r.stdout.strip().endswith("149 rules."), r.stdout[-80:])
 
+    # 4g. liveliness dials (slice 2026-12-05): DESIGN.md declares
+    # Dial: ENERGY n / RHYTHM n / MOTION n (1-3 each); dial_check
+    # measures the build against the declaration. RHYTHM reuses
+    # deep_scan structure signals on source or rendered HTML; MOTION
+    # needs the dial_motion.mjs probe; ENERGY needs the rendered
+    # styles inventory. Undeclared dials are skipped per-dial, never
+    # defaulted; no Dial line skips the whole step.
+    dc = [py, os.path.join(scripts, "dial_check.py")]
+    with tempfile.TemporaryDirectory() as td:
+        counter = [0]
+
+        def dial_proj(dial_line):
+            counter[0] += 1
+            proj = os.path.join(td, f"dp{counter[0]}")
+            os.makedirs(proj, exist_ok=True)
+            with open(os.path.join(proj, "DESIGN.md"), "w") as fh:
+                fh.write("# P\n\n" + (dial_line + "\n" if dial_line else ""))
+            return proj
+
+        def dial_run(proj, *extra):
+            return run(dc + [proj] + list(extra))
+
+        # Parse: any order/case; out-of-range and non-numeric rejected.
+        p = dial_proj("Dial: motion 2 / energy 1 / RHYTHM 3")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-rhythm-varied.html"))
+        check("dial parse accepts Dial line in any order/case",
+              r.returncode == 0 and "malformed" not in r.stdout, r.stdout[:160])
+        p = dial_proj("Dial: ENERGY 4")
+        r = dial_run(p)
+        check("dial parse rejects out-of-range value",
+              r.returncode == 2 and "malformed Dial line" in r.stdout, r.stdout[:120])
+        p = dial_proj("Dial: MOTION high")
+        r = dial_run(p)
+        check("dial parse rejects non-numeric value",
+              r.returncode == 2 and "malformed Dial line" in r.stdout, r.stdout[:120])
+        # Partial declaration: only the declared dial is checked.
+        p = dial_proj("Dial: MOTION 2")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-motion-static.html"))
+        check("dial parse partial declaration skips undeclared dials",
+              r.returncode == 0
+              and "SKIP  RHYTHM - not declared" in r.stdout
+              and "SKIP  ENERGY - not declared" in r.stdout
+              and "SKIP  MOTION 2 - no motion probe" in r.stdout, r.stdout[:200])
+        # No Dial line at all: the whole step skips, exit 0.
+        p = dial_proj("")
+        r = dial_run(p, "--html", os.path.join(examples, "clean-sample.html"))
+        check("dial check skips cleanly with no Dial line",
+              r.returncode == 0 and "no dials declared in DESIGN.md" in r.stdout, r.stdout[:120])
+        # RHYTHM on source HTML (no render needed).
+        p = dial_proj("Dial: RHYTHM 3")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-rhythm-uniform.html"))
+        check("dial RHYTHM 3 fails uniform sections",
+              r.returncode == 2 and "FAIL  RHYTHM 3" in r.stdout, r.stdout[:160])
+        r = dial_run(p, "--html", os.path.join(examples, "dial-rhythm-varied.html"))
+        check("dial RHYTHM 3 passes varied sections",
+              r.returncode == 0 and "PASS  RHYTHM 3" in r.stdout, r.stdout[:160])
+        p = dial_proj("Dial: RHYTHM 1")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-rhythm-uniform.html"))
+        check("dial RHYTHM 1 passes uniform sections",
+              r.returncode == 0 and "PASS  RHYTHM 1" in r.stdout, r.stdout[:160])
+        # MOTION via the probe (rendered page).
+        motion_files = {}
+        for fname in ("dial-motion-static.html", "dial-motion-rich.html"):
+            mp = os.path.join(td, fname.replace(".html", ".motion.json"))
+            rr = run(["node", os.path.join(scripts, "dial_motion.mjs"),
+                      os.path.join(examples, fname), "--out", mp])
+            motion_files[fname] = mp if rr.returncode == 0 else ""
+        p = dial_proj("Dial: MOTION 3")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-motion-static.html"),
+                     "--motion", motion_files["dial-motion-static.html"])
+        check("dial MOTION 3 fails static page",
+              r.returncode == 2 and "FAIL  MOTION 3" in r.stdout, r.stdout[:160])
+        r = dial_run(p, "--html", os.path.join(examples, "dial-motion-rich.html"),
+                     "--motion", motion_files["dial-motion-rich.html"])
+        check("dial MOTION 3 passes rich motion",
+              r.returncode == 0 and "PASS  MOTION 3" in r.stdout, r.stdout[:160])
+        p = dial_proj("Dial: MOTION 1")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-motion-rich.html"),
+                     "--motion", motion_files["dial-motion-rich.html"])
+        check("dial MOTION 1 fails scroll-driven page",
+              r.returncode == 2 and "FAIL  MOTION 1" in r.stdout, r.stdout[:160])
+        # ENERGY via the rendered styles inventory.
+        styles_files = {}
+        for fname in ("dial-energy-flat.html", "dial-energy-bold.html"):
+            rd = os.path.join(td, fname.replace(".html", ".render"))
+            os.makedirs(rd, exist_ok=True)
+            rr = run(["node", os.path.join(scripts, "render_dump.mjs"),
+                      os.path.join(examples, fname),
+                      "--out", os.path.join(rd, "rendered.html"),
+                      "--styles-out", os.path.join(rd, "rendered-styles.txt")])
+            styles_files[fname] = (os.path.join(rd, "rendered-styles.txt")
+                                   if rr.returncode == 0 else "")
+        p = dial_proj("Dial: ENERGY 3")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-energy-flat.html"),
+                     "--styles", styles_files["dial-energy-flat.html"])
+        check("dial ENERGY 3 fails flat hierarchy",
+              r.returncode == 2 and "FAIL  ENERGY 3" in r.stdout, r.stdout[:160])
+        p = dial_proj("Dial: ENERGY 1")
+        r = dial_run(p, "--html", os.path.join(examples, "dial-energy-bold.html"),
+                     "--styles", styles_files["dial-energy-bold.html"])
+        check("dial ENERGY 1 warns on bold build",
+              r.returncode == 0 and "WARN  ENERGY 1" in r.stdout, r.stdout[:160])
+        # ship_gate integration: consistent dials PASS, mismatched
+        # dials FAIL (full gate runs; only the dial line is asserted).
+        dial_proj_dir = os.path.join(td, "dialproj")
+        os.makedirs(dial_proj_dir, exist_ok=True)
+        shutil.copy(os.path.join(examples, "dial-rhythm-uniform.html"),
+                    os.path.join(dial_proj_dir, "index.html"))
+        with open(os.path.join(dial_proj_dir, "DESIGN.md"), "w") as fh:
+            fh.write("# P\n\nDial: ENERGY 1 / RHYTHM 1 / MOTION 1\n")
+        r = run([sys.executable, os.path.join(scripts, "ship_gate.py"), dial_proj_dir])
+        check("ship_gate dial step passes consistent dials",
+              "PASS  liveliness dials" in r.stdout, r.stdout[:300])
+        with open(os.path.join(dial_proj_dir, "DESIGN.md"), "w") as fh:
+            fh.write("# P\n\nDial: ENERGY 3 / RHYTHM 3 / MOTION 3\n")
+        r = run([sys.executable, os.path.join(scripts, "ship_gate.py"), dial_proj_dir])
+        check("ship_gate dial step fails mismatched dials",
+              "FAIL  liveliness dials" in r.stdout, r.stdout[:300])
+
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:
         proj = os.path.join(td, "proj")
@@ -982,6 +1101,8 @@ def main():
         check("ship_gate records a render waiver instead of failing silently",
               "render waived: selftest probe" in r.stdout
               and "SKIP  rendered DOM check (waived: selftest probe)" in r.stdout, r.stdout[:200])
+        check("ship_gate dial step skips with no dials declared",
+              "SKIP  liveliness dials (no dials declared in DESIGN.md)" in r.stdout, r.stdout[:200])
         # A build clean on disk that injects slop at runtime must fail on
         # the rendered DOM while the source detector still passes.
         shutil.copy(os.path.join(skill, "examples", "render-only-slop.html"),

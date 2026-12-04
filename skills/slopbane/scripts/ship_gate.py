@@ -18,6 +18,12 @@ makes the whole chain mandatory and binary:
                              render_check measures the painted
                              geometry. A build clean on disk that
                              injects slop at runtime fails here.)
+  2c. liveliness dials       (declared ENERGY/RHYTHM/MOTION in
+                             DESIGN.md, measured on the build: section
+                             variety, shipped motion, type hierarchy
+                             and accent. Skipped when no dials are
+                             declared; MOTION/ENERGY need the render,
+                             so a render waiver leaves only RHYTHM.)
   3. design_check           (zero findings: spacing, type, contrast,
                              touch targets, hover feedback)
   4. deep_scan              (vibe <= 25, genericness <= 40, no
@@ -279,6 +285,9 @@ def main():
     # anything that only lives in stylesheets; a build clean on disk
     # that injects slop at runtime fails here. No browser or no node
     # is a FAIL with install instructions, never a silent pass.
+    rendered_html = ""
+    rendered_styles = ""
+    render_dir = ""
     if render_waived:
         skip(f"rendered DOM check (waived: {args.render_waiver.strip()})")
     else:
@@ -333,6 +342,45 @@ def main():
                          "render_check infra error: " + (err[-1] if err else f"exit {r.returncode}"))
             else:
                 step("rendered DOM (render_check geometry)", False, NODE_INSTALL)
+
+    # 2c. liveliness dials: ENERGY/RHYTHM/MOTION declared in DESIGN.md,
+    # measured on the build (section variety from the rendered DOM,
+    # shipped motion from dial_motion.mjs, type hierarchy and accent
+    # from the rendered styles inventory). No Dial line means the step
+    # is SKIPped, never defaulted. A render waiver leaves only RHYTHM
+    # (source-only); MOTION and ENERGY are skipped with a note.
+    dial_args = [py, os.path.join(HERE, "dial_check.py"), project, "--html", html]
+    if not render_waived and rendered_html:
+        dial_args += ["--rendered", rendered_html, "--styles", rendered_styles]
+        if shutil.which("node"):
+            motion_json = os.path.join(render_dir, "motion.json")
+            r_motion = run(["node", os.path.join(HERE, "dial_motion.mjs"), html,
+                            "--out", motion_json], timeout=180)
+            if r_motion.returncode == 0 and os.path.isfile(motion_json):
+                dial_args += ["--motion", motion_json]
+            else:
+                err = (r_motion.stderr or r_motion.stdout or "").strip().splitlines()
+                step("liveliness dials", False,
+                     "dial motion probe infra error: " + (err[-1] if err else f"exit {r_motion.returncode}"))
+                dial_args = None
+        else:
+            step("liveliness dials", False, NODE_INSTALL)
+            dial_args = None
+    if dial_args is not None:
+        r = run(dial_args)
+        summary = re.search(r"dial check: (.+)", r.stdout)
+        detail = summary.group(1) if summary else ""
+        if r.returncode == 0:
+            if "no dials declared" in r.stdout or "no DESIGN.md" in r.stdout:
+                skip("liveliness dials (no dials declared in DESIGN.md)")
+            else:
+                step("liveliness dials", True, detail)
+        elif r.returncode == 2:
+            step("liveliness dials", False, detail)
+        else:
+            err = (r.stderr or r.stdout or "").strip().splitlines()
+            step("liveliness dials", False,
+                 "dial check infra error: " + (err[-1] if err else f"exit {r.returncode}"))
 
     # 3. design_check
     r = run([py, os.path.join(HERE, "design_check.py"), html])
@@ -649,6 +697,9 @@ def main():
             m = re.search(r"direction decision:\s*(.+)", text, re.I)
             if m:
                 record["direction_decision"] = m.group(1).strip()[:80]
+            m = re.search(r"dial:\s*(.+)", text, re.I)
+            if m:
+                record["dials"] = m.group(1).strip()[:80]
         with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:
             json.dump(record, fh, indent=2)
     if skips:

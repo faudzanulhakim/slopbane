@@ -49,7 +49,7 @@ cp -r skills/slopbane ~/.codex/skills/               # Codex
 python3 skills/slopbane/scripts/selftest.py
 ```
 
-177 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit. Exit 0 means the install is healthy.
+225 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit, liveliness dials. Exit 0 means the install is healthy.
 
 ## Usage
 
@@ -108,9 +108,10 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 46-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |
 | `scripts/project_audit.py` | Existing-project inventory: stack, pages, components, fonts, colors, detector score per file. |
 | `scripts/install.py` | Multi-agent folder installer: `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
-| `scripts/selftest.py` | Install verification, 177 checks. |
+| `scripts/selftest.py` | Install verification, 225 checks. |
 | `scripts/kickoff.py` | One-command build start: rolls the seed, prints the reference hunt plan, scaffolds DESIGN.md, runs the strict design gate. |
-| `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
+| `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + liveliness dials (ENERGY/RHYTHM/MOTION declared in DESIGN.md, measured on the build; skipped when no dials are declared) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
+| `scripts/dial_check.py` | Liveliness dials: measures ENERGY/RHYTHM/MOTION declared in DESIGN.md against the build (section variety, shipped motion via dial_motion.mjs, type hierarchy and accent from the rendered styles). Exit 0 pass/skip, 2 mismatch, 1 infra error. |
 | `scripts/builder_brief.py` | Turns a filled DESIGN.md into a compact paste-ready BUILD SPEC block for builders and other agents. |
 | `scripts/design_gate.py` | Fails a build whose DESIGN.md lacks viewed references, visual traits, material system, tokens, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
 | `scripts/design_check.py` | Measurable design rules on the built surface: spacing scale, type hierarchy, contrast (incl. APCA), touch targets, rhythm. |

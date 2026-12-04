@@ -44,6 +44,25 @@ The screenshot for the deep_scan centroid audit is mandatory too: without a rend
 
 Toolchain: a headless browser (Playwright Chromium, chrome-headless-shell, or a system Chromium) plus node. Install with `npx @puppeteer/browsers install chrome-headless-shell`, or set `CHROME_BIN` to a Chromium binary; the Playwright cache is found automatically. The only escape hatch is an explicit recorded waiver: `--skip-render --render-waiver <reason>`, printed on the PASS line and stored in ship-record.json. `--max-score`/`--max-vibe`/`--max-generic` are capped at their defaults (10/25/40) and can only make the gate stricter. Never lower a threshold to pass; fix the direction or the build.
 
+## Liveliness dials gate (inside ship_gate.py, step 2c)
+
+Direction is recorded as three dials in DESIGN.md: `Dial: ENERGY n / RHYTHM n / MOTION n`, each 1-3, any order or case, partial allowed. The gate measures the build against what was declared, per dial, and fails the build on a mismatch:
+
+- RHYTHM: section variety, measured from the rendered (or source) HTML with the deep_scan structure signals: distinct section kinds plus four uniformity findings (metronome sections, uniform section rhythm, stamped section headers, flat background). RHYTHM 3 fails when the build has 2 or fewer distinct kinds or any uniformity finding; RHYTHM 2 fails only when metronome sections and flat background appear together; RHYTHM 1 warns when the build has 6 or more distinct kinds with no uniformity findings.
+- MOTION: shipped motion, measured by the dial_motion.mjs probe on the rendered page (animated elements, CSS animations, scroll-driven animations). MOTION 3 fails when no scroll-driven animation and fewer than 5 animations ship; MOTION 2 fails when nothing is animated at all; MOTION 1 fails when a scroll-driven animation ships.
+- ENERGY: type hierarchy and deliberate accent, measured from the rendered-styles inventory: the ratio of the largest to the modal font size, focal singleness (how many elements sit at the largest size), and a saturated accent used on 1-5 elements. ENERGY 3 fails when the ratio is under 2.5; ENERGY 2 warns when it is under 1.8; ENERGY 1 warns when it is 3.0 or over. ENERGY is a proxy measurement, not energy itself, so it fails only on a flat ratio and otherwise warns.
+
+No Dial line means the step is skipped with a note, never defaulted. A build with no declared dials is not silently given one. A render waiver leaves only RHYTHM (source-only); MOTION and ENERGY are skipped with a note, since they need the render. Declared dials are recorded in ship-record.json.
+
+Calibration (measured 2026-12-05, 15 fixtures on the rendered path; bars sit in the gaps between the groups):
+
+| dial | FAIL side (measured) | PASS side (measured) | bar |
+| RHYTHM 3 | uniform 2 kinds / 4 findings; every other fixture 0-2 kinds | varied 5/0, saas-2026 3/0, vibe-fixed 4/0, midband 6/0 | any uniformity finding, or kinds <= 2 |
+| MOTION 3 | static 0/0/0, clean-modern 8/0/0, modern-popular 7/0/0 | rich 9/7/2 | scroll 0 and animations < 5 |
+| ENERGY 3 | flat 1.50, clean-modern 2.27, uniform 2.00, tidiness-messy 1.00 | rich 2.50, vibe-fixed 2.59, saas-2026 3.25, bold 3.50 | ratio < 2.5 |
+
+vibe-sample could not be rendered (Tailwind CDN stall, known flake); its RHYTHM was measured source-only (6 kinds, 0 uniformity). What the dials do not measure: parallax or pinned sections driven by JS scroll listeners, and visual character the computed-style inventory cannot see. Those are not checked, and no claim is made about them.
+
 ## Gate 5: Critique score (for reviews and major redesigns)
 
 - Cognitive load checklist, 8 items: single focus, chunking at most 4 per group, grouping, clear hierarchy, one thing at a time, at most 4 visible options per decision, no working-memory bridge across screens, progressive disclosure. 0 to 1 failures is low, 2 to 3 moderate, 4 or more critical.
