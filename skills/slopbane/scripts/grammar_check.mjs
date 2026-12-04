@@ -65,7 +65,20 @@ async function main() {
 
   const grammarOf = async (path) => {
     await cdp("Page.navigate", { url: "file://" + (path.startsWith("/") ? path : join(process.cwd(), path)) });
-    await sleep(1800);
+    // A page with a slow render-blocking script in <head> has no body
+    // yet while the parser stalls there (vibe-sample.html loads the
+    // Tailwind CDN in <head>); wait for one before probing, or the
+    // walk below throws on null and the whole check dies as infra.
+    let body = false;
+    for (let i = 0; i < 40; i++) {
+      // cdp() resolves with the CDP result object itself, so the probe
+      // value sits at b.result.value (one level, not two).
+      const b = await cdp("Runtime.evaluate", { expression: "!!document.body", returnByValue: true });
+      if (b.result?.value) { body = true; break; }
+      await sleep(250);
+    }
+    if (!body) return [];
+    await sleep(800);
     const r = await cdp("Runtime.evaluate", {
       expression: `(() => {
         const classify = (el) => {
@@ -100,10 +113,11 @@ async function main() {
             if (depth < 1 && (k === 'main' || k === 'block' || k === 'section')) walk(child, depth + 1);
           }
         };
+        if (!document.body) return [];
         walk(document.body, 0);
         return out;
       })()`, returnByValue: true });
-    return r.result ? r.result.value : [];
+    return Array.isArray(r.result?.value) ? r.result.value : [];
   };
 
   const dice = (a, b) => {
