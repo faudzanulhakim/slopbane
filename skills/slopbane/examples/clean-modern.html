@@ -20,25 +20,57 @@ a{color:inherit;text-decoration:none}
 .nav{display:flex;gap:20px;font-size:14px;font-weight:600}
 .nav a{padding:8px 4px;transition:color .15s}
 .nav a:hover{color:var(--brand)}
-.wrap{max-width:1080px;margin:0 auto;padding:24px}
-.hero{background:linear-gradient(120deg,var(--brand),var(--violet));color:#fff;border-radius:24px;padding:36px;box-shadow:0 18px 40px rgba(124,58,237,.3)}
-.hero h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin-bottom:12px}
-.hero p{font-size:15px;color:rgba(255,255,255,.88);max-width:520px;margin-bottom:20px}
+.wrap{max-width:1080px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 320px;column-gap:24px}
+.lede{padding:24px 0 0}
+.lede-in{max-width:1080px;margin:0 auto;padding:24px;background:linear-gradient(120deg,var(--brand),var(--violet));color:#fff;display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;align-items:start}
+.lede h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin-bottom:12px}
+.lede p{font-size:15px;color:rgba(255,255,255,.88);max-width:520px;margin-bottom:20px}
+.route-card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 10px 24px rgba(19,23,34,.2)}
+.route-card svg{display:block;width:100%;height:auto}
+.route-cap{font-size:13px;color:var(--ink);margin-top:12px;font-weight:700}
 .btn{display:inline-block;background:#fff;color:var(--ink);border:0;border-radius:99px;padding:12px 24px;font-weight:800;font-size:14px;cursor:pointer;transition:transform .15s,box-shadow .15s}
 .btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(19,23,34,.2)}
 .btn:active{transform:translateY(0)}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
-.card{background:#fff;border:1px solid rgba(19,23,34,.06);border-radius:20px;padding:20px;box-shadow:0 6px 18px rgba(19,23,34,.06);transition:transform .15s,box-shadow .15s}
-.card:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(19,23,34,.2)}
-.tile{height:96px;border-radius:14px;margin-bottom:16px}
-.card b{display:block;font-size:16px;margin-bottom:4px}
-.card span{font-size:13px;color:var(--muted)}
-.price{font-size:17px;font-weight:800;margin-top:12px}
-.add{margin-top:12px;background:var(--ink);color:#fff;border:0;border-radius:99px;padding:8px 20px;font-weight:700;font-size:13px;cursor:pointer;transition:background .15s,transform .15s}
+.kit-head{font-size:18px;margin:24px 0 16px;grid-column:1/-1}
+.kit{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid rgba(19,23,34,.08);border-radius:16px;overflow:hidden;grid-column:1}
+.kit th,.kit td{padding:24px 16px;text-align:left;vertical-align:middle}
+.kit thead th{font-size:13px;color:#fff;font-weight:700;background:var(--ink)}
+.kit tbody th{font-size:16px}
+.kit tbody td{border-top:1px solid rgba(19,23,34,.06)}
+.kit tbody tr:first-child td{border-top:0}
+.kit .swatch{width:160px;padding:0;border-radius:14px}
+.kit .spec{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:4px}
+.kit .price{font-size:17px;font-weight:800;white-space:nowrap}
+.kit .act{text-align:right}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.add{background:var(--ink);color:#fff;border:0;border-radius:99px;padding:8px 20px;font-weight:700;font-size:13px;cursor:pointer;transition:background .15s,transform .15s;white-space:nowrap}
 .add:hover{background:var(--brand);transform:translateY(-1px)}
+.notes{grid-column:2;grid-row:2;background:#dbe7fb;border:1px solid rgba(19,23,34,.08);border-radius:16px;padding:20px}
+.notes h2{font-size:18px;margin-bottom:12px}
+.notes h3{font-size:15px;margin:20px 0 8px}
+.notes h3:first-of-type{margin-top:0}
+.notes p{font-size:14px;color:var(--muted);margin-bottom:12px}
+.notes p:last-child{margin-bottom:0}
+.ft{margin-top:32px;padding:20px 24px;border-top:1px solid rgba(19,23,34,.12);font-size:13px;color:var(--muted)}
+.ft p{max-width:520px;margin:0 auto}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);background:var(--ink);color:#fff;border-radius:14px;padding:12px 20px;font-size:14px;font-weight:700;transition:transform .3s ease}
 .toast.show{transform:translate(-50%,0)}
-@media (max-width:800px){.grid{grid-template-columns:1fr}.nav{display:none}}
+@media (max-width:800px){
+  .nav{display:none}
+  .wrap{display:block}
+  .lede-in{display:block}
+  .route-card{margin-top:24px}
+  .notes{margin-top:24px}
+  .kit thead{display:none}
+  .kit,.kit tbody,.kit tr,.kit th,.kit td{display:block}
+  .kit td.swatch{height:64px;padding:0}
+  .kit tbody tr{padding:16px;border-top:1px solid rgba(19,23,34,.06)}
+  .kit tbody tr:first-child{border-top:0}
+  .kit tbody th{padding:0 0 4px}
+  .kit tbody td{border-top:0;padding:4px 0}
+  .kit .price{margin-top:8px}
+  .kit .act{text-align:left;margin-top:12px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -47,34 +79,60 @@ a{color:inherit;text-decoration:none}
   <span class="wm">Trailhead Supply</span>
   <nav class="nav"><a href="#gear">Gear</a><a href="#routes">Routes</a><a href="#repair">Repair</a></nav>
 </header>
+<section class="lede">
+  <div class="lede-in">
+    <div>
+      <h1>Rain gear tested where it rains sideways</h1>
+      <p>Every shell and dry bag in this shop spent a wet season on the Rinjani and Semeru routes before it earned a price tag.</p>
+      <a class="btn" href="#gear">Shop the wet-season kit</a>
+    </div>
+    <aside class="route-card">
+      <svg viewBox="0 0 300 72" width="260" height="62" aria-hidden="true"><path d="M4 60 L75 27 L141 45 L216 15 L296 39 L296 72 L4 72 Z" fill="rgba(37,99,235,.12)"/><path d="M4 60 L75 27 L141 45 L216 15 L296 39" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <p class="route-cap">Rinjani via Sembalun · trail profile</p>
+    </aside>
+  </div>
+</section>
 <main class="wrap">
-  <section class="hero">
-    <h1>Rain gear tested where it rains sideways</h1>
-    <svg viewBox="0 0 320 48" width="320" height="48" aria-hidden="true"><path d="M4 40 L80 18 L150 30 L230 10 L316 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
-    <p>Every shell and dry bag in this shop spent a wet season on the Rinjani and Semeru routes before it earned a price tag.</p>
-    <a class="btn" href="#gear">Shop the wet-season kit</a>
-  </section>
-  <section class="grid" id="gear">
-    <article class="card">
-      <div class="tile" style="background:linear-gradient(135deg,#2563eb,#38bdf8)"></div>
-      <b>Merapi Rain Shell</b><span>3-layer shell, taped seams, 340 grams</span>
-      <p class="price">Rp1.249.000</p>
-      <button type="button" class="add" data-name="Merapi Rain Shell">Add to cart</button>
-    </article>
-    <article class="card">
-      <div class="tile" style="background:linear-gradient(135deg,#f59e0b,#ef4444)"></div>
-      <b>Sembalun Dry Bag 20L</b><span>Roll-top closure, welded seams, floats</span>
-      <p class="price">Rp329.000</p>
-      <button type="button" class="add" data-name="Sembalun Dry Bag 20L">Add to cart</button>
-    </article>
-    <article class="card">
-      <div class="tile" style="background:linear-gradient(135deg,#059669,#84cc16)"></div>
-      <b>Bromo Trail Shoe</b><span>Volcanic-rock grip, drains in two steps</span>
-      <p class="price">Rp899.000</p>
-      <button type="button" class="add" data-name="Bromo Trail Shoe">Add to cart</button>
-    </article>
+  <h2 class="kit-head" id="gear">The wet-season kit</h2>
+  <table class="kit">
+    <thead>
+      <tr><th scope="col"><span class="vh">Colourway</span></th><th scope="col">Item</th><th scope="col">Details</th><th scope="col">Price</th><th scope="col"><span class="vh">Add to cart</span></th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="swatch" style="background:linear-gradient(135deg,#2563eb,#38bdf8)" aria-hidden="true"></td>
+        <th scope="row">Merapi Rain Shell<span class="spec">3-layer shell, taped seams, 340 grams</span></th>
+        <td>Rain shell for ridge wind and sideways rain</td>
+        <td class="price">Rp1.249.000</td>
+        <td class="act"><button type="button" class="add" data-name="Merapi Rain Shell">Add to cart</button></td>
+      </tr>
+      <tr>
+        <td class="swatch" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" aria-hidden="true"></td>
+        <th scope="row">Sembalun Dry Bag 20L<span class="spec">Roll-top closure, welded seams, floats</span></th>
+        <td>Dry bag for river crossings and boat drops</td>
+        <td class="price">Rp329.000</td>
+        <td class="act"><button type="button" class="add" data-name="Sembalun Dry Bag 20L">Add to cart</button></td>
+      </tr>
+      <tr>
+        <td class="swatch" style="background:linear-gradient(135deg,#059669,#84cc16)" aria-hidden="true"></td>
+        <th scope="row">Bromo Trail Shoe<span class="spec">Volcanic-rock grip, drains in two steps</span></th>
+        <td>Trail shoe for ash fields and wet rock</td>
+        <td class="price">Rp899.000</td>
+        <td class="act"><button type="button" class="add" data-name="Bromo Trail Shoe">Add to cart</button></td>
+      </tr>
+    </tbody>
+  </table>
+  <section class="notes">
+    <h2>Field notes</h2>
+    <h3 id="routes">Where the kit was tested</h3>
+    <p>Rinjani via Sembalun and Semeru via Ranupani, both in the wet season, both in sideways rain. The shell stayed dry through the ridge wind; the dry bag stayed shut through the river crossings.</p>
+    <h3 id="repair">Repairs for life</h3>
+    <p>Send any Trailhead shell back and we patch it, re-tape the seams, and return it. No receipt needed. If it carries our label, we fix it.</p>
   </section>
 </main>
+<footer class="ft">
+  <p>Trailhead Supply · gear for wet trails. Tested on Rinjani and Semeru. Ships from Jakarta in 2–3 days.</p>
+</footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
 const toast = document.getElementById("toast");
