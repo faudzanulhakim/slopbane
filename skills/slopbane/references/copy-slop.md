@@ -3,6 +3,11 @@
 <!-- slopbane-disable aphoristic-cadence: this file catalogs the banned words and cadences by name -->
 <!-- slopbane-disable throat-clearing: this file catalogs the banned openers by name -->
 <!-- slopbane-disable binary-contrast: this file catalogs the banned formulas by name -->
+<!-- slopbane-disable slop-word: this file catalogs the banned words by name -->
+<!-- slopbane-disable stock-phrase: this file catalogs the banned phrases by name -->
+<!-- slopbane-disable copy-residue: this file catalogs the residue patterns by name -->
+<!-- slopbane-disable copy-brand-word: this file catalogs the brand-word cases by name -->
+<!-- slopbane-disable trusted-by: this file catalogs the "trusted by" stock phrase by name -->
 # Copy slop: words that sound generated, and the fix
 
 Copywriting rules and pattern list, plus clarify and craft-floor copy checks. Detector ids in backticks map to `scripts/slopbane.py`. Page copy stays in the page language. Reports and questions stay in the user language.
@@ -22,6 +27,48 @@ Before: Seamless, revolutionary platform to supercharge your workflow.
 After: Invoices go out in one click, and late ones remind themselves after 3 days.
 
 The test: could a competitor paste this sentence onto their page unchanged? If yes, rewrite it with a fact only this product can claim.
+
+## Model-written words (`slop-word`) and stock phrases (`stock-phrase`)
+
+One occurrence is a finding. These words and phrases are the model's defaults, not the product's voice. Replace each with the fact it stands in for: the step count, the figure, the material, the place.
+
+- Slop words (`slop-word`, purpose, 45 forms not covered by `buzzword`): delves, tapestry, testament to, realm, embark, beacon, multifaceted, paradigm, myriad, plethora, meticulous, meticulously, intricate, interplay, garner, elevates, elevated, elevating, unlocks, unleash, unleashes, empowers, empowering, harness, supercharged, turbocharge, revolutionize, revolutionise, transformative, holistic, next-level, world-class, best-in-class, game-changing, state-of-the-art, bespoke, synergy, reimagine, reimagined, reimagining, nestled, boasts, unparalleled, unrivaled, unrivalled. The 18 forms already in `buzzword` (delve, elevate, seamless, effortlessly, cutting-edge, revolutionary, game-changer, supercharge, unlock, empower, next-generation, next-gen, powerful, leverage, robust) stay with `buzzword`; `slop-word` never fires on them.
+- Stock phrases (`stock-phrase`, purpose, 19 patterns): in today's digital / modern / ever-changing / busy world; unlock the potential; harness the power; the future of X is here / now; join thousands / millions / hundreds of; trusted by teams / businesses / companies / brands / people worldwide / everywhere / around the world; ready to transform / take your / elevate / level up; ever-evolving; one-stop shop; take it / your X / things to the next level; it's / this is / we're / we are not just a / an / another; not only ... but also; let's dive in; it's important / worth to note / noting; in / with just a few clicks; we've got you covered; the possibilities are endless; at your fingertips; X made simple / easy.
+- Chatbot residue (`copy-residue`, hard): Certainly! I hope this helps, as an AI, [insert ...], [NEED ...], {{token}}, Great question! A template token or a leftover instruction on the page is a delivery failure, not a style nit.
+- Brand words (`copy-brand-word`, advisory): the brand name itself holds a listed slop word (for example a studio called Elevate Pilates). One finding per brand, read as the name, not the copy. A name the brief gives stays; a coined name gets another name.
+
+Literal uses are not slop. The detector excepts them (whole-file context, not a per-line guess): a climbing harness; bespoke tailoring; a seamless knit; an elevated terrace; a powerful 2,000 W motor; leverage up to 1:30; intricate lace; robust steel; tapestry weaving; unlock the door; realm and beacon on a page that declares itself gaming. "Intricate lacework" is NOT excepted: the exception is the word "lace" with a word boundary, and "lacework" has none.
+
+Known v1 overlaps, documented not fixed: `stock-phrase` double-fires with `trusted-by` ("trusted by teams worldwide"), `ai-opener` ("take it to the next level"), `aphoristic-cadence` ("it's not just a tool"), `binary-contrast` ("not only ... but also"). `buzzword` still fires on five literal uses it cannot except (a powerful 2,000 W motor, leverage up to 1:30, seamless knit, robust steel, unlock the door) and on a brand name that holds a listed word; those are known false positives, waived per file with the reason named.
+
+## Budgeted devices (`copy_lint.py`, gate step 5c2b)
+
+One device becoming a tic is a FAIL. The budget formula is `failAt = max x 2 + 1`. WARN never blocks; INFO is a note.
+
+| Device | max | FAIL at | Notes |
+| --- | --- | --- | --- |
+| Two-fragment headings ("Fast. Reliable.") | 1 | 3 | Headings only |
+| Number-pair headings ("Four tools, one platform") | 1 | 3 | Headings only |
+| Contrast frames ("X, not Y", isn't, rather than, instead of, without the) | 2 | 5 | All forms counted together |
+| Negation runs ("No X, no Y") | 1 | 3 | |
+| Virtue words (honest, calm, quiet, actually, simply, steady, ...) | 2 | 5 | Literal trade uses excepted (a quiet room, calm water) |
+| -ing riders (", ensuring...", ", allowing...") | 1 | WARN-only | Never FAILs |
+| "since [year]" | 1 | WARN-only | Never FAILs |
+| Response-time promises ("within 2 days") | 1 | WARN-only | Never FAILs |
+| Puffery ("serves as", "pivotal", "in the heart of") | 0 | WARN-only | Never FAILs |
+| Staged reveals ("The secret?", "One thing to know:") | 0 | WARN-only | Never FAILs |
+
+Structural checks in the same script: proof figures, exclamation lines, stat strips (short number lines; prices, timetables and single-unit columns excepted), numbered steps, eyebrow counts, default-cast names (Priya, Marcus, ...), coined brand names (Kestrel, Halcyon, Lumen, Nimbus FAIL as the page's own brand; Fieldnote WARNs at most), footer sign-offs, stale copyright years, sentence rhythm, lists of three, quoted testimonials, markdown leaked into the page (`**bold**`, `## heading`).
+
+Gate step 5c2b runs `copy_lint.py` on the source HTML in the full gate only (not the fast gate). Exit 2 (a FAIL) fails the step; exit 0 passes; exit 1 is an infra error. The step waiver slug is `copy_lint`. Per-finding waivers for `copy_lint.py` findings do not exist in v1; waive the whole step with the brief as the reason.
+
+## Not tells (leave alone)
+
+Perfect grammar. Plain "is" / "has". "In order to". One "no card needed" when it is true. A narrow superlative the brief can prove. A refrain repeated on purpose. A list of three when there really are three things (INFO only). Copy the client wrote themselves: when `copy_lint.py` FAILs on the client's own words, the gate takes a step waiver with the brief as the reason. Persuasion on a sales page is the genre, not an exception: the rules still fire on its words, and the test is the fact behind the claim (`fake-proof` enforces that).
+
+## Indonesian copy (v1 limitation)
+
+The catalog is English only. Indonesian copy passes the English word/phrase rules by default, not because it is clean but because the catalog does not read Indonesian. The budgeted devices whose patterns are English ("No X, no Y", "isn't", "rather than", "since [year]", response-time phrases) stay silent on Indonesian copy; the structural checks (stat strips, stale year, footer sign-off) likewise. An Indonesian catalog is a separate slice with its own corpus and calibration; no Indonesian word enters a catalog without passing that procedure.
 
 ## Generic calls to action (`generic-cta`)
 

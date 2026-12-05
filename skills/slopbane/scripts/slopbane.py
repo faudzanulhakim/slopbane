@@ -5,6 +5,14 @@
 # slopbane-disable emoji-comment: the rule's own pattern contains the emoji range it hunts
 # slopbane-disable secret-in-client: the rule pattern itself contains the key shapes it hunts
 # slopbane-disable numbered-name: the rule pattern itself contains the numbered names it hunts
+# slopbane-disable slop-word: the 45-form catalog below names the words it hunts
+# slopbane-disable stock-phrase: the pattern below names the phrases it hunts
+# slopbane-disable copy-residue: the pattern below names the residue it hunts
+# slopbane-disable buzzword: the 63-form catalog below reuses 18 buzzword forms (brand + literal cases)
+# slopbane-disable trusted-by: the stock-phrase pattern below contains "trusted by"
+# slopbane-disable ai-opener: the stock-phrase pattern below contains "to the next level"
+# slopbane-disable aphoristic-cadence: the stock-phrase pattern below contains "not just"
+# slopbane-disable binary-contrast: the stock-phrase pattern below contains "not only ... but also"
 """slopbane.py - deterministic anti-slop scanner (stdlib only, no network).
 
 Scans UI, code and copy for AI-template tells. It flags patterns, it does
@@ -174,6 +182,16 @@ RULES = [
     ("buzzword", "copy", "purpose", COPY_EXT,
      r"\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b",
      "marketing buzzword with no specific claim"),
+    ("slop-word", "copy", "purpose", COPY_EXT, None,
+     "model-written slop word with no specific claim (45 forms not covered by buzzword)"),
+    ("stock-phrase", "copy", "purpose", COPY_EXT,
+     r"in today'?s (digital|modern|ever-changing|busy)|unlock the potential|harness the power|the future of [a-z]+ is (here|now)|join (thousands|millions|hundreds) of|trusted by (teams|businesses|companies|brands|people) (worldwide|everywhere|around the world)|ready to (transform|take your|elevate|level up)|ever-evolving|one-stop shop|take (it|your [a-z]+|things) to the next level|\b(it'?s|this is|we'?re|we are) not just (a|an|another)\b|\bnot only\b[^.!?]{1,60}\bbut also\b|let'?s dive in|\bit'?s (important|worth) (to note|noting)\b|\b(in|with) just a few clicks\b|\bwe'?ve got you covered\b|\bthe possibilities are endless\b|\bat your fingertips\b|\b[a-z]+ made (simple|easy)\b",
+     "stock phrase that fits any business, say what this business does instead"),
+    ("copy-residue", "copy", "hard", COPY_EXT,
+     r"\bcertainly!|\bi hope this helps\b|\bas an ai\b|\[insert\b|\[NEED\b[^\]]*\]?|\{\{\s*[\w.]+\s*\}\}|\bgreat question!",
+     "chatbot residue, a template token or a [NEED] left on the page"),
+    ("copy-brand-word", "copy", "advisory", COPY_EXT, None,
+     "the brand name holds a listed slop word, read as the name not the copy"),
     ("generic-cta", "copy", "purpose", COPY_EXT,
      r">\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<",
      "generic call to action"),
@@ -544,6 +562,279 @@ def distinct_card_content(text, positions):
     return len(sigs) == len(positions)
 
 
+# Copy-lint catalogs (2026-12-05, design section 4)
+# SLOP_45: the 45 slop-word forms NOT covered by the buzzword rule. SLOP_63 is
+# the full 63-form list the brand check tests (45 new + 18 already in buzzword).
+# Word order is the source order; brand_word_hits reports the first matching
+# form, so the order is part of the output and must stay identical in Rust/Go.
+SLOP_45 = ["delves", "tapestry", "testament to", "realm", "embark", "beacon",
+           "multifaceted", "paradigm", "myriad", "plethora", "meticulous",
+           "meticulously", "intricate", "interplay", "garner", "elevates",
+           "elevated", "elevating", "unlocks", "unleash", "unleashes",
+           "empowers", "empowering", "harness", "supercharged", "turbocharge",
+           "revolutionize", "revolutionise", "transformative", "holistic",
+           "next-level", "world-class", "best-in-class", "game-changing",
+           "state-of-the-art", "bespoke", "synergy", "reimagine", "reimagined",
+           "reimagining", "nestled", "boasts", "unparalleled", "unrivaled",
+           "unrivalled"]
+SLOP_63 = ["delve", "delves", "tapestry", "testament to", "realm", "embark",
+           "beacon", "multifaceted", "paradigm", "myriad", "plethora",
+           "meticulous", "meticulously", "intricate", "interplay", "garner",
+           "elevate", "elevates", "elevated", "elevating", "unlock", "unlocks",
+           "unleash", "unleashes", "empower", "empowers", "empowering",
+           "harness", "supercharge", "supercharged", "turbocharge", "seamless",
+           "seamlessly", "effortless", "effortlessly", "cutting-edge",
+           "revolutionary", "revolutionize", "revolutionise", "transformative",
+           "holistic", "next-level", "world-class", "best-in-class",
+           "game-changer", "game changer", "game-changing", "state-of-the-art",
+           "bespoke", "synergy", "leverage", "reimagine", "reimagined",
+           "reimagining", "next-generation", "next-gen", "powerful", "robust",
+           "nestled", "boasts", "unparalleled", "unrivaled", "unrivalled"]
+
+# Literal-exception table (design §5.5). Each entry maps a form to the regex
+# the text AFTER the hit must match for the hit to count as literal trade
+# use, or to a function when the check needs the text BEFORE the hit too.
+# All regexes are portable to Rust `regex` and Go `regexp` (no lookahead).
+_SLOP_LITERAL = {
+    "unlock": r"^\s+(the |your |a )?(door|doors|bike|bikes|car|phone|scooter|scooters|locker|lockers|gate|box|room)\b",
+    "unlocks": r"^\s+(the |your |a )?(door|doors|bike|bikes|car|phone|scooter|scooters|locker|lockers|gate|box|room)\b",
+    "elevated": r"^\s+(train|track|tracks|walkway|platform|terrace|deck|heart rate|heart-rate|position|ground|site|plot|bed|beds|garden|view|views|railway|line)\b",
+    "seamless": r"^\s+(knit|knitted|knitting|garments?|socks?|tights|leggings|bras?|tubes?|pipes?|steel|gutters?|flooring|floors?|stockings|underwear)\b",
+    "bespoke": r"^\s+(tailoring|tailor|tailors|suits?|shirts?|shoes|boots|jackets?|trousers|joinery|kitchens?|furniture|cabinetry|wardrobes?)\b",
+    "intricate": r"^\s+(lace|beadwork|embroidery|carvings?|inlays?|marquetry|filigree|knotwork|cutwork|quilting|stitch(ing|es)?|engravings?|joints?|dovetails?|smocking|plasterwork|ironwork|woodwork|tracery)\b",
+    "powerful": r"^\s+(and\s+)?\d[\d,.]*\s?(w|kw|hp|ps|v|nm|mah|wh|kwh|lumens?|lm|watts?|volts?|pa|bar|cc|l|litres?|liters?|kg|rpm)\b",
+    "robust": r"^\s+(steel|stainless|aluminium|aluminum|alloy|oak|ash|beech|timber|cast[- ]iron|iron|carbon|frames?|chassis|casing|housing|hinges?|axles?|welds?|tyres?|tires?|zips?|stitching|canvas|leather)\b",
+}
+_SLOP_LITERAL_AFTER = {
+    "tapestry": r"^\s+(weaving|weavers?|workshops?|class(es)?|courses?|looms?|museum|studio|restoration|conservation|kits?|wool|yarn|frames?)\b",
+}
+_SLOP_LITERAL_BEFORE = {
+    "leverage": r"\b(with|max(imum)?|margin|financial|high|low|no)\s+$",
+    "tapestry": r"\b(woven|wool|silk|hand-woven|medieval|antique)\s+$",
+}
+# Kind-gated forms: literal when the page declares this kind (design §5.5).
+_SLOP_KIND_GATE = {"realm": "gaming", "embark": "gaming",
+                   "beacon": ("gaming", "tech", "software")}
+
+_ENT = {"nbsp": " ", "amp": "&", "lt": "<", "gt": ">", "quot": '"',
+        "apos": "'", "copy": "©", "reg": "®", "trade": "™", "hellip": "…",
+        "mdash": "—", "ndash": "–", "lsquo": "‘", "rsquo": "’",
+        "ldquo": "“", "rdquo": "”", "laquo": "«", "raquo": "»",
+        "times": "×", "divide": "÷", "plusmn": "±", "deg": "°",
+        "micro": "µ", "middot": "·", "bull": "•", "dagger": "†",
+        "Dagger": "‡", "para": "¶", "sect": "§", "euro": "€",
+        "pound": "£", "yen": "¥", "cent": "¢", "curren": "¤",
+        "brvbar": "¦", "uml": "¨", "shy": "", "zwnj": "", "zwj": "",
+        "lrm": "", "rlm": ""}
+
+
+def _decode_entities(s):
+    def _repl(m):
+        if m.group(1):
+            try:
+                return chr(int(m.group(1)))
+            except (ValueError, OverflowError):
+                return ""
+        if m.group(2):
+            try:
+                return chr(int(m.group(2), 16))
+            except (ValueError, OverflowError):
+                return ""
+        return _ENT.get(m.group(3), " ")
+    return re.sub(r"&(?:#(\d+)|#x([0-9A-Fa-f]+)|(\w+));", _repl, s or "")
+
+
+def _squash(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def _meta_content(tag):
+    m = re.search(r"(?:^|\s)content\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
+                  tag, re.I)
+    if not m:
+        return ""
+    return m.group(1) if m.group(1) is not None else (
+        m.group(2) if m.group(2) is not None else m.group(3))
+
+
+def _attr_of(tag_attrs, name):
+    m = re.search(r"(?:^|\s)" + re.escape(name) +
+                  r"\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
+                  tag_attrs, re.I)
+    if not m:
+        return ""
+    return m.group(1) if m.group(1) is not None else (
+        m.group(2) if m.group(2) is not None else m.group(3))
+
+
+def page_kind(text):
+    """Site kind the page declares (software|gaming|tech|place|product|
+    service), from meta tags or <html data-type>. Empty when undeclared."""
+    def meta_named(name):
+        for m in re.finditer(r"<meta\b[^>]*>", text, re.I):
+            if re.search(r"name\s*=\s*[\"']?" + re.escape(name) + r"[\"'\s>]",
+                         m.group(0), re.I):
+                return _meta_content(m.group(0)).strip().lower()
+        return ""
+    site = meta_named("site-kind")
+    if site in ("software", "gaming", "tech"):
+        return site
+    if meta_named("page-kind") == "place":
+        return "place"
+    t = meta_named("page-type")
+    if not t:
+        m = re.search(r"<html\b[^>]*>", text, re.I)
+        if m:
+            mm = re.search(r"data-type\s*=\s*[\"']?([\w-]+)", m.group(0), re.I)
+            if mm:
+                t = mm.group(1).lower()
+    return t if t in ("software", "product", "place", "service") else ""
+
+
+def page_title(text):
+    m = re.search(r"<title>([\s\S]*?)</title>", text, re.I)
+    if not m:
+        return ""
+    return _squash(_decode_entities(re.sub(r"<[^>]+>", " ", m.group(1))))
+
+
+def brands_of(text, title):
+    """Brand strings as the page writes them (og:site_name, application-name,
+    logo/brand/wordmark class elements, title before its first separator).
+    1-5 words, must contain a letter."""
+    out, seen = [], set()
+
+    def keep(s):
+        s2 = re.sub(r"^[\s\"'.,:;|\u00b7\u2013\u2014-]+|[\s\"'.,:;|\u00b7\u2013\u2014-]+$",
+                    "", _squash(_decode_entities(re.sub(r"<[^>]+>", " ", s or ""))))
+        n = len(s2.split())
+        if 1 <= n <= 5 and re.search(r"[a-zA-Z]", s2) and s2 not in seen:
+            seen.add(s2)
+            out.append(s2)
+
+    for m in re.finditer(r"<meta\b[^>]*>", text, re.I):
+        if re.search(r"(property|name)\s*=\s*[\"']?(og:site_name|application-name)[\"'\s>]",
+                     m.group(0), re.I):
+            keep(_meta_content(m.group(0)))
+    body = re.sub(r"<head\b[\s\S]*?</head>", " ", text, flags=re.I)
+    body = re.sub(r"<(script|style|svg|template)\b[\s\S]*?</\1>", " ", body, flags=re.I)
+    for m in re.finditer(r"<(a|div|span|p|strong|b|h1)\b([^>]*)>([\s\S]*?)</\1>",
+                         body, re.I):
+        if any(re.search(r"(^|[_-])(logo|brand|wordmark)$", c, re.I)
+               for c in _attr_of(m.group(2), "class").split()):
+            keep(m.group(3))
+    t = re.split(r"\s*[:|]\s*|\s+[\u2013\u2014\u00b7-]\s+", title)[0]
+    if t and t != title:
+        keep(t)
+    return out
+
+
+def _is_word_char(c):
+    return c.isascii() and (c.isalnum() or c == "_")
+
+
+def brand_spans(text, brands):
+    """(brand, start, end) occurrences of each brand in the raw text.
+    Words are joined by \\s+ so re-wrapped brand names still match; the
+    neighbours must not be word characters or '-' (the JS (?<![\\w-]) /
+    (?![\\w-]) check, done as a string operation for Rust/Go parity)."""
+    spans = {}
+    for b in brands:
+        phrase = r"\s+".join(re.escape(w) for w in b.split())
+        found = []
+        for m in re.finditer(phrase, text):
+            before_ok = m.start() == 0 or (
+                not _is_word_char(text[m.start() - 1])
+                and text[m.start() - 1] != "-")
+            after_ok = m.end() >= len(text) or (
+                not _is_word_char(text[m.end()])
+                and text[m.end()] != "-")
+            if before_ok and after_ok:
+                found.append((m.start(), m.end()))
+        if found:
+            spans[b] = found
+    return spans
+
+
+def _slop_is_literal(form, after, before, kind):
+    """True when a slop-word hit is a literal trade use (design §5.5).
+    `harness` uses a string operation because its source check is a
+    negative lookahead, which Rust/Go regex cannot express: the first word
+    after the hit decides -- a determiner means the word is used as slop
+    ("harness the power"), anything else is literal ("a climbing harness")."""
+    if form == "harness":
+        stripped = after.lstrip()
+        if not stripped:
+            return True
+        first = re.split(r"\s+", stripped, maxsplit=1)[0].lower().strip(".,;:!?()[]{}\"'")
+        return first not in {"the", "your", "our", "its", "their", "this",
+                             "that", "every", "all", "ai", "data", "power"}
+    if form == "leverage":
+        if re.search(_SLOP_LITERAL_BEFORE["leverage"], before):
+            return True
+        if re.match(r"^\s+(of\s+\d|up to|ratios?|limits?|\d)", after):
+            return True
+        if re.match(r"^[^.]{0,24}\b\d+:\d+\b", after):
+            return True
+        return False
+    gate = _SLOP_KIND_GATE.get(form)
+    if gate:
+        return kind in gate if isinstance(gate, tuple) else kind == gate
+    pat = _SLOP_LITERAL.get(form)
+    if pat and re.match(pat, after):
+        return True
+    pat = _SLOP_LITERAL_AFTER.get(form)
+    if pat and re.match(pat, after):
+        return True
+    pat = _SLOP_LITERAL_BEFORE.get(form)
+    if pat and re.search(pat, before):
+        return True
+    return False
+
+
+def slop_word_hits(text, lines):
+    """(line_no, snippet) for each line holding a surviving slop-word hit.
+    Whole-text scan: the 40-char after / 50-char before windows, the kind
+    gate and the brand spans all need the full file. One finding per line
+    (the engine dedups on (rule, line, snippet) with snippet = the line)."""
+    kind = page_kind(text)
+    brands = brands_of(text, page_title(text))
+    spans = [s for occ in brand_spans(text, brands).values() for s in occ]
+    hits = {}
+    for form in SLOP_45:
+        pat = r"\b" + re.escape(form).replace(" ", r"\s+") + r"\b"
+        for m in re.finditer(pat, text, re.I):
+            start, end = m.start(), m.end()
+            if any(s <= start < e for s, e in spans):
+                continue
+            after = text[end:end + 40]
+            before = text[max(0, start - 50):start]
+            if _slop_is_literal(form, after, before, kind):
+                continue
+            line_no = text.count("\n", 0, start) + 1
+            if line_no not in hits and 1 <= line_no <= len(lines):
+                hits[line_no] = lines[line_no - 1]
+    return sorted(hits.items())
+
+
+def brand_word_hits(text, lines):
+    """(line_no, snippet) -- one finding per brand holding a listed word.
+    Line = the first line where the brand string occurs in the raw text."""
+    brands = brands_of(text, page_title(text))
+    spans = brand_spans(text, brands)
+    hits = []
+    for b in brands:
+        for form in SLOP_63:
+            if re.search(r"\b" + re.escape(form).replace(" ", r"\s+") + r"\b",
+                         b, re.I):
+                occ = spans.get(b)
+                line_no = text.count("\n", 0, occ[0][0]) + 1 if occ else 1
+                hits.append((line_no,
+                             'brand "%s" holds listed word "%s"' % (b, form)))
+                break
+    return hits
+
+
 def scan_file(path):
     ext = os.path.splitext(path)[1].lower()
     try:
@@ -811,6 +1102,10 @@ def scan_file(path):
         triads = len(re.findall(r"\b\w+,\s+\w+,\s+and\s+\w+\b", text))
         if triads >= 3:
             add(by_id["triad-copy"], 1, f"{triads} adjective triads")
+        for line_no, snippet in slop_word_hits(text, lines):
+            add(by_id["slop-word"], line_no, snippet)
+        for line_no, snippet in brand_word_hits(text, lines):
+            add(by_id["copy-brand-word"], line_no, snippet)
     if ext in {".jsx", ".tsx", ".js", ".ts"}:
         if "useEffect" in text and "fetch(" in text and "AbortController" not in text:
             add(by_id["useeffect-fetch"], 1, "useEffect + fetch( with no AbortController")

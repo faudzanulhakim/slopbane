@@ -425,10 +425,10 @@ def main():
             check("saas-2026-cluster silent on support-only page (rust parity)",
                   "saas-2026-cluster" not in rule_ids([rust_bin], support_only))
         r = run(det + ["--list-rules"])
-        check("list-rules shows layers and 149 rules",
+        check("list-rules shows layers and 153 rules",
               r.returncode == 0 and "\nsaas-2026-cluster\tui\tpurpose\tdelivery\t" in r.stdout
               and "\nem-dash\tcopy\tadvisory\tstyle\t" in r.stdout
-              and r.stdout.strip().endswith("149 rules."), r.stdout[-80:])
+              and r.stdout.strip().endswith("153 rules."), r.stdout[-80:])
 
     # 4g. liveliness dials (slice 2026-12-05): DESIGN.md declares
     # Dial: ENERGY n / RHYTHM n / MOTION n (1-3 each); dial_check
@@ -997,6 +997,395 @@ print("rounds OK")
                   and sess.get("status") == "stopped"
                   and sess.get("gate_verdict") == "pass",
                   (r.stdout[:160] if r else "timeout"))
+
+    # 4i. copy-lint (slice 2026-12-05): 4 new detector rules (slop-word,
+    # stock-phrase, copy-residue, copy-brand-word) + copy_lint.py budget
+    # devices + gate step 5c2b. The detector caps at 5 findings per rule
+    # per file, so multi-form probes split across docs of 5 forms each.
+    # NOTE: probe 2 uses "intricate lace", not the design's "intricate
+    # lacework": the literal exception regex is \b(lace|...)\b and
+    # "lacework" has no word boundary after "lace", so the source itself
+    # fires on "lacework" (verified against copy-lint.mjs 2026-12-05).
+    def clint(path):
+        r = run([py, os.path.join(scripts, "copy_lint.py"), path])
+        return r.returncode, r.stdout
+
+    def rule_count4i(cmd, path, rule):
+        r = run(cmd + ["--json", path])
+        try:
+            data = json.loads(r.stdout)
+            return sum(1 for res in data["results"] for f in res["findings"]
+                       if f["rule"] == rule)
+        except Exception:
+            return -1
+
+    def clint_levels(stdout):
+        # {"FAIL": {ids}, "WARN": {ids}, "INFO": {ids}} from copy_lint output.
+        out = {"FAIL": set(), "WARN": set(), "INFO": set()}
+        for line in stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[0] in out and line.startswith("  "):
+                out[parts[0]].add(parts[1])
+        return out
+
+    with tempfile.TemporaryDirectory() as td:
+        # 1. slop-word fires on the 45 new forms (10 representative,
+        # 5 per doc: the 5-per-rule cap). Count = number of forms.
+        p1a = os.path.join(td, "slop-word-a.html")
+        open(p1a, "w").write(
+            "<html><body>\n"
+            "<p>A tapestry of ideas shapes our work.</p>\n"
+            "<p>We are meticulous about every detail.</p>\n"
+            "<p>A holistic approach to your workflow.</p>\n"
+            "<p>Bespoke software for modern teams.</p>\n"
+            "<p>Unleash your potential today.</p>\n"
+            "</body></html>\n")
+        check_parity("parity: slop-word fires on 5 forms (tapestry..unleash)", p1a, 25)
+        check("slop-word fires 5 times on 5 forms (python)",
+              rule_count4i(det, p1a, "slop-word") == 5)
+        p1b = os.path.join(td, "slop-word-b.html")
+        open(p1b, "w").write(
+            "<html><body>\n"
+            "<p>A supercharged experience awaits.</p>\n"
+            "<p>A world-class platform for everyone.</p>\n"
+            "<p>Nestled in the hills, our studio waits.</p>\n"
+            "<p>Unparalleled quality, every single day.</p>\n"
+            "<p>We garner feedback from every user.</p>\n"
+            "</body></html>\n")
+        check_parity("parity: slop-word fires on 5 forms (supercharged..garner)", p1b, 25)
+        check("slop-word fires 5 times on 5 forms, second doc (python)",
+              rule_count4i(det, p1b, "slop-word") == 5)
+
+        # 2. slop-word silent on literal trade uses (all §5.5 cases +
+        # realm/beacon kind-gated by site-kind=gaming). buzzword still
+        # fires on the overlapping literal words (known FPs, §2.2).
+        p2 = os.path.join(td, "slop-literals.html")
+        open(p2, "w").write(
+            "<html><head><meta name=\"site-kind\" content=\"gaming\"></head><body>\n"
+            "<p>Bring a climbing harness for the via ferrata day.</p>\n"
+            "<p>We stock bespoke tailoring for studio uniforms.</p>\n"
+            "<p>Wear the seamless knit top.</p>\n"
+            "<p>Class meets on the elevated terrace at sunrise.</p>\n"
+            "<p>The reformer has a powerful 2,000 W motor.</p>\n"
+            "<p>The loan note mentions leverage up to 1:30.</p>\n"
+            "<p>The intricate lace on the studio curtain.</p>\n"
+            "<p>The robust steel frame holds 200 kg.</p>\n"
+            "<p>A tapestry weaving workshop runs on Sundays.</p>\n"
+            "<p>Please unlock the door on your way out.</p>\n"
+            "<p>The realm awaits every hero.</p>\n"
+            "<p>Follow the beacon to the next quest.</p>\n"
+            "</body></html>\n")
+        check_parity("parity: slop-word silent on literal uses (score 25 = buzzword x5)", p2, 25)
+        check("slop-word silent on literal uses (python)",
+              "slop-word" not in rule_ids(det, p2))
+
+        # 3. slop-word disjoint from buzzword: the 18 buzzword forms
+        # fire buzzword (capped at 5) and never slop-word.
+        p3 = os.path.join(td, "buzzword-forms.html")
+        forms3 = ["AI-Powered analytics", "Next-Gen platform", "Revolutionary design",
+                  "Seamless workflow", "Cutting-Edge tools", "Game-Changer for teams",
+                  "Supercharge your day", "Unlock your data", "Elevate your work",
+                  "Empower your team", "Effortless setup", "Ultimate guide",
+                  "Powerful engine", "Intelligent search", "Delve into the data",
+                  "Leverage your assets", "Robust security", "Streamline your process"]
+        open(p3, "w").write("<html><body>\n" +
+                            "".join(f"<p>{f}.</p>\n" for f in forms3) +
+                            "</body></html>\n")
+        check_parity("parity: buzzword fires on its 18 forms, slop-word silent (score 25)", p3, 25)
+        check("slop-word silent on buzzword forms (python)",
+              "slop-word" not in rule_ids(det, p3)
+              and "buzzword" in rule_ids(det, p3))
+
+        # 4. copy-brand-word: brand "Elevate Pilates" (title + og:site_name)
+        # fires once (advisory); slop-word stays silent inside the brand.
+        p4 = os.path.join(td, "brand-word.html")
+        open(p4, "w").write(
+            "<html><head>\n"
+            "<title>Elevate Pilates - Book a class</title>\n"
+            "<meta property=\"og:site_name\" content=\"Elevate Pilates\">\n"
+            "<meta property=\"og:image\" content=\"https://elevatepilates.studio/studio.jpg\">\n"
+            "</head><body>\n<h1>Elevate Pilates</h1>\n"
+            "<p>Small-group classes in a light studio.</p>\n"
+            "</body></html>\n")
+        check_parity("parity: copy-brand-word fires once on Elevate Pilates (score 16)", p4, 16)
+        check("copy-brand-word fires once, slop-word silent on the brand (python)",
+              rule_count4i(det, p4, "copy-brand-word") == 1
+              and "slop-word" not in rule_ids(det, p4))
+
+        # 5. stock-phrase fires on the 19 patterns (5/5/5/4 per doc: the
+        # cap) and stays silent on the 6 patterns owned by old rules.
+        s5 = ["In today's digital world, teams work differently.",
+              "Unlock the potential of your team today.",
+              "Harness the power of automation.",
+              "The future of work is here.",
+              "Join thousands of happy customers today.",
+              "Trusted by teams worldwide.",
+              "Ready to transform your workflow.",
+              "An ever-evolving platform for modern teams.",
+              "Your one-stop shop for everything.",
+              "Take it to the next level.",
+              "It's not just a tool, it's a revolution.",
+              "Not only fast but also beautiful.",
+              "Let's dive in and explore.",
+              "It's worth noting that setup takes minutes.",
+              "Get started in just a few clicks.",
+              "We've got you covered, day and night.",
+              "The possibilities are endless.",
+              "Everything you need at your fingertips.",
+              "Your finances made simple."]
+        # 5a also fires buzzword ("Unlock") + slop-word ("harness the
+        # power": "the" is a determiner, so harness is slop here).
+        want5 = [35, 27, 27, 20]
+        for i in range(4):
+            chunk = s5[i * 5:(i + 1) * 5]
+            p5 = os.path.join(td, f"stock-phrase-{chr(97 + i)}.html")
+            open(p5, "w").write("<html><body>\n" +
+                                "".join(f"<p>{s}</p>\n" for s in chunk) +
+                                "</body></html>\n")
+            check_parity(f"parity: stock-phrase fires on {len(chunk)} patterns (doc {chr(97 + i)})",
+                         p5, want5[i])
+            check(f"stock-phrase fires {len(chunk)} times, doc {chr(97 + i)} (python)",
+                  rule_count4i(det, p5, "stock-phrase") == len(chunk))
+        p5o = os.path.join(td, "stock-phrase-old.html")
+        open(p5o, "w").write(
+            "<html><body>\n"
+            "<p>Say goodbye to manual work.</p>\n"
+            "<p>Whether you're a beginner or a pro, start here.</p>\n"
+            "<p>Look no further for your next tool.</p>\n"
+            "<p>Imagine a world without paperwork.</p>\n"
+            "<p>Here's the thing: it just works.</p>\n"
+            "<p>Let that sink in for a moment.</p>\n"
+            "</body></html>\n")
+        check_parity("parity: stock-phrase silent on 6 old-rule patterns (score 14)", p5o, 14)
+        check("stock-phrase silent on old-rule patterns (python)",
+              "stock-phrase" not in rule_ids(det, p5o)
+              and {"ai-opener", "imagine-opener", "throat-clearing"} <= rule_ids(det, p5o))
+
+        # 6. copy-residue fires on chatbot residue (5 + 2 per doc: the
+        # cap); lorem stays with lorem, [Company Name] with
+        # placeholder-identity (copy-residue silent on both).
+        r6 = ["Certainly! Here is the page you asked for.", "[NEED: hero image]",
+              "Hello {{user}}, welcome back.", "Great question! Let us explain.",
+              "I hope this helps you get started.", "Fill in [insert name] here.",
+              "As an AI, I can help with that."]
+        p6a = os.path.join(td, "residue-a.html")
+        open(p6a, "w").write("<html><body>\n" +
+                             "".join(f"<p>{s}</p>\n" for s in r6[:5]) +
+                             "</body></html>\n")
+        check_parity("parity: copy-residue fires on 5 residue patterns", p6a, 50)
+        p6b = os.path.join(td, "residue-b.html")
+        open(p6b, "w").write("<html><body>\n" +
+                             "".join(f"<p>{s}</p>\n" for s in r6[5:]) +
+                             "</body></html>\n")
+        check_parity("parity: copy-residue fires on 2 residue patterns", p6b, 20)
+        p6c = os.path.join(td, "residue-disjoint.html")
+        open(p6c, "w").write(
+            "<html><body>\n"
+            "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>\n"
+            "<p>Contact [Company Name] for details.</p>\n"
+            "</body></html>\n")
+        check_parity("parity: lorem + placeholder-identity only, residue silent (score 15)", p6c, 15)
+        check("copy-residue silent on lorem and [Company Name] (python)",
+              "copy-residue" not in rule_ids(det, p6c)
+              and {"lorem", "placeholder-identity"} <= rule_ids(det, p6c))
+
+        # 7. budget boundaries (copy_lint.py directly): below failAt =
+        # WARN + exit 0; at failAt = FAIL + exit 2; exact device ids.
+        p7low = os.path.join(td, "budget-low.html")
+        open(p7low, "w").write(
+            "<html><body>\n"
+            "<h2>Fast. Reliable.</h2>\n<h2>Bold. Beautiful.</h2>\n"
+            "<h2>Four tools, one platform</h2>\n<h2>Two screens, one flow</h2>\n"
+            "<p>Warmth, not bulk. The room stays warm.</p>\n"
+            "<p>It is built for speed, not show. The frame is light.</p>\n"
+            "<p>We chose wood rather than plastic for the desk.</p>\n"
+            "<p>Use the app instead of the paper form.</p>\n"
+            "<p>No setup, no waiting. The tool opens at once.</p>\n"
+            "<p>No noise, no clutter. The page stays calm.</p>\n"
+            "<p>We build honestly and ship quietly every week.</p>\n"
+            "<p>The work is done simply, with care and calm.</p>\n"
+            "</body></html>\n")
+        rc7low, out7low = clint(p7low)
+        lv7low = clint_levels(out7low)
+        check("copy_lint below failAt: 5 WARNs, exit 0",
+              rc7low == 0 and not lv7low["FAIL"]
+              and lv7low["WARN"] == {"copy-two-fragment", "copy-number-pair",
+                                     "copy-contrast", "copy-negation", "copy-virtue"},
+              out7low.splitlines()[0] if out7low else "")
+        p7hi = os.path.join(td, "budget-hi.html")
+        open(p7hi, "w").write(
+            "<html><body>\n"
+            "<h2>Fast. Reliable.</h2>\n<h2>Bold. Beautiful.</h2>\n<h2>Simple. Powerful.</h2>\n"
+            "<h2>Four tools, one platform</h2>\n<h2>Two screens, one flow</h2>\n<h2>Three steps, one result</h2>\n"
+            "<p>Warmth, not bulk. The room stays warm.</p>\n"
+            "<p>It is built for speed, not show. The frame is light.</p>\n"
+            "<p>We chose wood rather than plastic for the desk.</p>\n"
+            "<p>Use the app instead of the paper form.</p>\n"
+            "<p>The plan works without the usual fuss.</p>\n"
+            "<p>No setup, no waiting. The tool opens at once.</p>\n"
+            "<p>No noise, no clutter. The page stays calm.</p>\n"
+            "<p>No ads, no tracking. The reader stays private.</p>\n"
+            "<p>We build honestly and ship quietly every week.</p>\n"
+            "<p>The work is done simply, with care and calm.</p>\n"
+            "<p>It is actually ready, and the team stands by it.</p>\n"
+            "</body></html>\n")
+        rc7hi, out7hi = clint(p7hi)
+        lv7hi = clint_levels(out7hi)
+        check("copy_lint at failAt: 5 FAILs, exit 2",
+              rc7hi == 2
+              and lv7hi["FAIL"] == {"copy-two-fragment", "copy-number-pair",
+                                    "copy-contrast", "copy-negation", "copy-virtue"},
+              out7hi.splitlines()[0] if out7hi else "")
+
+        # 8. WARN-only devices never FAIL, even at 5x (ing-rider 5,
+        # since 3, response-time 3, puffery 5, reveal 5).
+        p8 = os.path.join(td, "warn-only.html")
+        open(p8, "w").write(
+            "<html><body>\n"
+            "<p>We ship daily, ensuring smooth delivery.</p>\n"
+            "<p>The team works late, delivering on time.</p>\n"
+            "<p>Our tools keep running, allowing fast work.</p>\n"
+            "<p>The crew meets weekly, enabling shared notes.</p>\n"
+            "<p>Designers sketch fast, helping new hires settle in.</p>\n"
+            "<p>Our story began since 2019 and grew since 2020.</p>\n"
+            "<p>We have been open since 2021.</p>\n"
+            "<p>Support replies within 2 days.</p>\n"
+            "<p>The page loads in under 24 hours.</p>\n"
+            "<p>Help arrives within three business days.</p>\n"
+            "<p>The hall serves as the town meeting point.</p>\n"
+            "<p>The bridge stands as a local landmark.</p>\n"
+            "<p>It was a pivotal moment for the team.</p>\n"
+            "<p>A crucial step is testing the lock.</p>\n"
+            "<p>The guide plays a key role in the tour.</p>\n"
+            "<p>The secret? It fits in one bag.</p>\n"
+            "<p>Why does this matter? Because it saves hours.</p>\n"
+            "<p>One thing to know: the door locks itself.</p>\n"
+            "<p>Here are 3 reasons to stay for lunch.</p>\n"
+            "<p>We've added a new chapter to the guide.</p>\n"
+            "</body></html>\n")
+        rc8, out8 = clint(p8)
+        lv8 = clint_levels(out8)
+        check("copy_lint WARN-only devices: exit 0, no FAIL",
+              rc8 == 0 and not lv8["FAIL"], out8.splitlines()[0] if out8 else "")
+        check("copy_lint WARN-only devices: all 5 WARN ids present",
+              {"copy-ing-rider", "copy-since", "copy-response-time",
+               "copy-puffery", "copy-reveal"} <= lv8["WARN"],
+              ",".join(sorted(lv8["WARN"])))
+
+        # 9. stat-strip: a run of short number lines WARNs; a price,
+        # a timetable and a single-unit column stay silent.
+        p9 = os.path.join(td, "stat-strip.html")
+        open(p9, "w").write(
+            "<html><body>\n"
+            "<h2>By the numbers</h2>\n"
+            "<p>500</p>\n<p>10,000</p>\n<p>100,000</p>\n"
+            "<p>The plan costs $49 per month, paid yearly.</p>\n"
+            "<p>Doors open at 9:00 and close at 17:30.</p>\n"
+            "<p>Mon 9-5</p>\n<p>Tue 9-5</p>\n<p>Wed 9-5</p>\n"
+            "</body></html>\n")
+        rc9, out9 = clint(p9)
+        lv9 = clint_levels(out9)
+        check("copy_lint stat-strip WARNs once, price/time/column silent",
+              rc9 == 0 and lv9["WARN"] == {"copy-stat-strip"} and not lv9["FAIL"],
+              out9.splitlines()[0] if out9 else "")
+
+        # 10. cast + coined brand: Priya/Marcus WARN; a COINED brand
+        # (Kestrel) FAILs; Fieldnote WARNs at most (design §2.4).
+        p10a = os.path.join(td, "cast-kestrel.html")
+        open(p10a, "w").write(
+            "<html><head>\n"
+            "<title>Kestrel Studio - Design that lasts</title>\n"
+            "<meta property=\"og:site_name\" content=\"Kestrel Studio\">\n"
+            "<meta property=\"og:image\" content=\"https://kestrel.studio/studio.jpg\">\n"
+            "</head><body>\n<h1>Kestrel Studio</h1>\n"
+            "<p>Priya and Marcus lead the studio team this season.</p>\n"
+            "</body></html>\n")
+        rc10a, out10a = clint(p10a)
+        lv10a = clint_levels(out10a)
+        check("copy_lint coined brand Kestrel FAILs, cast Priya/Marcus WARN",
+              rc10a == 2 and lv10a["FAIL"] == {"copy-cast-company"}
+              and "copy-cast" in lv10a["WARN"],
+              out10a.splitlines()[0] if out10a else "")
+        p10b = os.path.join(td, "cast-fieldnote.html")
+        open(p10b, "w").write(
+            "<html><head>\n"
+            "<title>Fieldnote - A journal for the trail</title>\n"
+            "<meta property=\"og:site_name\" content=\"Fieldnote\">\n"
+            "<meta property=\"og:image\" content=\"https://fieldnote.journal/cover.jpg\">\n"
+            "</head><body>\n<h1>Fieldnote</h1>\n"
+            "<p>Priya and Marcus write the trail notes this season.</p>\n"
+            "</body></html>\n")
+        rc10b, out10b = clint(p10b)
+        lv10b = clint_levels(out10b)
+        check("copy_lint Fieldnote brand WARNs at most (never FAILs)",
+              rc10b == 0 and not lv10b["FAIL"]
+              and "copy-cast-company" in lv10b["WARN"]
+              and "copy-cast" in lv10b["WARN"],
+              out10b.splitlines()[0] if out10b else "")
+
+        # 11. footer + year + exit codes: a sign-off line and a stale
+        # copyright year WARN; a missing file exits 1; a clean page
+        # exits 0 with the 0-finding summary line.
+        p11 = os.path.join(td, "footer-year.html")
+        open(p11, "w").write(
+            "<html><body>\n"
+            "<h1>About the studio</h1>\n"
+            "<p>We make furniture by hand in a small workshop.</p>\n"
+            "<p>Every piece is built to order and signed by its maker.</p>\n"
+            "<footer><p>Made with care in Lisbon.</p><p>© 2020 The Studio.</p></footer>\n"
+            "</body></html>\n")
+        rc11, out11 = clint(p11)
+        lv11 = clint_levels(out11)
+        check("copy_lint footer sign-off + stale year WARN",
+              rc11 == 0
+              and lv11["WARN"] == {"copy-footer-signoff", "copy-stale-year"}
+              and not lv11["FAIL"],
+              out11.splitlines()[0] if out11 else "")
+        p11c = os.path.join(td, "lint-clean.html")
+        open(p11c, "w").write(
+            "<html><body><h1>Clean page</h1>"
+            "<p>Plain words, nothing borrowed.</p></body></html>\n")
+        rc11c, out11c = clint(p11c)
+        check("copy_lint clean page exits 0 with 0-finding summary",
+              rc11c == 0 and "copy lint: 0 finding(s)" in out11c,
+              out11c.splitlines()[0] if out11c else "")
+        rc11m, _out11m = clint(os.path.join(td, "does-not-exist.html"))
+        check("copy_lint missing file exits 1", rc11m == 1)
+
+        # 12. gate wiring: the full ship_gate FAILs the slop fixture
+        # at step 5c2b (and at 2/2b) and the copy_lint step PASSes the
+        # clean fixture. Only the copy_lint step line is asserted:
+        # the full gate also runs design_gate, divergence counterweight
+        # and visual fingerprint, which a minimal copy-fixture project
+        # cannot pass (thin DESIGN.md, simple convergent page), so a
+        # whole-gate PASS assertion would test the scaffold, not the
+        # copy-lint step. Full ship_gate PASS is verified separately
+        # on clean-modern.html (see the slice verification log).
+        # Full gates are slow (~60-130s each); the 180s harness
+        # timeout applies (see run() above).
+        for tag, fixture, want_fail in (
+                ("sample", "copy-lint-sample.html", True),
+                ("clean", "copy-lint-clean.html", False)):
+            proj = os.path.join(td, f"gate-{tag}")
+            os.makedirs(proj, exist_ok=True)
+            with open(os.path.join(proj, "DESIGN.md"), "w") as fh:
+                fh.write(MIN_DESIGN)
+            shutil.copy(os.path.join(examples, fixture),
+                        os.path.join(proj, "index.html"))
+            try:
+                rg = run([py, os.path.join(scripts, "ship_gate.py"), proj])
+            except subprocess.TimeoutExpired:
+                rg = None
+            if want_fail:
+                check("ship_gate FAILs copy-lint-sample at step 5c2b",
+                      rg is not None and rg.returncode == 2
+                      and "  FAIL  copy_lint (copy catalog + budgets)" in rg.stdout,
+                      (rg.stdout[-160:] if rg else "timeout"))
+            else:
+                check("ship_gate copy_lint step passes copy-lint-clean",
+                      rg is not None
+                      and "  PASS  copy_lint (copy catalog + budgets)" in rg.stdout,
+                      (rg.stdout[-160:] if rg else "timeout"))
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:
@@ -2326,7 +2715,7 @@ print("rounds OK")
                  "--agent", "muse", "--scope", "project", "--project-dir", td])
         ok = (r.returncode == 0
               and "install selftest: PASS" in r.stdout
-              and "149 rules." in r.stdout
+              and "153 rules." in r.stdout
               and os.path.isfile(os.path.join(td, ".agents", "skills", "slopbane", "SKILL.md")))
         check("installer smoke check passes on a fresh install", ok, r.stdout[-160:])
         r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),

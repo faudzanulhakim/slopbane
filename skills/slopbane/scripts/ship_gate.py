@@ -893,6 +893,26 @@ def main():
         step("voice_check (copy fingerprint)", r.returncode == 0 or n < 2,
              "clean" if r.returncode == 0 else f"{n} voice findings (gate fails at 2+)")
 
+        # 5c2b. copy lint (copy catalog + budgets, 2026-12-05). One device
+        # at failAt FAILs the step (no 2+ threshold like voice_check);
+        # WARNs never block. Full gate only, like 5c2.
+        r = run([py, os.path.join(HERE, "copy_lint.py"), html])
+        m = re.search(r"(\d+) finding", r.stdout)
+        n = int(m.group(1)) if m else 0
+        if r.returncode == 1:
+            err = (r.stderr or r.stdout or "").strip().splitlines()
+            step("copy_lint (copy catalog + budgets)", False,
+                 "copy_lint infra error: " + (err[-1] if err else "exit 1"))
+        elif r.returncode == 2:
+            fail_ids = re.findall(r"^  FAIL (\S+)", r.stdout, re.M)
+            step("copy_lint (copy catalog + budgets)", False,
+                 "copy-lint FAIL: " + ", ".join(fail_ids))
+        else:
+            mw = re.search(r"\((\d+) FAIL, (\d+) WARN\)", r.stdout)
+            w = int(mw.group(2)) if mw else 0
+            step("copy_lint (copy catalog + budgets)", True,
+                 "clean" if n == 0 else f"{w} WARN, 0 FAIL")
+
         # 5c3. visual fingerprint + layout grammar (rendered distance)
         if render_waived:
             skip("visual fingerprint + grammar (render waived)")

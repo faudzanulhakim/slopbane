@@ -63,6 +63,41 @@ Calibration (measured 2026-12-05, 15 fixtures on the rendered path; bars sit in 
 
 vibe-sample could not be rendered (Tailwind CDN stall, known flake); its RHYTHM was measured source-only (6 kinds, 0 uniformity). What the dials do not measure: parallax or pinned sections driven by JS scroll listeners, and visual character the computed-style inventory cannot see. Those are not checked, and no claim is made about them.
 
+## Copy-lint gate (inside ship_gate.py, step 5c2b)
+
+Copy is checked twice: the detector's four copy rules (`slop-word`, `stock-phrase`, `copy-residue`, `copy-brand-word`, one finding per hit line; see `references/copy-slop.md`) run in steps 2/2b, and `copy_lint.py` runs here on the source HTML in the **full gate only** (never the fast gate; the hook's tripwire does not run it). One device becoming a tic is a FAIL; the budget formula is `failAt = max x 2 + 1`. WARN never blocks; INFO is a note.
+
+| Device | max | FAIL at |
+| --- | --- | --- |
+| Two-fragment headings ("Fast. Reliable.") | 1 | 3 |
+| Number-pair headings ("Four tools, one platform") | 1 | 3 |
+| Contrast frames ("X, not Y", isn't, rather than, instead of, without the) | 2 | 5 |
+| Negation runs ("No X, no Y") | 1 | 3 |
+| Virtue words (honest, calm, quiet, actually, simply, steady, ...) | 2 | 5 |
+| -ing riders (", ensuring...", ", allowing...") | 1 | WARN-only |
+| "since [year]" | 1 | WARN-only |
+| Response-time promises ("within 2 days") | 1 | WARN-only |
+| Puffery ("serves as", "pivotal", "in the heart of") | 0 | WARN-only |
+| Staged reveals ("The secret?", "One thing to know:") | 0 | WARN-only |
+
+The script also checks proof figures, exclamation lines, stat strips (prices, timetables and single-unit columns excepted), numbered steps, eyebrow counts, default-cast names, coined brand names (Kestrel, Halcyon, Lumen, Nimbus FAIL as the page's own brand; Fieldnote WARNs at most), footer sign-offs, stale copyright years, sentence rhythm, lists of three, quoted testimonials, and markdown leaked into the page. Exit 2 (a FAIL) fails the step; exit 0 passes; exit 1 is an infra error and fails the step as `copy_lint infra error`. The step waiver slug is `copy_lint` (one waiver covers the whole step; per-finding waivers for `copy_lint.py` findings do not exist in v1).
+
+Calibration (measured 2026-12-05, `scripts/copy_lint.py` over the frozen fixture corpus + the two live snapshots, log `~/workspace/slopbane-verify/copy-lint-calibration-before.txt`):
+
+| fixture | FAIL | WARN | exit | note |
+| --- | --- | --- | --- | --- |
+| clean-modern | 0 | 0 | 0 | |
+| clean-sample | 0 | 0 | 0 | |
+| copy-lint-clean | 0 | 0 | 0 | 2 INFO (one two-fragment heading, one contrast frame) |
+| copy-lint-sample | 7 | 15 | 2 | all budgeted devices at or over failAt |
+| slop-sample | 0 | 1 | 0 | its FAILs come from the detector rules (score 100), not the script |
+| vibe-sample | 0 | 2 | 0 | same: detector score 100 |
+| saas-2026-sample | 0 | 1 | 0 | WARN cast-company Fieldnote |
+| tailwindcss.com (snapshot) | 0 | 1 | 0 | reported only, never tuned |
+| stripe.com (snapshot) | 0 | 2 | 0 | reported only, never tuned |
+
+Detector totals on the same corpus before and after the four new rules: 105 → 136 findings (examples/); tailwindcss.com 57 → 62, stripe.com 52 → 57 (reported only). The double-brace token placeholder stays a FAIL pattern: zero false positives on the frozen framework snapshots. The catalog is English only; Indonesian copy passes the English word/phrase rules by default. That pass says nothing about the copy's cleanliness, since the catalog does not read Indonesian.
+
 ## Stop hook gate (inside ship_gate.py + hooks/hook_stop_gate.py)
 
 The ship gate also runs as a tripwire when the agent stops, so a build cannot end a session without the gate ever speaking. Two routes share one engine (`ship_gate.py` + `scripts/gate_state.py`):
@@ -131,7 +166,7 @@ Calibration (measured 2026-12-05, fast-gate timing run over the fixture corpus, 
 ## Detector in CI
 
 - Install the gate into a project with `scripts/gate_install.py <project> [--baseline]`: it copies the GitHub Actions workflow (`templates/github-actions/slopbane.yml`: detector with SARIF upload to code scanning, then deep scan at `--fail-over 40`) and the pre-commit hook (`templates/githooks/pre-commit`, staged files only; framework users take `templates/pre-commit/.pre-commit-hooks.yaml`). Activate hooks with `git config core.hooksPath .githooks`. On legacy projects `--baseline` snapshots current findings so only new ones fail; uncomment `BASELINE` in the workflow.
-- Prefer the Go binary (`scripts-go/bin/slopbane`) in CI and pre-commit hooks. It runs the same 149 rules as `scripts/slopbane.py` with identical findings, scans files in parallel, and with `--cache <file>` skips unchanged files on rescans.
+- Prefer the Go binary (`scripts-go/bin/slopbane`) in CI and pre-commit hooks. It runs the same 153 rules as `scripts/slopbane.py` with identical findings, scans files in parallel, and with `--cache <file>` skips unchanged files on rescans.
 - Pair it with `scripts/deep_scan.py <project> --fail-over 40` in CI for the system-level fingerprints the line rules cannot see: token discipline, skeleton match, copy genericness, code AST, screenshot palette. The `zero` mode loop in `references/fixes.md` is the procedure when either gate fails.
 - Use `--sarif` output for GitHub code scanning or any SARIF consumer, `--baseline <file>` on legacy projects so only new findings gate, and `--fail-over <score>` as the CI threshold.
 - Rebuild binaries from source with `scripts-go/build.sh` (Go 1.23+, no dependencies).

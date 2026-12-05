@@ -89,6 +89,10 @@ Every finding carries a layer, derived from its severity. The layer never change
 - **aphoristic-cadence**: rewrite as a plain statement of what the thing does. That construction is a cadence, not an argument.
 - **ai-opener**: delete the opener sentence and start with the product's actual fact. The opener exists to fill space before the point.
 - **triad-copy**: keep the one adjective that is true and provable, delete the other two, or replace the triad with a concrete detail.
+- **slop-word**: replace the word with the fact it stands in for (the step count, the figure, the material, the place), or delete it. Literal uses (a climbing harness, bespoke tailoring, an elevated terrace, intricate lace) are excepted by the detector; if it still fires, the use is not the literal one.
+- **stock-phrase**: delete the phrase and write the product's own fact in its place. "Join thousands of happy customers" becomes the real number with its source, or nothing.
+- **copy-residue**: delete the leftover: fill the template token, fill the [NEED], remove the chatbot greeting. A token on the page is a delivery failure, not a style nit.
+- **copy-brand-word**: rename the brand, or keep the name only when the brief gave it. A brand that holds a listed slop word reads as generated from the first sight.
 
 ## Code shape
 

@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 
 TOOLS = [
-    ("slopbane_detect", "Run the 149-rule slop detector on a project path. Returns findings and score.",
+    ("slopbane_detect", "Run the 153-rule slop detector on a project path. Returns findings and score.",
      {"path": {"type": "string", "description": "project directory or file"}}, ["path"],
      lambda a: [PY, os.path.join(HERE, "slopbane.py"), a["path"]]),
     ("slopbane_deep_scan", "Deep vibe scan (tokens/structure/copy/code + optional screenshot audit with centroid detection).",
@@ -66,7 +66,7 @@ def handle(req):
         send({"jsonrpc": "2.0", "id": rid, "result": {
             "protocolVersion": "2024-11-05",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "slopbane", "version": "1.2.0"}}})
+            "serverInfo": {"name": "slopbane", "version": "1.3.0"}}})
     elif method == "notifications/initialized":
         pass
     elif method == "ping":

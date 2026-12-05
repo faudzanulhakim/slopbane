@@ -158,6 +158,10 @@ var rules = []*Rule{
 	{"dark-instrument", "ui", "purpose", uiExt, "", "stock dark dev-tool look: dark ground + mono everywhere + hairline panels + letterspaced caps + single amber accent", nil, nil},
 	{"em-dash", "copy", "advisory", copyExt, `—`, "em dash in copy", nil, nil},
 	{"buzzword", "copy", "purpose", copyExt, `\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b`, "marketing buzzword with no specific claim", nil, nil},
+	{"slop-word", "copy", "purpose", copyExt, "", "model-written slop word with no specific claim (45 forms not covered by buzzword)", nil, nil},
+	{"stock-phrase", "copy", "purpose", copyExt, `in today'?s (digital|modern|ever-changing|busy)|unlock the potential|harness the power|the future of [a-z]+ is (here|now)|join (thousands|millions|hundreds) of|trusted by (teams|businesses|companies|brands|people) (worldwide|everywhere|around the world)|ready to (transform|take your|elevate|level up)|ever-evolving|one-stop shop|take (it|your [a-z]+|things) to the next level|\b(it'?s|this is|we'?re|we are) not just (a|an|another)\b|\bnot only\b[^.!?]{1,60}\bbut also\b|let'?s dive in|\bit'?s (important|worth) (to note|noting)\b|\b(in|with) just a few clicks\b|\bwe'?ve got you covered\b|\bthe possibilities are endless\b|\bat your fingertips\b|\b[a-z]+ made (simple|easy)\b`, "stock phrase that fits any business, say what this business does instead", nil, nil},
+	{"copy-residue", "copy", "hard", copyExt, `\bcertainly!|\bi hope this helps\b|\bas an ai\b|\[insert\b|\[NEED\b[^\]]*\]?|\{\{\s*[\w.]+\s*\}\}|\bgreat question!`, "chatbot residue, a template token or a [NEED] left on the page", nil, nil},
+	{"copy-brand-word", "copy", "advisory", copyExt, "", "the brand name holds a listed slop word, read as the name not the copy", nil, nil},
 	{"generic-cta", "copy", "purpose", copyExt, `>\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<`, "generic call to action", nil, nil},
 	{"why-us-heading", "copy", "advisory", copyExt, `>\s*(Kenapa (kami|memilih|pilih)|Why (choose us|us))\b`, "generic why-us heading, name the brand or the specific reason instead", nil, nil},
 	{"fake-strikethrough", "copy", "quality", copyExt, `(<s>|<del>)[^<]{0,40}(Rp|\$|€)|harga-coret|was-price|old-price`, "strikethrough was-price, discounts must be computed not faked", nil, nil},
@@ -375,6 +379,8 @@ var prefilterByID = map[string][]string{
 	"gray-on-color":      {"text-"},
 	"em-dash":            {"—"},
 	"buzzword":           {"ai", "next", "revolutionary", "seamless", "cutting", "game", "supercharge", "unlock", "elevate", "empower", "effortless", "ultimate", "powerful", "intelligent", "delve", "leverage", "robust", "streamline"},
+	"stock-phrase":      {"in today", "unlock the potential", "harness the power", "the future of", "join thousands", "join millions", "join hundreds", "trusted by", "ready to", "ever-evolving", "one-stop shop", "to the next level", "not just", "not only", "let's dive in", "lets dive in", "to note", "noting", "just a few clicks", "got you covered", "the possibilities are endless", "at your fingertips", "made simple", "made easy"},
+	"copy-residue":      {"certainly!", "i hope this helps", "as an ai", "[insert", "[need", "{{", "great question!"},
 	"generic-cta":        {"get started", "learn more", "try now", "explore", "discover", "click here", "submit"},
 	"why-us-heading":     {"kenapa", "why choose", "why us"},
 	"fake-strikethrough": {"<s>", "<del>", "harga-coret", "was-price", "old-price"},
@@ -611,6 +617,424 @@ func distinctCardContent(text string, positions []int) bool {
 		sigs[cardContentSignature(text, tagStart)] = true
 	}
 	return len(sigs) == len(positions)
+}
+
+// Copy-lint catalogs (2026-12-05, design section 4)
+// slop45: the 45 slop-word forms NOT covered by buzzword. slop63 is the
+// full 63-form list the brand check tests. Word order is the source order;
+// brandWordHits reports the first matching form, so the order is part of
+// the output and must stay identical in Python/Rust.
+var slop45 = []string{
+	"delves", "tapestry", "testament to", "realm", "embark", "beacon",
+	"multifaceted", "paradigm", "myriad", "plethora", "meticulous",
+	"meticulously", "intricate", "interplay", "garner", "elevates",
+	"elevated", "elevating", "unlocks", "unleash", "unleashes",
+	"empowers", "empowering", "harness", "supercharged", "turbocharge",
+	"revolutionize", "revolutionise", "transformative", "holistic",
+	"next-level", "world-class", "best-in-class", "game-changing",
+	"state-of-the-art", "bespoke", "synergy", "reimagine", "reimagined",
+	"reimagining", "nestled", "boasts", "unparalleled", "unrivaled",
+	"unrivalled",
+}
+var slop63 = []string{
+	"delve", "delves", "tapestry", "testament to", "realm", "embark",
+	"beacon", "multifaceted", "paradigm", "myriad", "plethora",
+	"meticulous", "meticulously", "intricate", "interplay", "garner",
+	"elevate", "elevates", "elevated", "elevating", "unlock", "unlocks",
+	"unleash", "unleashes", "empower", "empowers", "empowering",
+	"harness", "supercharge", "supercharged", "turbocharge", "seamless",
+	"seamlessly", "effortless", "effortlessly", "cutting-edge",
+	"revolutionary", "revolutionize", "revolutionise", "transformative",
+	"holistic", "next-level", "world-class", "best-in-class",
+	"game-changer", "game changer", "game-changing", "state-of-the-art",
+	"bespoke", "synergy", "leverage", "reimagine", "reimagined",
+	"reimagining", "next-generation", "next-gen", "powerful", "robust",
+	"nestled", "boasts", "unparalleled", "unrivaled", "unrivalled",
+}
+
+var entMap = map[string]string{
+	"nbsp": " ", "amp": "&", "lt": "<", "gt": ">", "quot": "\"",
+	"apos": "'", "copy": "©", "reg": "®", "trade": "™",
+	"hellip": "…", "mdash": "—", "ndash": "–", "lsquo": "‘",
+	"rsquo": "’", "ldquo": "“", "rdquo": "”", "laquo": "«",
+	"raquo": "»", "times": "×", "divide": "÷", "plusmn": "±",
+	"deg": "°", "micro": "µ", "middot": "·", "bull": "•",
+	"dagger": "†", "Dagger": "‡", "para": "¶", "sect": "§",
+	"euro": "€", "pound": "£", "yen": "¥", "cent": "¢",
+	"curren": "¤", "brvbar": "¦", "uml": "¨", "shy": "",
+	"zwnj": "", "zwj": "", "lrm": "", "rlm": "",
+}
+
+var entityRx = regexp.MustCompile(`&(?:#(\d+)|#x([0-9A-Fa-f]+)|(\w+));`)
+
+func decodeEntities(s string) string {
+	return entityRx.ReplaceAllStringFunc(s, func(m string) string {
+		inner := m[1 : len(m)-1] // strip & and ;
+		if strings.HasPrefix(inner, "#x") {
+			if n, err := strconv.ParseInt(inner[2:], 16, 32); err == nil && n >= 0 && n <= 0x10FFFF {
+				return string(rune(n))
+			}
+			return ""
+		}
+		if strings.HasPrefix(inner, "#") {
+			if n, err := strconv.ParseInt(inner[1:], 10, 32); err == nil && n >= 0 && n <= 0x10FFFF {
+				return string(rune(n))
+			}
+			return ""
+		}
+		if v, ok := entMap[inner]; ok {
+			return v
+		}
+		return " "
+	})
+}
+
+func squashStr(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+var contentAttrRx = regexp.MustCompile(`(?:^|\s)content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`)
+
+// firstGroup returns the first non-empty capture group, or "".
+func firstGroup(m []string) string {
+	if m == nil {
+		return ""
+	}
+	for _, g := range m[1:] {
+		if g != "" {
+			return g
+		}
+	}
+	return ""
+}
+
+func metaContent(tag string) string {
+	return firstGroup(contentAttrRx.FindStringSubmatch(tag))
+}
+
+func attrOf(attrs, name string) string {
+	rx := regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(name) + `\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`)
+	return firstGroup(rx.FindStringSubmatch(attrs))
+}
+
+var metaTagRx = regexp.MustCompile(`<meta\b[^>]*>`)
+
+func metaNamed(text, name string) string {
+	nameRx := regexp.MustCompile(`name\s*=\s*["']?` + regexp.QuoteMeta(name) + `["'\s>]`)
+	for _, tag := range metaTagRx.FindAllString(text, -1) {
+		if nameRx.MatchString(tag) {
+			return strings.ToLower(strings.TrimSpace(metaContent(tag)))
+		}
+	}
+	return ""
+}
+
+func pageKind(text string) string {
+	site := metaNamed(text, "site-kind")
+	if site == "software" || site == "gaming" || site == "tech" {
+		return site
+	}
+	if metaNamed(text, "page-kind") == "place" {
+		return "place"
+	}
+	t := metaNamed(text, "page-type")
+	if t == "" {
+		if m := regexp.MustCompile(`<html\b[^>]*>`).FindString(text); m != "" {
+			if mm := regexp.MustCompile(`data-type\s*=\s*["']?([\w-]+)`).FindStringSubmatch(m); mm != nil {
+				t = strings.ToLower(mm[1])
+			}
+		}
+	}
+	if t == "software" || t == "product" || t == "place" || t == "service" {
+		return t
+	}
+	return ""
+}
+
+var titleRx = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
+
+func pageTitle(text string) string {
+	m := titleRx.FindStringSubmatch(text)
+	if m == nil {
+		return ""
+	}
+	return squashStr(decodeEntities(stripTagRx.ReplaceAllString(m[1], " ")))
+}
+
+var siteNameRx = regexp.MustCompile(`(?i)(property|name)\s*=\s*["']?(og:site_name|application-name)["'\s>]`)
+var headRx = regexp.MustCompile(`(?is)<head\b.*?</head>`)
+var skipTagRx = regexp.MustCompile(`(?is)<script\b.*?</script>|<style\b.*?</style>|<svg\b.*?</svg>|<template\b.*?</template>`)
+var brandOpenRx = regexp.MustCompile(`(?is)<(a|div|span|p|strong|b|h1)\b([^>]*)>`)
+var brandCloseRx = regexp.MustCompile(`(?i)</(a|div|span|p|strong|b|h1)>`)
+var brandClassRx = regexp.MustCompile(`(?i)(^|[_-])(logo|brand|wordmark)$`)
+var titleSplitRx = regexp.MustCompile(`\s*[:|]\s*|\s+[–—·-]\s+`)
+
+// findClose returns the (start, end) of the first </tag> at or after from,
+// skipping closing tags of other names (the non-greedy (.*?)</\1> in Python).
+func findClose(body, tag string, from int) (int, int, bool) {
+	search := from
+	for {
+		loc := brandCloseRx.FindStringSubmatchIndex(body[search:])
+		if loc == nil {
+			return 0, 0, false
+		}
+		name := body[search+loc[2] : search+loc[3]]
+		if strings.EqualFold(name, tag) {
+			return search + loc[0], search + loc[1], true
+		}
+		search += loc[1]
+	}
+}
+
+func brandsOf(text, title string) []string {
+	var out []string
+	seen := map[string]bool{}
+	keep := func(s string) {
+		s2 := strings.Trim(squashStr(decodeEntities(stripTagRx.ReplaceAllString(s, " "))), "\"'.,:;|·–—- ")
+		n := len(strings.Fields(s2))
+		if n >= 1 && n <= 5 && strings.ContainsAny(s2, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") && !seen[s2] {
+			seen[s2] = true
+			out = append(out, s2)
+		}
+	}
+	for _, tag := range metaTagRx.FindAllString(text, -1) {
+		if siteNameRx.MatchString(tag) {
+			keep(metaContent(tag))
+		}
+	}
+	body := headRx.ReplaceAllString(text, " ")
+	body = skipTagRx.ReplaceAllString(body, " ")
+	// Walk opening tags left to right, consuming each element up to its own
+	// closing tag (RE2 has no backreference for </\1>). This mirrors
+	// re.finditer: a matched element is consumed whole, so a nested logo
+	// element inside a consumed element is never tested.
+	pos := 0
+	for {
+		loc := brandOpenRx.FindStringSubmatchIndex(body[pos:])
+		if loc == nil {
+			break
+		}
+		openStart := pos + loc[0]
+		openEnd := pos + loc[1]
+		tag := strings.ToLower(body[pos+loc[2] : pos+loc[3]])
+		attrs := body[pos+loc[4] : pos+loc[5]]
+		isBrand := false
+		for _, c := range strings.Fields(attrOf(attrs, "class")) {
+			if brandClassRx.MatchString(c) {
+				isBrand = true
+				break
+			}
+		}
+		cstart, cend, found := findClose(body, tag, openEnd)
+		if found {
+			if isBrand {
+				keep(body[openEnd:cstart])
+			}
+			pos = cend
+		} else {
+			pos = openStart + 1
+		}
+	}
+	t := titleSplitRx.Split(title, -1)[0]
+	if t != "" && t != title {
+		keep(t)
+	}
+	return out
+}
+
+func isWordChar(c byte) bool {
+	return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+func brandSpans(text string, brands []string) map[string][][2]int {
+	spans := map[string][][2]int{}
+	for _, b := range brands {
+		words := strings.Fields(b)
+		parts := make([]string, len(words))
+		for i, w := range words {
+			parts[i] = regexp.QuoteMeta(w)
+		}
+		phrase := strings.Join(parts, `\s+`)
+		rx := regexp.MustCompile(phrase)
+		var found [][2]int
+		for _, m := range rx.FindAllStringIndex(text, -1) {
+			beforeOK := m[0] == 0 || (!isWordChar(text[m[0]-1]) && text[m[0]-1] != '-')
+			afterOK := m[1] >= len(text) || (!isWordChar(text[m[1]]) && text[m[1]] != '-')
+			if beforeOK && afterOK {
+				found = append(found, [2]int{m[0], m[1]})
+			}
+		}
+		if len(found) > 0 {
+			spans[b] = found
+		}
+	}
+	return spans
+}
+
+func charsAfter(text string, byteIdx, n int) string {
+	r := []rune(text[byteIdx:])
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
+}
+
+func charsBefore(text string, byteIdx, n int) string {
+	r := []rune(text[:byteIdx])
+	if len(r) > n {
+		r = r[len(r)-n:]
+	}
+	return string(r)
+}
+
+func slopLitRx(pat string) *regexp.Regexp { return regexp.MustCompile("(?i)" + pat) }
+
+func slopIsLiteral(form, after, before, kind string) bool {
+	// `harness` uses a string operation: its source check is a negative
+	// lookahead, which RE2 cannot express. The first word after the hit
+	// decides -- a determiner means slop ("harness the power"), anything
+	// else is literal ("a climbing harness").
+	if form == "harness" {
+		stripped := strings.TrimLeft(after, " \t\n\r")
+		if stripped == "" {
+			return true
+		}
+		first := strings.Fields(stripped)[0]
+		first = strings.Trim(first, ".,;:!?()[]{}\"'")
+		first = strings.ToLower(first)
+		switch first {
+		case "the", "your", "our", "its", "their", "this", "that", "every", "all", "ai", "data", "power":
+			return false
+		}
+		return true
+	}
+	if form == "leverage" {
+		if slopLitRx(`\b(with|max(imum)?|margin|financial|high|low|no)\s+$`).MatchString(before) {
+			return true
+		}
+		if slopLitRx(`^\s+(of\s+\d|up to|ratios?|limits?|\d)`).MatchString(after) {
+			return true
+		}
+		if slopLitRx(`^[^.]{0,24}\b\d+:\d+\b`).MatchString(after) {
+			return true
+		}
+		return false
+	}
+	switch form {
+	case "realm", "embark":
+		return kind == "gaming"
+	case "beacon":
+		return kind == "gaming" || kind == "tech" || kind == "software"
+	}
+	var afterPat string
+	switch form {
+	case "unlock", "unlocks":
+		afterPat = `^\s+(the |your |a )?(door|doors|bike|bikes|car|phone|scooter|scooters|locker|lockers|gate|box|room)\b`
+	case "elevated":
+		afterPat = `^\s+(train|track|tracks|walkway|platform|terrace|deck|heart rate|heart-rate|position|ground|site|plot|bed|beds|garden|view|views|railway|line)\b`
+	case "seamless":
+		afterPat = `^\s+(knit|knitted|knitting|garments?|socks?|tights|leggings|bras?|tubes?|pipes?|steel|gutters?|flooring|floors?|stockings|underwear)\b`
+	case "bespoke":
+		afterPat = `^\s+(tailoring|tailor|tailors|suits?|shirts?|shoes|boots|jackets?|trousers|joinery|kitchens?|furniture|cabinetry|wardrobes?)\b`
+	case "intricate":
+		afterPat = `^\s+(lace|beadwork|embroidery|carvings?|inlays?|marquetry|filigree|knotwork|cutwork|quilting|stitch(ing|es)?|engravings?|joints?|dovetails?|smocking|plasterwork|ironwork|woodwork|tracery)\b`
+	case "powerful":
+		afterPat = `^\s+(and\s+)?\d[\d,.]*\s?(w|kw|hp|ps|v|nm|mah|wh|kwh|lumens?|lm|watts?|volts?|pa|bar|cc|l|litres?|liters?|kg|rpm)\b`
+	case "robust":
+		afterPat = `^\s+(steel|stainless|aluminium|aluminum|alloy|oak|ash|beech|timber|cast[- ]iron|iron|carbon|frames?|chassis|casing|housing|hinges?|axles?|welds?|tyres?|tires?|zips?|stitching|canvas|leather)\b`
+	case "tapestry":
+		afterPat = `^\s+(weaving|weavers?|workshops?|class(es)?|courses?|looms?|museum|studio|restoration|conservation|kits?|wool|yarn|frames?)\b`
+	}
+	if afterPat != "" && slopLitRx(afterPat).MatchString(after) {
+		return true
+	}
+	if form == "tapestry" && slopLitRx(`\b(woven|wool|silk|hand-woven|medieval|antique)\s+$`).MatchString(before) {
+		return true
+	}
+	return false
+}
+
+func slopWordHits(text string, lines []string) []brandHit {
+	kind := pageKind(text)
+	brands := brandsOf(text, pageTitle(text))
+	spans := brandSpans(text, brands)
+	var flat [][2]int
+	for _, occ := range spans {
+		flat = append(flat, occ...)
+	}
+	hits := map[int]string{}
+	for _, form := range slop45 {
+		words := strings.Fields(form)
+		parts := make([]string, len(words))
+		for i, w := range words {
+			parts[i] = regexp.QuoteMeta(w)
+		}
+		pat := `(?i)\b` + strings.Join(parts, `\s+`) + `\b`
+		rx := regexp.MustCompile(pat)
+		for _, m := range rx.FindAllStringIndex(text, -1) {
+			start, end := m[0], m[1]
+			inside := false
+			for _, s := range flat {
+				if s[0] <= start && start < s[1] {
+					inside = true
+					break
+				}
+			}
+			if inside {
+				continue
+			}
+			after := charsAfter(text, end, 40)
+			before := charsBefore(text, start, 50)
+			if slopIsLiteral(form, after, before, kind) {
+				continue
+			}
+			lineNo := strings.Count(text[:start], "\n") + 1
+			if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
+				hits[lineNo] = lines[lineNo-1]
+			}
+		}
+	}
+	// Sorted by line, like Python's sorted(hits.items()).
+	var lines_sorted []int
+	for ln := range hits {
+		lines_sorted = append(lines_sorted, ln)
+	}
+	sort.Ints(lines_sorted)
+	out := make([]brandHit, 0, len(lines_sorted))
+	for _, ln := range lines_sorted {
+		out = append(out, brandHit{ln, hits[ln]})
+	}
+	return out
+}
+
+type brandHit struct {
+	line    int
+	snippet string
+}
+
+func brandWordHits(text string) []brandHit {
+	brands := brandsOf(text, pageTitle(text))
+	spans := brandSpans(text, brands)
+	var hits []brandHit
+	for _, b := range brands {
+		for _, form := range slop63 {
+			words := strings.Fields(form)
+			parts := make([]string, len(words))
+			for i, w := range words {
+				parts[i] = regexp.QuoteMeta(w)
+			}
+			pat := `(?i)\b` + strings.Join(parts, `\s+`) + `\b`
+			if regexp.MustCompile(pat).MatchString(b) {
+				lineNo := 1
+				if occ, ok := spans[b]; ok && len(occ) > 0 {
+					lineNo = strings.Count(text[:occ[0][0]], "\n") + 1
+				}
+				hits = append(hits, brandHit{lineNo, fmt.Sprintf("brand %q holds listed word %q", b, form)})
+				break
+			}
+		}
+	}
+	return hits
 }
 
 func scanFile(path string, data []byte) FileResult {
@@ -1049,6 +1473,12 @@ func scanFile(path string, data []byte) FileResult {
 		triads := len(triadRx.FindAllString(text, -1))
 		if triads >= 3 {
 			add(byID["triad-copy"], 1, fmt.Sprintf("%d adjective triads", triads))
+		}
+		for _, h := range slopWordHits(text, lines) {
+			add(byID["slop-word"], h.line, h.snippet)
+		}
+		for _, h := range brandWordHits(text) {
+			add(byID["copy-brand-word"], h.line, h.snippet)
 		}
 	}
 	if ext == ".jsx" || ext == ".tsx" || ext == ".js" || ext == ".ts" {

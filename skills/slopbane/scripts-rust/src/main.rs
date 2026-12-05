@@ -199,6 +199,10 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "dark-instrument", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "stock dark dev-tool look: dark ground + mono everywhere + hairline panels + letterspaced caps + single amber accent", check: None },
             Rule { id: "em-dash", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: "—", message: "em dash in copy", check: None },
             Rule { id: "buzzword", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"\b(AI[- ]Powered|Next[- ]Gen(eration)?|Revolutionary|Seamless(ly)?|Cutting[- ]Edge|Game[- ]Changer|Supercharge|Unlock|Elevate|Empower|Effortless|Ultimate|Powerful|Intelligent|Delve|Leverage|Robust|Streamline)\b", message: "marketing buzzword with no specific claim", check: None },
+            Rule { id: "slop-word", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: "", message: "model-written slop word with no specific claim (45 forms not covered by buzzword)", check: None },
+            Rule { id: "stock-phrase", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"in today'?s (digital|modern|ever-changing|busy)|unlock the potential|harness the power|the future of [a-z]+ is (here|now)|join (thousands|millions|hundreds) of|trusted by (teams|businesses|companies|brands|people) (worldwide|everywhere|around the world)|ready to (transform|take your|elevate|level up)|ever-evolving|one-stop shop|take (it|your [a-z]+|things) to the next level|\b(it'?s|this is|we'?re|we are) not just (a|an|another)\b|\bnot only\b[^.!?]{1,60}\bbut also\b|let'?s dive in|\bit'?s (important|worth) (to note|noting)\b|\b(in|with) just a few clicks\b|\bwe'?ve got you covered\b|\bthe possibilities are endless\b|\bat your fingertips\b|\b[a-z]+ made (simple|easy)\b", message: "stock phrase that fits any business, say what this business does instead", check: None },
+            Rule { id: "copy-residue", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: r"\bcertainly!|\bi hope this helps\b|\bas an ai\b|\[insert\b|\[NEED\b[^\]]*\]?|\{\{\s*[\w.]+\s*\}\}|\bgreat question!", message: "chatbot residue, a template token or a [NEED] left on the page", check: None },
+            Rule { id: "copy-brand-word", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: "", message: "the brand name holds a listed slop word, read as the name not the copy", check: None },
             Rule { id: "generic-cta", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r">\s*(Get Started|Learn More|Try Now|Explore|Discover|Click Here|Submit)\s*<", message: "generic call to action", check: None },
             Rule { id: "why-us-heading", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*(Kenapa (kami|memilih|pilih)|Why (choose us|us))\b", message: "generic why-us heading, name the brand or the specific reason instead", check: None },
             Rule { id: "fake-strikethrough", category: "copy", severity: "quality", scopes: COPY_EXT, pattern: r"(<s>|<del>)[^<]{0,40}(Rp|\$|€)|harga-coret|was-price|old-price", message: "strikethrough was-price, discounts must be computed not faked", check: None },
@@ -395,6 +399,8 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "gray-on-color" => &["text-"],
         "em-dash" => &["—"],
         "buzzword" => &["ai", "next", "revolutionary", "seamless", "cutting", "game", "supercharge", "unlock", "elevate", "empower", "effortless", "ultimate", "powerful", "intelligent", "delve", "leverage", "robust", "streamline"],
+        "stock-phrase" => &["in today", "unlock the potential", "harness the power", "the future of", "join thousands", "join millions", "join hundreds", "trusted by", "ready to", "ever-evolving", "one-stop shop", "to the next level", "not just", "not only", "let's dive in", "lets dive in", "to note", "noting", "just a few clicks", "got you covered", "the possibilities are endless", "at your fingertips", "made simple", "made easy"],
+        "copy-residue" => &["certainly!", "i hope this helps", "as an ai", "[insert", "[need", "{{", "great question!"],
         "generic-cta" => &["get started", "learn more", "try now", "explore", "discover", "click here", "submit"],
         "why-us-heading" => &["kenapa", "why choose", "why us"],
         "fake-strikethrough" => &["<s>", "<del>", "harga-coret", "was-price", "old-price"],
@@ -787,6 +793,533 @@ fn fnv1a64(data: &[u8]) -> u64 {
     h
 }
 
+// Copy-lint catalogs (2026-12-05, design section 4)
+// SLOP_45: the 45 slop-word forms NOT covered by buzzword. SLOP_63 is the
+// full 63-form list the brand check tests. Word order is the source order;
+// brand_word_hits reports the first matching form, so the order is part of
+// the output and must stay identical in Python/Go.
+const SLOP_45: &[&str] = &[
+    "delves", "tapestry", "testament to", "realm", "embark", "beacon",
+    "multifaceted", "paradigm", "myriad", "plethora", "meticulous",
+    "meticulously", "intricate", "interplay", "garner", "elevates",
+    "elevated", "elevating", "unlocks", "unleash", "unleashes",
+    "empowers", "empowering", "harness", "supercharged", "turbocharge",
+    "revolutionize", "revolutionise", "transformative", "holistic",
+    "next-level", "world-class", "best-in-class", "game-changing",
+    "state-of-the-art", "bespoke", "synergy", "reimagine", "reimagined",
+    "reimagining", "nestled", "boasts", "unparalleled", "unrivaled",
+    "unrivalled",
+];
+const SLOP_63: &[&str] = &[
+    "delve", "delves", "tapestry", "testament to", "realm", "embark",
+    "beacon", "multifaceted", "paradigm", "myriad", "plethora",
+    "meticulous", "meticulously", "intricate", "interplay", "garner",
+    "elevate", "elevates", "elevated", "elevating", "unlock", "unlocks",
+    "unleash", "unleashes", "empower", "empowers", "empowering",
+    "harness", "supercharge", "supercharged", "turbocharge", "seamless",
+    "seamlessly", "effortless", "effortlessly", "cutting-edge",
+    "revolutionary", "revolutionize", "revolutionise", "transformative",
+    "holistic", "next-level", "world-class", "best-in-class",
+    "game-changer", "game changer", "game-changing", "state-of-the-art",
+    "bespoke", "synergy", "leverage", "reimagine", "reimagined",
+    "reimagining", "next-generation", "next-gen", "powerful", "robust",
+    "nestled", "boasts", "unparalleled", "unrivaled", "unrivalled",
+];
+
+const ENT: &[(&str, &str)] = &[
+    ("nbsp", " "), ("amp", "&"), ("lt", "<"), ("gt", ">"), ("quot", "\""),
+    ("apos", "'"), ("copy", "©"), ("reg", "®"), ("trade", "™"),
+    ("hellip", "…"), ("mdash", "—"), ("ndash", "–"), ("lsquo", "‘"),
+    ("rsquo", "’"), ("ldquo", "“"), ("rdquo", "”"), ("laquo", "«"),
+    ("raquo", "»"), ("times", "×"), ("divide", "÷"), ("plusmn", "±"),
+    ("deg", "°"), ("micro", "µ"), ("middot", "·"), ("bull", "•"),
+    ("dagger", "†"), ("Dagger", "‡"), ("para", "¶"), ("sect", "§"),
+    ("euro", "€"), ("pound", "£"), ("yen", "¥"), ("cent", "¢"),
+    ("curren", "¤"), ("brvbar", "¦"), ("uml", "¨"), ("shy", ""),
+    ("zwnj", ""), ("zwj", ""), ("lrm", ""), ("rlm", ""),
+];
+
+fn entity_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"&(?:#(\d+)|#x([0-9A-Fa-f]+)|(\w+));").unwrap())
+}
+
+fn decode_entities(s: &str) -> String {
+    entity_rx()
+        .replace_all(s, |caps: &regex::Captures| {
+            if let Some(m) = caps.get(1) {
+                return m
+                    .as_str()
+                    .parse::<u32>()
+                    .ok()
+                    .and_then(char::from_u32)
+                    .map(|c| c.to_string())
+                    .unwrap_or_default();
+            }
+            if let Some(m) = caps.get(2) {
+                return u32::from_str_radix(m.as_str(), 16)
+                    .ok()
+                    .and_then(char::from_u32)
+                    .map(|c| c.to_string())
+                    .unwrap_or_default();
+            }
+            if let Some(m) = caps.get(3) {
+                return ENT
+                    .iter()
+                    .find(|(k, _)| *k == m.as_str())
+                    .map(|(_, v)| v.to_string())
+                    .unwrap_or_else(|| " ".to_string());
+            }
+            String::new()
+        })
+        .into_owned()
+}
+
+fn squash(s: &str) -> String {
+    ws_rx().replace_all(s.trim(), " ").into_owned()
+}
+
+fn meta_content(tag: &str) -> String {
+    // content="..." | content='...' | content=bare (first match wins).
+    if let Some(caps) = content_rx().captures(tag) {
+        if let Some(m) = caps.get(1).or(caps.get(2)).or(caps.get(3)) {
+            return m.as_str().to_string();
+        }
+    }
+    String::new()
+}
+
+fn content_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r#"(?:^|\s)content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#).unwrap()
+    })
+}
+
+fn attr_of(attrs: &str, name: &str) -> String {
+    let rx = Regex::new(&format!(
+        r#"(?:^|\s){}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#,
+        regex::escape(name)
+    ))
+    .unwrap();
+    if let Some(caps) = rx.captures(attrs) {
+        if let Some(m) = caps.get(1).or(caps.get(2)).or(caps.get(3)) {
+            return m.as_str().to_string();
+        }
+    }
+    String::new()
+}
+
+fn page_kind(text: &str) -> String {
+    fn meta_named(text: &str, name: &str) -> String {
+        for m in meta_tag_rx().find_iter(text) {
+            if name_rx(name).is_match(m.as_str()) {
+                return meta_content(m.as_str()).trim().to_lowercase();
+            }
+        }
+        String::new()
+    }
+    let site = meta_named(text, "site-kind");
+    if ["software", "gaming", "tech"].contains(&site.as_str()) {
+        return site;
+    }
+    if meta_named(text, "page-kind") == "place" {
+        return "place".to_string();
+    }
+    let mut t = meta_named(text, "page-type");
+    if t.is_empty() {
+        if let Some(m) = html_tag_rx().find(text) {
+            if let Some(caps) = data_type_rx().captures(m.as_str()) {
+                t = caps[1].to_lowercase();
+            }
+        }
+    }
+    if ["software", "product", "place", "service"].contains(&t.as_str()) {
+        t
+    } else {
+        String::new()
+    }
+}
+
+fn meta_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<meta\b[^>]*>").unwrap())
+}
+
+fn name_rx(name: &str) -> Regex {
+    Regex::new(&format!(r#"name\s*=\s*["']?{}["'\s>]"#, regex::escape(name))).unwrap()
+}
+
+fn html_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<html\b[^>]*>").unwrap())
+}
+
+fn data_type_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"data-type\s*=\s*["']?([\w-]+)"#).unwrap())
+}
+
+fn page_title(text: &str) -> String {
+    if let Some(caps) = title_rx().captures(text) {
+        let inner = tag_strip_rx().replace_all(&caps[1], " ");
+        return squash(&decode_entities(&inner));
+    }
+    String::new()
+}
+
+fn title_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?is)<title>(.*?)</title>").unwrap())
+}
+
+fn tag_strip_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<[^>]+>").unwrap())
+}
+
+fn brands_of(text: &str, title: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let keep = |s: &str, out: &mut Vec<String>, seen: &mut HashSet<String>| {
+        let stripped = tag_strip_rx().replace_all(s, " ");
+        let decoded = decode_entities(&stripped);
+        let sq = squash(&decoded);
+        let trimmed = sq
+            .trim_matches(|c: char| {
+                c.is_whitespace()
+                    || "\"'.,:;|\u{00b7}\u{2013}\u{2014}-".contains(c)
+            })
+            .to_string();
+        let n = trimmed.split_whitespace().count();
+        if (1..=5).contains(&n)
+            && trimmed.chars().any(|c| c.is_ascii_alphabetic())
+            && !seen.contains(&trimmed)
+        {
+            seen.insert(trimmed.clone());
+            out.push(trimmed);
+        }
+    };
+    for m in meta_tag_rx().find_iter(text) {
+        let tag = m.as_str();
+        if site_name_rx().is_match(tag) {
+            let content = meta_content(tag);
+            keep(&content, &mut out, &mut seen);
+        }
+    }
+    let body = head_rx().replace_all(text, " ");
+    let body = skip_tag_rx().replace_all(&body, " ");
+    // Walk opening tags left to right, consuming each element up to its
+    // own closing tag (the regex crate has no backreference for </\1>).
+    // This mirrors re.finditer: a matched element is consumed whole, so a
+    // nested logo element inside a consumed element is never tested.
+    let mut pos = 0;
+    while let Some(caps) = brand_open_rx().captures_at(&body, pos) {
+        let whole = caps.get(0).unwrap();
+        let tag = caps
+            .get(1)
+            .map(|m| m.as_str().to_lowercase())
+            .unwrap_or_default();
+        let attrs = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+        let classes = attr_of(attrs, "class");
+        let is_brand = classes
+            .split_whitespace()
+            .any(|c| brand_class_rx().is_match(c));
+        match find_close(&body, &tag, whole.end()) {
+            Some((cstart, cend)) => {
+                if is_brand {
+                    keep(&body[whole.end()..cstart], &mut out, &mut seen);
+                }
+                pos = cend;
+            }
+            None => {
+                pos = whole.start() + 1;
+            }
+        }
+    }
+    let t = title_split_rx().split(title).next().unwrap_or("").to_string();
+    if !t.is_empty() && t != title {
+        keep(&t, &mut out, &mut seen);
+    }
+    out
+}
+
+fn site_name_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r#"(?i)(property|name)\s*=\s*["']?(og:site_name|application-name)["'\s>]"#)
+            .unwrap()
+    })
+}
+
+fn head_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?is)<head\b.*?</head>").unwrap())
+}
+
+fn skip_tag_rx() -> &'static Regex {
+    // The regex crate has no backreferences, so the four tags are spelled
+    // out as an alternation instead of <(script|style|svg|template)>...</\1>.
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(
+            r"(?is)<script\b.*?</script>|<style\b.*?</style>|<svg\b.*?</svg>|<template\b.*?</template>",
+        )
+        .unwrap()
+    })
+}
+
+fn brand_open_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"(?is)<(a|div|span|p|strong|b|h1)\b([^>]*)>").unwrap()
+    })
+}
+
+fn brand_close_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)</(a|div|span|p|strong|b|h1)>").unwrap())
+}
+
+// First (start, end) of the closing tag </tag> at or after `from`, skipping
+// closing tags of other names (the non-greedy (.*?)</\1> in the Python port).
+fn find_close(body: &str, tag: &str, from: usize) -> Option<(usize, usize)> {
+    let mut search = from;
+    while let Some(m) = brand_close_rx().find_at(body, search) {
+        let name = &m.as_str()[2..m.as_str().len() - 1];
+        if name.eq_ignore_ascii_case(tag) {
+            return Some((m.start(), m.end()));
+        }
+        search = m.end();
+    }
+    None
+}
+
+fn brand_class_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)(^|[_-])(logo|brand|wordmark)$").unwrap())
+}
+
+fn title_split_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\s*[:|]\s*|\s+[–—·-]\s+").unwrap())
+}
+
+fn is_word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+fn brand_spans(text: &str, brands: &[String]) -> HashMap<String, Vec<(usize, usize)>> {
+    let mut spans: HashMap<String, Vec<(usize, usize)>> = HashMap::new();
+    for b in brands {
+        let phrase = b
+            .split_whitespace()
+            .map(regex::escape)
+            .collect::<Vec<_>>()
+            .join(r"\s+");
+        let rx = match Regex::new(&phrase) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        let mut found = Vec::new();
+        for m in rx.find_iter(text) {
+            let before_ok = m.start() == 0
+                || (!text[..m.start()]
+                    .chars()
+                    .last()
+                    .map(is_word_char)
+                    .unwrap_or(false)
+                    && !text[..m.start()].ends_with('-'));
+            let after_ok = m.end() >= text.len()
+                || (!text[m.end()..]
+                    .chars()
+                    .next()
+                    .map(is_word_char)
+                    .unwrap_or(false)
+                    && !text[m.end()..].starts_with('-'));
+            if before_ok && after_ok {
+                found.push((m.start(), m.end()));
+            }
+        }
+        if !found.is_empty() {
+            spans.insert(b.clone(), found);
+        }
+    }
+    spans
+}
+
+fn chars_after(text: &str, byte_idx: usize, n: usize) -> String {
+    text[byte_idx..].chars().take(n).collect()
+}
+
+fn chars_before(text: &str, byte_idx: usize, n: usize) -> String {
+    let s = &text[..byte_idx];
+    let chars: Vec<char> = s.chars().collect();
+    let start = chars.len().saturating_sub(n);
+    chars[start..].iter().collect()
+}
+
+fn slop_literal_rx(pat: &str) -> Regex {
+    Regex::new(&format!("(?i){pat}")).unwrap()
+}
+
+fn slop_is_literal(form: &str, after: &str, before: &str, kind: &str) -> bool {
+    // `harness` uses a string operation: its source check is a negative
+    // lookahead, which the regex crate cannot express. The first word
+    // after the hit decides -- a determiner means slop ("harness the
+    // power"), anything else is literal ("a climbing harness").
+    if form == "harness" {
+        let stripped = after.trim_start();
+        if stripped.is_empty() {
+            return true;
+        }
+        let first = stripped.split_whitespace().next().unwrap_or("");
+        let first = first
+            .trim_matches(&[
+                '.', ',', ';', ':', '!', '?', '(', ')', '[', ']', '{', '}', '"', '\'',
+            ][..])
+            .to_lowercase();
+        return !matches!(
+            first.as_str(),
+            "the" | "your" | "our" | "its" | "their" | "this" | "that" | "every"
+                | "all" | "ai" | "data" | "power"
+        );
+    }
+    if form == "leverage" {
+        if slop_literal_rx(r"\b(with|max(imum)?|margin|financial|high|low|no)\s+$")
+            .is_match(before)
+        {
+            return true;
+        }
+        if slop_literal_rx(r"^\s+(of\s+\d|up to|ratios?|limits?|\d)").is_match(after) {
+            return true;
+        }
+        if slop_literal_rx(r"^[^.]{0,24}\b\d+:\d+\b").is_match(after) {
+            return true;
+        }
+        return false;
+    }
+    match form {
+        "realm" => return kind == "gaming",
+        "embark" => return kind == "gaming",
+        "beacon" => return matches!(kind, "gaming" | "tech" | "software"),
+        _ => {}
+    }
+    let after_pat: Option<&str> = match form {
+        "unlock" | "unlocks" => Some(
+            r"^\s+(the |your |a )?(door|doors|bike|bikes|car|phone|scooter|scooters|locker|lockers|gate|box|room)\b",
+        ),
+        "elevated" => Some(
+            r"^\s+(train|track|tracks|walkway|platform|terrace|deck|heart rate|heart-rate|position|ground|site|plot|bed|beds|garden|view|views|railway|line)\b",
+        ),
+        "seamless" => Some(
+            r"^\s+(knit|knitted|knitting|garments?|socks?|tights|leggings|bras?|tubes?|pipes?|steel|gutters?|flooring|floors?|stockings|underwear)\b",
+        ),
+        "bespoke" => Some(
+            r"^\s+(tailoring|tailor|tailors|suits?|shirts?|shoes|boots|jackets?|trousers|joinery|kitchens?|furniture|cabinetry|wardrobes?)\b",
+        ),
+        "intricate" => Some(
+            r"^\s+(lace|beadwork|embroidery|carvings?|inlays?|marquetry|filigree|knotwork|cutwork|quilting|stitch(ing|es)?|engravings?|joints?|dovetails?|smocking|plasterwork|ironwork|woodwork|tracery)\b",
+        ),
+        "powerful" => Some(
+            r"^\s+(and\s+)?\d[\d,.]*\s?(w|kw|hp|ps|v|nm|mah|wh|kwh|lumens?|lm|watts?|volts?|pa|bar|cc|l|litres?|liters?|kg|rpm)\b",
+        ),
+        "robust" => Some(
+            r"^\s+(steel|stainless|aluminium|aluminum|alloy|oak|ash|beech|timber|cast[- ]iron|iron|carbon|frames?|chassis|casing|housing|hinges?|axles?|welds?|tyres?|tires?|zips?|stitching|canvas|leather)\b",
+        ),
+        "tapestry" => Some(
+            r"^\s+(weaving|weavers?|workshops?|class(es)?|courses?|looms?|museum|studio|restoration|conservation|kits?|wool|yarn|frames?)\b",
+        ),
+        _ => None,
+    };
+    if let Some(p) = after_pat {
+        if slop_literal_rx(p).is_match(after) {
+            return true;
+        }
+    }
+    if form == "tapestry" {
+        if slop_literal_rx(r"\b(woven|wool|silk|hand-woven|medieval|antique)\s+$")
+            .is_match(before)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn phrase_rx(form: &str) -> Option<Regex> {
+    let pat = format!(
+        r"(?i)\b{}\b",
+        form.split_whitespace()
+            .map(regex::escape)
+            .collect::<Vec<_>>()
+            .join(r"\s+")
+    );
+    Regex::new(&pat).ok()
+}
+
+fn slop_word_hits(text: &str, lines: &[&str]) -> Vec<(usize, String)> {
+    let kind = page_kind(text);
+    let title = page_title(text);
+    let brands = brands_of(text, &title);
+    let spans = brand_spans(text, &brands);
+    let flat: Vec<(usize, usize)> =
+        spans.values().flat_map(|v| v.iter().copied()).collect();
+    let mut hits: BTreeMap<usize, String> = BTreeMap::new();
+    for form in SLOP_45 {
+        let rx = match phrase_rx(form) {
+            Some(r) => r,
+            None => continue,
+        };
+        for m in rx.find_iter(text) {
+            let start = m.start();
+            let end = m.end();
+            if flat.iter().any(|(s, e)| *s <= start && start < *e) {
+                continue;
+            }
+            let after = chars_after(text, end, 40);
+            let before = chars_before(text, start, 50);
+            if slop_is_literal(form, &after, &before, &kind) {
+                continue;
+            }
+            let line_no = text[..start].matches('\n').count() + 1;
+            if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
+                hits.insert(line_no, lines[line_no - 1].to_string());
+            }
+        }
+    }
+    hits.into_iter().collect()
+}
+
+fn brand_word_hits(text: &str) -> Vec<(usize, String)> {
+    let title = page_title(text);
+    let brands = brands_of(text, &title);
+    let spans = brand_spans(text, &brands);
+    let mut hits = Vec::new();
+    for b in &brands {
+        for form in SLOP_63 {
+            let rx = match phrase_rx(form) {
+                Some(r) => r,
+                None => continue,
+            };
+            if rx.is_match(b) {
+                let line_no = match spans.get(b) {
+                    Some(occ) if !occ.is_empty() => {
+                        text[..occ[0].0].matches('\n').count() + 1
+                    }
+                    _ => 1,
+                };
+                hits.push((
+                    line_no,
+                    format!("brand \"{b}\" holds listed word \"{form}\""),
+                ));
+                break;
+            }
+        }
+    }
+    hits
+}
+
 fn scan_file(path: &str, data: &[u8]) -> FileResult {
     let ext = Path::new(path)
         .extension()
@@ -1174,6 +1707,12 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         let triads = triad_rx().find_iter(&text).count();
         if triads >= 3 {
             add(rule_by_id("triad-copy"), 1, &format!("{triads} adjective triads"), &mut findings);
+        }
+        for (line_no, snippet) in slop_word_hits(&text, &lines) {
+            add(rule_by_id("slop-word"), line_no, &snippet, &mut findings);
+        }
+        for (line_no, snippet) in brand_word_hits(&text) {
+            add(rule_by_id("copy-brand-word"), line_no, &snippet, &mut findings);
         }
     }
     if EFFECT_EXT.contains(&ext.as_str()) {
