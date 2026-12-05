@@ -1,6 +1,6 @@
 # slopbane
 
-**Version 1.1.1** · MIT · An anti-template skill for AI coding agents.
+**Version 1.2.0** · MIT · An anti-template skill for AI coding agents.
 
 slopbane keeps generated interfaces, source code, and product copy from reading as AI templates. It settles a product-specific direction before building, holds every visual and structural choice to a purpose test, verifies the result with two deterministic scanners, and closes with a PASS/FAIL gate report backed by evidence.
 
@@ -49,7 +49,7 @@ cp -r skills/slopbane ~/.codex/skills/               # Codex
 python3 skills/slopbane/scripts/selftest.py
 ```
 
-225 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit, liveliness dials. Exit 0 means the install is healthy.
+241 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit, liveliness dials, stop hook gate. Exit 0 means the install is healthy.
 
 ## Usage
 
@@ -104,13 +104,14 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts-go/bin/slopbane` | Fast detector, 149 rules, parallel scan, cache, SARIF. Prebuilt for linux/amd64, windows/amd64, darwin arm64/amd64. Source in `scripts-go/main.go`, rebuild with `scripts-go/build.sh`. |
 | `scripts/slopbane.py` | The same 149-rule detector in Python 3 stdlib, for machines without a matching binary. |
 | `scripts/deep_scan.py` | System-level scan: token discipline, skeleton fingerprint, copy genericness index, Python AST and JS/TS code analysis, screenshot palette. Prints a vibe score with subscores. |
-| `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. |
+| `scripts/mode.py` | Session state: `init`, `menu`, `set`, `choose`, `next`, `status`, `stop`, `resume`. Prints the mode character and entry line. `stop` runs the full gate and records the verdict, refusing to stop while the gate FAILs. |
+| `scripts/gate_state.py` | Stop-hook gate state: change-counted rounds, waivers, anti-trap valves, session budget. Shared by `ship_gate.py` and `hooks/hook_stop_gate.py`. |
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 46-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |
 | `scripts/project_audit.py` | Existing-project inventory: stack, pages, components, fonts, colors, detector score per file. |
 | `scripts/install.py` | Multi-agent folder installer: `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
-| `scripts/selftest.py` | Install verification, 225 checks. |
+| `scripts/selftest.py` | Install verification, 241 checks. |
 | `scripts/kickoff.py` | One-command build start: rolls the seed, prints the reference hunt plan, scaffolds DESIGN.md, runs the strict design gate. |
-| `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + liveliness dials (ENERGY/RHYTHM/MOTION declared in DESIGN.md, measured on the build; skipped when no dials are declared) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
+| `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + liveliness dials (ENERGY/RHYTHM/MOTION declared in DESIGN.md, measured on the build; skipped when no dials are declared) + stop hook gate (fast subset on stop, 3 change-counted rounds, waivers in `.slopbane/waivers.json`, `--done` to close on the user's words) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
 | `scripts/dial_check.py` | Liveliness dials: measures ENERGY/RHYTHM/MOTION declared in DESIGN.md against the build (section variety, shipped motion via dial_motion.mjs, type hierarchy and accent from the rendered styles). Exit 0 pass/skip, 2 mismatch, 1 infra error. |
 | `scripts/builder_brief.py` | Turns a filled DESIGN.md into a compact paste-ready BUILD SPEC block for builders and other agents. |
 | `scripts/design_gate.py` | Fails a build whose DESIGN.md lacks viewed references, visual traits, material system, tokens, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
@@ -165,7 +166,7 @@ skills/slopbane/        the skill (SKILL.md, references/, scripts/, scripts-go/,
 commands/               slash command files for the plugin route (main entry + per-mode)
 docs/                   showcase builds (before/after test webs) and the WASM demo
 cli/                    npm bin entry for the plugin shell
-hooks/                  post-edit advisory hook (Claude Code plugin route)
+hooks/                  post-edit advisory hook + Stop hook gate (Claude Code plugin route)
 install.py              multi-agent folder installer
 plugin.json             Muse plugin manifest
 package.json            Pi / Cline package fields

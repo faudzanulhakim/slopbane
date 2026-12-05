@@ -53,8 +53,16 @@ waiver (--render-waiver <reason>); without one it is rejected.
 Usage: ship_gate.py <project> [--html <file>] [--shot <png>]
        [--skip-render --render-waiver <reason>]
        [--max-score N] [--max-vibe N] [--max-generic N]
+       [--fast] [--json] [--done "<words>"] [--max-rounds N]
 Exit 0 = ship, 2 = blocked (reasons printed), 1 = infra error.
 Stdlib only; sibling scripts resolved relative to this file.
+
+Stop hook gate: the gate also runs as a tripwire when the agent
+stops (--fast runs only the detector on source and render, the
+render geometry and the dials, never the full gate) and as a
+change-counted round machine (max 3 rounds, waivers in
+.slopbane/waivers.json, OPEN when rounds run out, --done closes a
+build only on the user's own words). See references/gates.md.
 """
 import argparse
 import json
@@ -65,6 +73,9 @@ import signal
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gate_state  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 BROWSER_INSTALL = ("no headless browser found - install one with: "
@@ -73,6 +84,48 @@ BROWSER_INSTALL = ("no headless browser found - install one with: "
                    "(Playwright's chromium cache is found automatically)")
 NODE_INSTALL = ("node is required for the render checks - "
                 "install Node.js (https://nodejs.org)")
+
+# Detector score weights, mirroring slopbane.py SEVERITY_WEIGHT.
+# The gate recomputes the effective score from the kept findings so
+# a waived finding stops counting instead of only hiding its line.
+SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
+
+# render_check.mjs prints geometry findings as "[1440px] low
+# contrast: ..." - the kind text after the width maps to a waiver id.
+GEOMETRY_IDS = (("low contrast", "low-contrast"),
+                ("cramped padding", "cramped-padding"),
+                ("widow line", "widow-line"),
+                ("unbalanced heading", "unbalanced-heading"),
+                ("line too long", "long-line"),
+                ("heading rhythm", "heading-rhythm"),
+                ("first viewport has no visible", "no-action-above-fold"))
+
+
+def geometry_id(line):
+    """Waiver id for one render_check finding line, or
+    'render-geometry' when the kind is not in the known map."""
+    text = line.strip()
+    if text.startswith("["):
+        text = text.split("]", 1)[1].strip() if "]" in text else text
+    for kind, gid in GEOMETRY_IDS:
+        if kind in text:
+            return gid
+    return "render-geometry"
+
+
+def step_slug(name):
+    """Waiver slug for a gate step name: first token, lowercased,
+    so 'liveness_check (rendered)' waives as 'liveness_check' and
+    'deep_scan' as 'deep_scan'."""
+    first = name.split(" (")[0].strip().split()
+    return first[0].lower() if first else name.lower()
+
+
+def effective_score(findings):
+    """Detector score from the kept findings only (capped at 100,
+    like the detector itself)."""
+    return min(100, sum(SEVERITY_WEIGHT.get(f.get("severity"), 0)
+                         for f in findings))
 
 
 def _kill_group(proc, grace=5.0):
@@ -209,7 +262,58 @@ def main():
     ap.add_argument("--max-score", type=int, default=10)
     ap.add_argument("--max-vibe", type=int, default=25)
     ap.add_argument("--max-generic", type=int, default=40)
+    ap.add_argument("--fast", action="store_true",
+                    help="fast gate only (detector + render geometry + dials); "
+                    "a tripwire, not a ship pass")
+    ap.add_argument("--json", action="store_true",
+                    help="print one verdict JSON object to stdout, human lines to stderr")
+    ap.add_argument("--done", default=None,
+                    help="close the build on the user's own words (12+ characters)")
+    ap.add_argument("--max-rounds", type=int, default=3,
+                    help="max change-counted rounds before the build closes as OPEN (1-10)")
+    ap.add_argument("--via-stop", action="store_true",
+                    help="record the pass as achieved via the stop phase (used by mode.py stop)")
     args = ap.parse_args()
+    real_stdout = sys.stdout
+    if args.json:
+        # Human lines go to stderr in --json mode so stdout holds
+        # exactly one JSON object for the hook to parse.
+        sys.stdout = sys.stderr
+
+    def emit_json(obj):
+        print(json.dumps(obj), file=real_stdout)
+
+    def verdict_json(verdict, fails, fail_count, round_no, waivers_applied):
+        return {"verdict": verdict, "fails": fails, "fail_count": fail_count,
+                "round": round_no, "waivers_applied": waivers_applied,
+                "mode": "fast" if args.fast else "full"}
+
+    if args.max_rounds < 1 or args.max_rounds > 10:
+        clamped = min(10, max(1, args.max_rounds))
+        print(f"  note: --max-rounds {args.max_rounds} clamped to {clamped} (range 1-10)")
+        args.max_rounds = clamped
+    project = args.project
+    # --done closes the build on the user's own words without running
+    # the gate. Short words are rejected: the agent may not close a
+    # build on its own judgment that the page is "good enough".
+    if args.done is not None:
+        if not os.path.isfile(os.path.join(project, "DESIGN.md")):
+            print("GATE: OFF (no build active)")
+            return 0
+        try:
+            done_state = gate_state.arm(project)
+        except ValueError:
+            done_state = gate_state.default_state(project)
+        try:
+            gate_state.close_done(done_state, args.done)
+        except ValueError as e:
+            print(f"GATE: FAIL - {e}")
+            return 2
+        gate_state.save_state(project, done_state)
+        print(f"GATE: DONE \"{args.done.strip()}\" - build closed on the user's words")
+        if args.json:
+            emit_json(verdict_json("DONE", [], 0, done_state.get("round", 0), 0))
+        return 0
     # --skip-render without a recorded reason is a silent bypass, so it
     # is rejected outright; a waiver must be explicit and is printed on
     # the PASS line and stored in ship-record.json.
@@ -217,6 +321,11 @@ def main():
         print("SHIP GATE FAIL: --skip-render requires --render-waiver <reason>")
         print("Render checks are mandatory: the gate cannot pass a build it never rendered.")
         print("Record the reason, e.g. --render-waiver 'no browser on this CI runner'.")
+        if args.json:
+            emit_json(verdict_json("FAIL", [{"step": "usage", "id": "render-waiver-required",
+                                             "target": project, "line": None,
+                                             "detail": "--skip-render requires --render-waiver <reason>"}],
+                                    1, 0, 0))
         return 2
     render_waived = bool(args.skip_render and args.render_waiver.strip())
     # Thresholds may only be tightened, never weakened: a higher --max-*
@@ -228,54 +337,162 @@ def main():
         if getattr(args, attr) > default:
             print(f"  note: {flag} {getattr(args, attr)} capped at {default} (thresholds cannot be weakened)")
             setattr(args, attr, default)
-    project = args.project
     py = sys.executable
     blocked = []
+    blocked_detail = {}
     skips = []
+    fails = []
+    current = {}
 
     def step(name, ok, detail=""):
         print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f" - {detail}" if detail else ""))
         if not ok:
             blocked.append(name)
+            blocked_detail[name] = detail
 
     def skip(name):
         print(f"  SKIP  {name}")
         skips.append(name)
 
-    print(f"SHIP GATE: {project}")
-
-    # 1. design gate (strict)
-    r = run([py, os.path.join(HERE, "design_gate.py"), project, "--strict"])
-    step("design_gate --strict", r.returncode == 0,
-         "" if r.returncode == 0 else "direction record incomplete")
-
+    # The HTML entry is found before the checks: the fast gate omits
+    # the design gate but still needs the file, and the render waiver
+    # entry names it as its target.
     html = find_html(project, args.html)
     if not html:
         print("SHIP GATE FAIL: no HTML file found in project")
+        if args.json:
+            emit_json(verdict_json("FAIL", [{"step": "usage", "id": "no-html",
+                                             "target": project, "line": None,
+                                             "detail": "no HTML file found in project"}],
+                                    1, 0, 0))
         return 2
+    html_rel = os.path.relpath(html, project)
 
-    # 1b. spec compliance (builder drift vs DESIGN.md tokens)
-    r = run([py, os.path.join(HERE, "spec_compliance.py"), project, "--html", html])
-    if r.returncode == 1:
-        skip("spec compliance (no DESIGN.md tokens)")
-    else:
-        m = re.search(r"(\d+) off-token;.*?(\d+) off-token fonts", r.stdout)
-        step("spec compliance (tokens vs build)", r.returncode == 0,
-             "on-token" if r.returncode == 0 else "builder drifted from DESIGN.md tokens")
+    # Waivers: the file holds per-finding entries; the --render-waiver
+    # shortcut counts as one entry (finding 'render-skipped', step
+    # 2b) and its old behaviour is unchanged - only its reason is
+    # not length-checked, since the shortcut predates the 12-char rule.
+    try:
+        file_waivers = gate_state.load_waivers(project)
+    except ValueError as e:
+        print(f"SHIP GATE FAIL: {e}")
+        return 2
+    waivers = list(file_waivers)
+    if render_waived:
+        waivers.append({"step": "2b", "finding": "render-skipped",
+                        "target": html_rel, "reason": args.render_waiver.strip()})
+    waiver_errors = gate_state.validate_waivers(
+        file_waivers, project)
+    if render_waived and len(waivers) > gate_state.MAX_WAIVERS:
+        waiver_errors.append(
+            f"too many waivers: {len(waivers)}, max {gate_state.MAX_WAIVERS} - fix instead")
+    if waiver_errors:
+        for err in waiver_errors:
+            print(f"SHIP GATE FAIL: waiver invalid - {err}")
+        if args.json:
+            emit_json(verdict_json("FAIL", [{"step": "waivers", "id": "waiver-invalid",
+                                             "target": html_rel, "line": None,
+                                             "detail": waiver_errors[0]}],
+                                    len(waiver_errors), 0, 0))
+        return 2
+    used_waivers = set()
 
-    # 2. detector
+    def waived(step, finding, target):
+        """Return the waiver covering one finding, or None. A waiver
+        covers every occurrence of the same finding id on the same
+        target file; the same id on another target still fails."""
+        for i, w in enumerate(waivers):
+            if gate_state.waiver_matches(w, step, finding, target):
+                used_waivers.add(i)
+                return w
+        return None
+
+    # Round state: a new round starts when the project, the waivers
+    # or the options change. The hook owns the stop machine
+    # (free-stop, blocks, OPEN); the gate only advances the round
+    # on change and records the PASS. No DESIGN.md means no state.
+    state = None
+    if os.path.isfile(os.path.join(project, "DESIGN.md")):
+        try:
+            state = gate_state.arm(project)
+        except ValueError as e:
+            print(f"  note: gate state unreadable ({e}) - re-arming")
+            state = gate_state.default_state(project)
+        try:
+            project_hash = gate_state.project_hash(project)
+            waivers_hash = gate_state.waivers_hash(gate_state.waivers_path(project))
+        except (OSError, ValueError) as e:
+            # A hash failure leaves the round untracked this run
+            # rather than burning one on an unreadable file.
+            print(f"  note: gate state hash failed ({e}) - round not advanced")
+            project_hash = None
+        if project_hash is not None:
+            options = gate_state.options_string(args.max_score, args.max_vibe,
+                                                args.max_generic, args.fast)
+            if render_waived:
+                options += f" render-waiver={args.render_waiver.strip()}"
+            key = gate_state.round_key(project_hash, waivers_hash, options)
+            if key != state.get("round_key", ""):
+                state["round"] = state.get("round", 0) + 1
+                state["round_key"] = key
+                state["project_hash"] = project_hash
+                state["waivers_hash"] = waivers_hash
+                state["options"] = options
+                state["blocks_since_change"] = 0
+                state["free_stop_used"] = False
+            gate_state.save_state(project, state)
+
+    print(f"SHIP GATE: {project}")
+
+    # 1. design gate (strict) - not part of the fast gate: the
+    # direction record does not change between stops.
+    if not args.fast:
+        r = run([py, os.path.join(HERE, "design_gate.py"), project, "--strict"])
+        step("design_gate --strict", r.returncode == 0,
+             "" if r.returncode == 0 else "direction record incomplete")
+
+    # 1b. spec compliance (builder drift vs DESIGN.md tokens) - not
+    # part of the fast gate either, for the same reason.
+    if not args.fast:
+        r = run([py, os.path.join(HERE, "spec_compliance.py"), project, "--html", html])
+        if r.returncode == 1:
+            skip("spec compliance (no DESIGN.md tokens)")
+        else:
+            m = re.search(r"(\d+) off-token;.*?(\d+) off-token fonts", r.stdout)
+            step("spec compliance (tokens vs build)", r.returncode == 0,
+                 "on-token" if r.returncode == 0 else "builder drifted from DESIGN.md tokens")
+
+    # 2. detector. Waived findings stop counting: the effective
+    # score is recomputed from the kept findings, and hard/purpose
+    # counts ignore waived rules. A waiver covers a rule on this
+    # file; the same rule on another target still fails.
     r = run([py, os.path.join(HERE, "slopbane.py"), "--json", html])
+    src_kept = []
     try:
         data = json.loads(r.stdout)
         findings = [f for res in data.get("results", []) for f in res.get("findings", [])]
-        score = data.get("score", 100)
-        hard = sum(1 for f in findings if f.get("severity") == "hard")
-        purpose = sum(1 for f in findings if f.get("severity") == "purpose")
-        no_imagery = any(f.get("rule") == "no-imagery" for f in findings)
+        kept = []
+        n_waived = 0
+        for f in findings:
+            if waived("2", f.get("rule", ""), html_rel):
+                n_waived += 1
+            else:
+                kept.append(f)
+        src_kept = kept
+        score = effective_score(kept)
+        hard = sum(1 for f in kept if f.get("severity") == "hard")
+        purpose = sum(1 for f in kept if f.get("severity") == "purpose")
+        no_imagery = any(f.get("rule") == "no-imagery" for f in kept)
         ok = score <= args.max_score and hard == 0 and purpose == 0 and not no_imagery
+        if not ok:
+            for f in kept:
+                if f.get("severity") in ("hard", "purpose") or f.get("rule") == "no-imagery":
+                    fails.append({"step": "2", "name": "detector", "id": f.get("rule", "?"), "target": html_rel,
+                                  "line": f.get("line"), "detail": f.get("snippet", "")[:80]})
         step("detector", ok,
              f"score {score} (max {args.max_score}), hard {hard}, purpose {purpose}"
-             + (", no-imagery" if no_imagery else ""))
+             + (", no-imagery" if no_imagery else "")
+             + (f", {n_waived} waived" if n_waived else ""))
     except Exception:
         step("detector", False, "could not parse detector output")
 
@@ -301,41 +518,73 @@ def main():
             try:
                 rdata = json.loads(r.stdout)
                 rfindings = [f for res in rdata.get("results", []) for f in res.get("findings", [])]
-                rscore = rdata.get("score", 100)
-                rhard = sum(1 for f in rfindings if f.get("severity") == "hard")
-                rpurpose = sum(1 for f in rfindings if f.get("severity") == "purpose")
-                rnoimg = any(f.get("rule") == "no-imagery" for f in rfindings)
-                src_rules = {f.get("rule") for f in locals().get("findings", [])}
-                render_only = sorted({f.get("rule") for f in rfindings
+                rkept = []
+                rn_waived = 0
+                for f in rfindings:
+                    if waived("2b", f.get("rule", ""), html_rel):
+                        rn_waived += 1
+                    else:
+                        rkept.append(f)
+                rscore = effective_score(rkept)
+                rhard = sum(1 for f in rkept if f.get("severity") == "hard")
+                rpurpose = sum(1 for f in rkept if f.get("severity") == "purpose")
+                rnoimg = any(f.get("rule") == "no-imagery" for f in rkept)
+                src_rules = {f.get("rule") for f in src_kept}
+                render_only = sorted({f.get("rule") for f in rkept
                                       if f.get("rule") not in src_rules})
                 ok = rscore <= args.max_score and rhard == 0 and rpurpose == 0 and not rnoimg
+                if not ok:
+                    for f in rkept:
+                        if f.get("severity") in ("hard", "purpose") or f.get("rule") == "no-imagery":
+                            fails.append({"step": "2b", "name": "rendered DOM (detector on render)", "id": f.get("rule", "?"), "target": html_rel,
+                                        "line": f.get("line"), "detail": f.get("snippet", "")[:80]})
                 step("rendered DOM (detector on render)", ok,
                      f"rendered score {rscore} (max {args.max_score}), hard {rhard}, purpose {rpurpose}"
                      + (f", render-only: {', '.join(render_only)}" if render_only
-                        else ", nothing new vs source"))
+                        else ", nothing new vs source")
+                     + (f", {rn_waived} waived" if rn_waived else ""))
             except Exception:
                 step("rendered DOM (detector on render)", False, "could not parse detector output")
-            r = run([py, os.path.join(HERE, "deep_scan.py"), rendered_html, rendered_styles,
-                     "--json", "--fail-over", "100"])
-            try:
-                ddata = json.loads(r.stdout)
-                rvibe = ddata.get("vibe_score", 100)
-                rgeneric = ddata.get("subscores", {}).get("genericness", 0)
-                step("rendered DOM (deep_scan on render)",
-                     rvibe <= args.max_vibe and rgeneric <= args.max_generic,
-                     f"rendered vibe {rvibe} (max {args.max_vibe}), genericness {rgeneric} (max {args.max_generic})")
-            except Exception:
-                step("rendered DOM (deep_scan on render)", False, "could not parse deep_scan output")
+            # deep_scan on the render is a full-gate step: it needs
+            # the exemplar analysis and the vibe/genericness bars,
+            # which the fast gate does not measure.
+            if not args.fast:
+                r = run([py, os.path.join(HERE, "deep_scan.py"), rendered_html, rendered_styles,
+                         "--json", "--fail-over", "100"])
+                try:
+                    ddata = json.loads(r.stdout)
+                    rvibe = ddata.get("vibe_score", 100)
+                    rgeneric = ddata.get("subscores", {}).get("genericness", 0)
+                    step("rendered DOM (deep_scan on render)",
+                         rvibe <= args.max_vibe and rgeneric <= args.max_generic,
+                         f"rendered vibe {rvibe} (max {args.max_vibe}), genericness {rgeneric} (max {args.max_generic})")
+                except Exception:
+                    step("rendered DOM (deep_scan on render)", False, "could not parse deep_scan output")
             if shutil.which("node"):
                 r = run(["node", os.path.join(HERE, "render_check.mjs"), html], timeout=180)
                 if r.returncode == 0:
                     step("rendered DOM (render_check geometry)", True,
                          "no widow lines, balanced headings, action above the fold, contrast ok, padding ok")
                 elif r.returncode == 2:
-                    first = [ln.strip() for ln in r.stdout.splitlines()
-                             if ln.strip().startswith("[")][:2]
-                    step("rendered DOM (render_check geometry)", False,
-                         "; ".join(first) if first else "rendered geometry findings")
+                    geo_lines = [ln.strip() for ln in r.stdout.splitlines()
+                                 if ln.strip().startswith("[")]
+                    kept_geo = []
+                    geo_waived = 0
+                    for ln in geo_lines:
+                        if waived("2b", geometry_id(ln), html_rel):
+                            geo_waived += 1
+                        else:
+                            kept_geo.append(ln)
+                    if not kept_geo:
+                        step("rendered DOM (render_check geometry)", True,
+                             f"geometry findings waived: {geo_waived}")
+                    else:
+                        for ln in kept_geo[:2]:
+                            fails.append({"step": "2b", "name": "rendered DOM (render_check geometry)", "id": geometry_id(ln),
+                                        "target": html_rel, "line": None, "detail": ln[:120]})
+                        step("rendered DOM (render_check geometry)", False,
+                             "; ".join(kept_geo[:2])
+                             + (f", {geo_waived} waived" if geo_waived else ""))
                 else:
                     err = (r.stderr or r.stdout or "").strip().splitlines()
                     step("rendered DOM (render_check geometry)", False,
@@ -373,312 +622,392 @@ def main():
         if r.returncode == 0:
             if "no dials declared" in r.stdout or "no DESIGN.md" in r.stdout:
                 skip("liveliness dials (no dials declared in DESIGN.md)")
+            elif re.search(r"(?m)^\s*WARN\s+MOTION 1\b", r.stdout):
+                # Held warning: MOTION 1 WARN (declared hover-only,
+                # nothing transitions) is the one warning the gate
+                # holds as a FAIL - a declared motion that ships
+                # zero motion is a broken promise, not a warning.
+                if waived("2c", "MOTION-1", html_rel):
+                    step("liveliness dials", True, detail + " (MOTION 1 held warning waived)")
+                else:
+                    fails.append({"step": "2c", "name": "liveliness dials", "id": "MOTION-1", "target": html_rel,
+                                  "line": None,
+                                  "detail": "declared hover-only, nothing transitions"})
+                    step("liveliness dials", False,
+                         "held warning: MOTION 1 WARN (declared hover-only, "
+                         "nothing transitions) is held as FAIL")
             else:
                 step("liveliness dials", True, detail)
         elif r.returncode == 2:
-            step("liveliness dials", False, detail)
+            failed_dials = re.findall(r"(?m)^\s*FAIL\s+(RHYTHM|MOTION|ENERGY)\s+(\d)\b", r.stdout)
+            unwaived = []
+            for dial_name, dial_num in failed_dials:
+                dial_id = f"{dial_name}-{dial_num}"
+                if not waived("2c", dial_id, html_rel):
+                    unwaived.append(dial_id)
+            if failed_dials and not unwaived:
+                step("liveliness dials", True,
+                     detail + f" (dial findings waived: {', '.join(f'{d[0]}-{d[1]}' for d in failed_dials)})")
+            else:
+                for dial_id in unwaived:
+                    fails.append({"step": "2c", "name": "liveliness dials", "id": dial_id, "target": html_rel,
+                                  "line": None, "detail": detail[:120]})
+                step("liveliness dials", False, detail)
         else:
             err = (r.stderr or r.stdout or "").strip().splitlines()
             step("liveliness dials", False,
                  "dial check infra error: " + (err[-1] if err else f"exit {r.returncode}"))
 
-    # 3. design_check
-    r = run([py, os.path.join(HERE, "design_check.py"), html])
-    step("design_check", r.returncode == 0 and "clean" in r.stdout,
-         "" if "clean" in r.stdout else r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "findings present")
+    if not args.fast:
+        # 3. design_check
+        r = run([py, os.path.join(HERE, "design_check.py"), html])
+        step("design_check", r.returncode == 0 and "clean" in r.stdout,
+             "" if "clean" in r.stdout else r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "findings present")
 
-    # 4. deep scan. The screenshot for the centroid audit is mandatory:
-    # without a render there is no centroid audit, and a gate that never
-    # looked at the render must not pass. Only an explicit --render-waiver
-    # means the gate runs source-only, and the waiver is on the record.
-    shot = args.shot
-    shot_failed = False
-    shot_err_detail = ""
-    if not shot and not render_waived:
-        import tempfile
-        cand = os.path.join(tempfile.mkdtemp(prefix="shipgate-shot-"), "shot.png")
-        ok_shot, shot_err_detail = capture_shot(html, cand)
-        if ok_shot:
-            shot = cand
+        # 4. deep scan. The screenshot for the centroid audit is mandatory:
+        # without a render there is no centroid audit, and a gate that never
+        # looked at the render must not pass. Only an explicit --render-waiver
+        # means the gate runs source-only, and the waiver is on the record.
+        shot = args.shot
+        shot_failed = False
+        shot_err_detail = ""
+        if not shot and not render_waived:
+            import tempfile
+            cand = os.path.join(tempfile.mkdtemp(prefix="shipgate-shot-"), "shot.png")
+            ok_shot, shot_err_detail = capture_shot(html, cand)
+            if ok_shot:
+                shot = cand
+            else:
+                shot_failed = True
+        if shot_failed:
+            step("deep_scan", False,
+                 "no screenshot: centroid unchecked - " + shot_err_detail)
         else:
-            shot_failed = True
-    if shot_failed:
-        step("deep_scan", False,
-             "no screenshot: centroid unchecked - " + shot_err_detail)
-    else:
-        deep_args = [py, os.path.join(HERE, "deep_scan.py"), html, "--json", "--fail-over", "100"]
+            deep_args = [py, os.path.join(HERE, "deep_scan.py"), html, "--json", "--fail-over", "100"]
+            if shot:
+                deep_args += ["--shot", shot]
+            r = run(deep_args)
+            try:
+                data = json.loads(r.stdout)
+                vibe = data.get("vibe_score", 100)
+                generic = data.get("subscores", {}).get("genericness", 0)
+                centroid = (data.get("shot_meta") or {}).get("centroid")
+                rigid = sum(1 for f in data.get("findings", {}).get("structure", []) if "rigid -" in f)
+                ok = vibe <= args.max_vibe and generic <= args.max_generic and not centroid and rigid < 3
+                step("deep_scan", ok,
+                     f"vibe {vibe} (max {args.max_vibe}), genericness {generic} (max {args.max_generic}), rigidity {rigid}/3"
+                     + (f", centroid {centroid}" if centroid else "")
+                     + ("" if shot else ", no screenshot (centroid unchecked - render waived)"))
+            except Exception:
+                step("deep_scan", False, "could not parse deep_scan output")
+            if not shot:
+                skip(f"centroid unchecked (render waived: {args.render_waiver.strip()})")
+
+        # 4e. measured vs promised (render keeps the DESIGN.md ground/accent)
         if shot:
-            deep_args += ["--shot", shot]
-        r = run(deep_args)
-        try:
-            data = json.loads(r.stdout)
-            vibe = data.get("vibe_score", 100)
-            generic = data.get("subscores", {}).get("genericness", 0)
-            centroid = (data.get("shot_meta") or {}).get("centroid")
-            rigid = sum(1 for f in data.get("findings", {}).get("structure", []) if "rigid -" in f)
-            ok = vibe <= args.max_vibe and generic <= args.max_generic and not centroid and rigid < 3
-            step("deep_scan", ok,
-                 f"vibe {vibe} (max {args.max_vibe}), genericness {generic} (max {args.max_generic}), rigidity {rigid}/3"
-                 + (f", centroid {centroid}" if centroid else "")
-                 + ("" if shot else ", no screenshot (centroid unchecked - render waived)"))
-        except Exception:
-            step("deep_scan", False, "could not parse deep_scan output")
-        if not shot:
-            skip(f"centroid unchecked (render waived: {args.render_waiver.strip()})")
-
-    # 4e. measured vs promised (render keeps the DESIGN.md ground/accent)
-    if shot:
-        r = run([py, os.path.join(HERE, "promise_check.py"), project, "--shot", shot])
-        if r.returncode == 1:
-            skip("promise check (no ground/accent token to measure)")
+            r = run([py, os.path.join(HERE, "promise_check.py"), project, "--shot", shot])
+            if r.returncode == 1:
+                skip("promise check (no ground/accent token to measure)")
+            else:
+                step("promise check (measured vs DESIGN.md)", r.returncode == 0,
+                     "render keeps the promise" if r.returncode == 0 else "render broke the DESIGN.md promise")
+        elif render_waived:
+            skip("promise check (render waived)")
         else:
-            step("promise check (measured vs DESIGN.md)", r.returncode == 0,
-                 "render keeps the promise" if r.returncode == 0 else "render broke the DESIGN.md promise")
-    elif render_waived:
-        skip("promise check (render waived)")
-    else:
-        step("promise check (measured vs DESIGN.md)", False, "no screenshot: render unavailable")
+            step("promise check (measured vs DESIGN.md)", False, "no screenshot: render unavailable")
 
-    # 4b. data realism (placeholder demo data shipped as content)
-    r = run([py, os.path.join(HERE, "data_realism.py"), html])
-    m = re.search(r"(\d+) finding", r.stdout)
-    n = int(m.group(1)) if m else -1
-    step("data_realism", r.returncode == 0 and n == 0,
-         "no placeholder data" if n == 0 else f"{n} placeholder-data findings")
+        # 4b. data realism (placeholder demo data shipped as content)
+        r = run([py, os.path.join(HERE, "data_realism.py"), html])
+        m = re.search(r"(\d+) finding", r.stdout)
+        n = int(m.group(1)) if m else -1
+        step("data_realism", r.returncode == 0 and n == 0,
+             "no placeholder data" if n == 0 else f"{n} placeholder-data findings")
 
-    # 4c. taste conflict: build must not land in a REJECTED-BEFORE family
-    taste_path = os.path.join(
-        os.environ.get("SLOPBANE_HOME") or os.path.expanduser("~/.slopbane"),
-        "taste-profile.json")
-    if os.path.isfile(taste_path):
-        try:
-            taste = json.load(open(taste_path, encoding="utf-8"))
-            fams = {}
-            for v in taste.get("verdicts", []):
-                fams.setdefault(v.get("family", ""), {"accepted": 0, "rejected": 0})
-                fams[v.get("family", "")][v.get("verdict", "rejected")] += 1
-            rejected = [f for f, t in fams.items() if t["rejected"] > t["accepted"] and f]
-            hay = ""
+        # 4c. taste conflict: build must not land in a REJECTED-BEFORE family
+        taste_path = os.path.join(
+            os.environ.get("SLOPBANE_HOME") or os.path.expanduser("~/.slopbane"),
+            "taste-profile.json")
+        if os.path.isfile(taste_path):
+            try:
+                taste = json.load(open(taste_path, encoding="utf-8"))
+                fams = {}
+                for v in taste.get("verdicts", []):
+                    fams.setdefault(v.get("family", ""), {"accepted": 0, "rejected": 0})
+                    fams[v.get("family", "")][v.get("verdict", "rejected")] += 1
+                rejected = [f for f, t in fams.items() if t["rejected"] > t["accepted"] and f]
+                hay = ""
+                design = os.path.join(project, "DESIGN.md")
+                if os.path.isfile(design):
+                    # drop refusal/rejection record lines: naming a family to
+                    # refuse it is compliance, not a conflict
+                    lines = open(design, encoding="utf-8", errors="replace").read().lower().splitlines()
+                    keep = [ln for ln in lines if not any(
+                        k in ln for k in ("refus", "reject", "ditolak", "avoid", "never", "no soft", "no dark"))]
+                    hay += "\n".join(keep)
+                hay += "\n" + open(html, encoding="utf-8", errors="replace").read().lower()
+                hits = []
+                for fam in rejected:
+                    words = [w for w in re.split(r"[^a-z0-9]+", fam.lower()) if len(w) > 3]
+                    if fam.lower() in hay:
+                        hits.append(fam)
+                    elif len(words) >= 3 and any(
+                            all(w in ln for w in words) for ln in hay.splitlines()):
+                        hits.append(fam)
+                step("taste conflict (rejected families)", not hits,
+                     "no rejected family matched" if not hits else f"matches rejected: {', '.join(hits)}")
+            except Exception:
+                skip("taste conflict (profile unreadable)")
+        else:
+            skip("taste conflict (no taste profile on this machine)")
+
+        # 4d. reference clone distance (phash vs viewed references)
+        refs_dir = os.path.join(project, ".slopbane", "refs")
+        if not shot:
+            if render_waived:
+                skip("reference clone distance (render waived)")
+            else:
+                step("reference clone distance", False, "no screenshot: render unavailable")
+        elif not (os.path.isdir(refs_dir) and os.listdir(refs_dir)):
+            skip("reference clone distance (no refs)")
+        else:
+            r = run([py, os.path.join(HERE, "reference_analyze.py"), project,
+                     "--distance", shot], timeout=600)
+            m = re.search(r"build is (\d+) bits", r.stdout)
+            bits = int(m.group(1)) if m else 64
+            # <=2 bits = near-identical render; 3-8 bits on tall refs vs a
+            # viewport shot is mostly shared whitespace, not a clone
+            step("reference clone distance", bits > 2,
+                 f"nearest reference {bits} bits away" if bits > 2 else "build is a near-identical clone of a reference")
+
+        # 5. skeleton band + clone check (stage DESIGN.md + html together
+        # when the build output lives outside the project dir, e.g. an
+        # artifact export)
+        skel_dir = project
+        if not os.path.isfile(os.path.join(project, "index.html")):
+            import tempfile
+            skel_dir = tempfile.mkdtemp(prefix="shipgate-")
             design = os.path.join(project, "DESIGN.md")
             if os.path.isfile(design):
-                # drop refusal/rejection record lines: naming a family to
-                # refuse it is compliance, not a conflict
-                lines = open(design, encoding="utf-8", errors="replace").read().lower().splitlines()
-                keep = [ln for ln in lines if not any(
-                    k in ln for k in ("refus", "reject", "ditolak", "avoid", "never", "no soft", "no dark"))]
-                hay += "\n".join(keep)
-            hay += "\n" + open(html, encoding="utf-8", errors="replace").read().lower()
-            hits = []
-            for fam in rejected:
-                words = [w for w in re.split(r"[^a-z0-9]+", fam.lower()) if len(w) > 3]
-                if fam.lower() in hay:
-                    hits.append(fam)
-                elif len(words) >= 3 and any(
-                        all(w in ln for w in words) for ln in hay.splitlines()):
-                    hits.append(fam)
-            step("taste conflict (rejected families)", not hits,
-                 "no rejected family matched" if not hits else f"matches rejected: {', '.join(hits)}")
+                shutil.copy(design, os.path.join(skel_dir, "DESIGN.md"))
+            shutil.copy(html, os.path.join(skel_dir, "index.html"))
+        r = run([py, os.path.join(HERE, "skeleton_gate.py"), "--band", skel_dir])
+        step("skeleton band vs lead reference", r.returncode == 0,
+             "" if r.returncode == 0 else "reference ignored or cloned")
+        r = run([py, os.path.join(HERE, "skeleton_gate.py"), "--check", skel_dir])
+        step("skeleton clone check vs previous builds", r.returncode == 0,
+             "" if r.returncode == 0 else "too similar to a registered build")
+
+        # 5b. divergence from the slop corpus + convergence vs own builds
+        r = run([py, os.path.join(HERE, "divergence.py"), skel_dir, "--json"])
+        try:
+            div = json.loads(r.stdout)
+            dist = div.get("distance_from_slop")
         except Exception:
-            skip("taste conflict (profile unreadable)")
-    else:
-        skip("taste conflict (no taste profile on this machine)")
+            div = {}
+            dist = None
+        step("divergence from slop corpus", r.returncode == 0,
+             f"distance from slop {dist:.2f}" if dist is not None
+             else ("" if r.returncode == 0 else "too close to a known template exemplar"))
+        r = run([py, os.path.join(HERE, "convergence.py"), "--check", skel_dir])
+        step("convergence vs previous builds", r.returncode == 0,
+             "" if r.returncode == 0 else "material fingerprint converges with a previous build")
 
-    # 4d. reference clone distance (phash vs viewed references)
-    refs_dir = os.path.join(project, ".slopbane", "refs")
-    if not shot:
+        # 5b1. zero-tell counterweight: a clean detector score is not proof
+        # of direction. A build that reaches score ~0 by stripping
+        # everything is a flat page, not a design - so when the score is
+        # very low the build must carry observable identity of its own.
+        # Since 2026-12-04 (similarity fix) shared emptiness is no longer
+        # similarity, distance from slop alone cannot catch a flat trap:
+        # tidiness-messy measures distance 1.00 and zero-tell-midband
+        # 0.78, both inside/above the clean range 0.70-1.00 - the old
+        # distance-only bar (0.60, calibrated 2026-12-03: clean 0.67-0.76,
+        # traps 0.35) was using the bug as its signal. The counterweight
+        # now has two legs: distance from slop >= 0.60 (guards against
+        # near-slop builds) AND evidence mass >= 0.50, the sum of axis
+        # weights on which the build itself carries observable signal
+        # (palette, fonts, skeleton, observed material traits; see
+        # evidence_mass() in convergence.py - intrinsic, not vs an
+        # exemplar, or the exemplar side would supply the signal).
+        # Measured 2026-12-04: tidiness-messy mass 0.00 vs clean builds
+        # >= 0.70 (clean-sample 0.70, clean-modern 1.00, vibe-fixed 1.00,
+        # dark-instrument 0.85, midband 1.00, saas-2026 1.00) and
+        # render-only-slop 0.55. The 0.50 bar sits inside the gap
+        # (0.00-0.55) and is NOT calibrated - no fixture falls between
+        # 0.00 and 0.55, so its exact position is a judgment call, not a
+        # measurement.
+        det_score = locals().get("score")
+        if dist is None or det_score is None:
+            skip("zero-tell counterweight (no divergence data or no detector score)")
+        elif det_score <= 5:
+            mass = div.get("evidence_mass")
+            axes = div.get("evidence_axes") or []
+            if mass is None:
+                skip("zero-tell counterweight (no evidence-mass data)")
+            else:
+                ok = dist >= 0.6 and mass >= 0.5
+                step("zero-tell counterweight (clean score needs divergence)",
+                     ok,
+                     f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60), "
+                     f"evidence mass {mass:.2f} (min 0.50; axes: {', '.join(axes) or 'none'})")
+        else:
+            print("  SKIP  zero-tell counterweight (detector score above 5)")
+
+        # 5c. liveness on the rendered page (hover/click/focus)
         if render_waived:
-            skip("reference clone distance (render waived)")
+            skip("liveness_check (render waived)")
+        elif not shutil.which("node"):
+            step("liveness_check (rendered)", False, NODE_INSTALL)
         else:
-            step("reference clone distance", False, "no screenshot: render unavailable")
-    elif not (os.path.isdir(refs_dir) and os.listdir(refs_dir)):
-        skip("reference clone distance (no refs)")
-    else:
-        r = run([py, os.path.join(HERE, "reference_analyze.py"), project,
-                 "--distance", shot], timeout=600)
-        m = re.search(r"build is (\d+) bits", r.stdout)
-        bits = int(m.group(1)) if m else 64
-        # <=2 bits = near-identical render; 3-8 bits on tall refs vs a
-        # viewport shot is mostly shared whitespace, not a clone
-        step("reference clone distance", bits > 2,
-             f"nearest reference {bits} bits away" if bits > 2 else "build is a near-identical clone of a reference")
-
-    # 5. skeleton band + clone check (stage DESIGN.md + html together
-    # when the build output lives outside the project dir, e.g. an
-    # artifact export)
-    skel_dir = project
-    if not os.path.isfile(os.path.join(project, "index.html")):
-        import tempfile
-        skel_dir = tempfile.mkdtemp(prefix="shipgate-")
-        design = os.path.join(project, "DESIGN.md")
-        if os.path.isfile(design):
-            shutil.copy(design, os.path.join(skel_dir, "DESIGN.md"))
-        shutil.copy(html, os.path.join(skel_dir, "index.html"))
-    r = run([py, os.path.join(HERE, "skeleton_gate.py"), "--band", skel_dir])
-    step("skeleton band vs lead reference", r.returncode == 0,
-         "" if r.returncode == 0 else "reference ignored or cloned")
-    r = run([py, os.path.join(HERE, "skeleton_gate.py"), "--check", skel_dir])
-    step("skeleton clone check vs previous builds", r.returncode == 0,
-         "" if r.returncode == 0 else "too similar to a registered build")
-
-    # 5b. divergence from the slop corpus + convergence vs own builds
-    r = run([py, os.path.join(HERE, "divergence.py"), skel_dir, "--json"])
-    try:
-        div = json.loads(r.stdout)
-        dist = div.get("distance_from_slop")
-    except Exception:
-        div = {}
-        dist = None
-    step("divergence from slop corpus", r.returncode == 0,
-         f"distance from slop {dist:.2f}" if dist is not None
-         else ("" if r.returncode == 0 else "too close to a known template exemplar"))
-    r = run([py, os.path.join(HERE, "convergence.py"), "--check", skel_dir])
-    step("convergence vs previous builds", r.returncode == 0,
-         "" if r.returncode == 0 else "material fingerprint converges with a previous build")
-
-    # 5b1. zero-tell counterweight: a clean detector score is not proof
-    # of direction. A build that reaches score ~0 by stripping
-    # everything is a flat page, not a design - so when the score is
-    # very low the build must carry observable identity of its own.
-    # Since 2026-12-04 (similarity fix) shared emptiness is no longer
-    # similarity, distance from slop alone cannot catch a flat trap:
-    # tidiness-messy measures distance 1.00 and zero-tell-midband
-    # 0.78, both inside/above the clean range 0.70-1.00 - the old
-    # distance-only bar (0.60, calibrated 2026-12-03: clean 0.67-0.76,
-    # traps 0.35) was using the bug as its signal. The counterweight
-    # now has two legs: distance from slop >= 0.60 (guards against
-    # near-slop builds) AND evidence mass >= 0.50, the sum of axis
-    # weights on which the build itself carries observable signal
-    # (palette, fonts, skeleton, observed material traits; see
-    # evidence_mass() in convergence.py - intrinsic, not vs an
-    # exemplar, or the exemplar side would supply the signal).
-    # Measured 2026-12-04: tidiness-messy mass 0.00 vs clean builds
-    # >= 0.70 (clean-sample 0.70, clean-modern 1.00, vibe-fixed 1.00,
-    # dark-instrument 0.85, midband 1.00, saas-2026 1.00) and
-    # render-only-slop 0.55. The 0.50 bar sits inside the gap
-    # (0.00-0.55) and is NOT calibrated - no fixture falls between
-    # 0.00 and 0.55, so its exact position is a judgment call, not a
-    # measurement.
-    det_score = locals().get("score")
-    if dist is None or det_score is None:
-        skip("zero-tell counterweight (no divergence data or no detector score)")
-    elif det_score <= 5:
-        mass = div.get("evidence_mass")
-        axes = div.get("evidence_axes") or []
-        if mass is None:
-            skip("zero-tell counterweight (no evidence-mass data)")
-        else:
-            ok = dist >= 0.6 and mass >= 0.5
-            step("zero-tell counterweight (clean score needs divergence)",
-                 ok,
-                 f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60), "
-                 f"evidence mass {mass:.2f} (min 0.50; axes: {', '.join(axes) or 'none'})")
-    else:
-        print("  SKIP  zero-tell counterweight (detector score above 5)")
-
-    # 5c. liveness on the rendered page (hover/click/focus)
-    if render_waived:
-        skip("liveness_check (render waived)")
-    elif not shutil.which("node"):
-        step("liveness_check (rendered)", False, NODE_INSTALL)
-    else:
-        r = run(["node", os.path.join(HERE, "liveness_check.mjs"), html], timeout=180)
-        if r.returncode == 1:
-            err = (r.stderr or r.stdout or "").strip().splitlines()
-            step("liveness_check (rendered)", False,
-                 "liveness infra error: " + (err[-1] if err else "exit 1"))
-        else:
-            m = re.search(r"(\d+) finding", r.stdout)
-            n = int(m.group(1)) if m else 0
-            step("liveness_check (rendered)", r.returncode == 0 or n < 2,
-                 "alive" if r.returncode == 0 else f"{n} liveness findings (gate fails at 2+)")
-
-    # 5c1. motion QA under CPU throttle (long tasks, fps, console, sound)
-    if render_waived:
-        skip("motion_qa (render waived)")
-    elif not shutil.which("node"):
-        step("motion_qa (throttled scroll)", False, NODE_INSTALL)
-    else:
-        r = run(["node", os.path.join(HERE, "motion_qa.mjs"), html], timeout=180)
-        if r.returncode == 1:
-            err = (r.stderr or r.stdout or "").strip().splitlines()
-            step("motion_qa (throttled scroll)", False,
-                 "motion_qa infra error: " + (err[-1] if err else "exit 1"))
-        else:
-            m = re.search(r"(\d+) finding", r.stdout)
-            n = int(m.group(1)) if m else 0
-            step("motion_qa (throttled scroll)", r.returncode == 0 or n < 2,
-                 "smooth" if r.returncode == 0 else f"{n} motion findings (gate fails at 2+)")
-
-    # 5c2. voice fingerprint (generated-sounding copy)
-    r = run([py, os.path.join(HERE, "voice_check.py"), html])
-    m = re.search(r"(\d+) finding", r.stdout)
-    n = int(m.group(1)) if m else 0
-    step("voice_check (copy fingerprint)", r.returncode == 0 or n < 2,
-         "clean" if r.returncode == 0 else f"{n} voice findings (gate fails at 2+)")
-
-    # 5c3. visual fingerprint + layout grammar (rendered distance)
-    if render_waived:
-        skip("visual fingerprint + grammar (render waived)")
-    else:
-        r = run([py, os.path.join(HERE, "visual_fingerprint.py"), html], timeout=600)
-        if r.returncode == 1:
-            err = (r.stderr or r.stdout or "").strip().splitlines()
-            step("visual fingerprint (render vs templates)", False,
-                 "visual fingerprint infra error: " + (err[-1] if err else "exit 1"))
-        else:
-            step("visual fingerprint (render vs templates)", r.returncode == 0,
-                 "" if r.returncode == 0 else "render sits next to a template")
-        if shutil.which("node"):
-            r = run(["node", os.path.join(HERE, "grammar_check.mjs"), html], timeout=300)
+            r = run(["node", os.path.join(HERE, "liveness_check.mjs"), html], timeout=180)
             if r.returncode == 1:
                 err = (r.stderr or r.stdout or "").strip().splitlines()
-                step("layout grammar (box tree vs templates)", False,
-                     "grammar check infra error: " + (err[-1] if err else "exit 1"))
+                step("liveness_check (rendered)", False,
+                     "liveness infra error: " + (err[-1] if err else "exit 1"))
             else:
-                step("layout grammar (box tree vs templates)", r.returncode == 0,
-                     "" if r.returncode == 0 else "layout grammar matches a template")
-        else:
-            step("layout grammar (box tree vs templates)", False, NODE_INSTALL)
+                m = re.search(r"(\d+) finding", r.stdout)
+                n = int(m.group(1)) if m else 0
+                step("liveness_check (rendered)", r.returncode == 0 or n < 2,
+                     "alive" if r.returncode == 0 else f"{n} liveness findings (gate fails at 2+)")
 
-    # 5d. regression vs last shipped baseline for this project
-    base_path = os.path.join(project, ".slopbane", "ship-baseline.json")
-    current = {}
-    try:
-        current = {"detector": score, "vibe": vibe, "genericness": generic}
-    except NameError:
+        # 5c1. motion QA under CPU throttle (long tasks, fps, console, sound)
+        if render_waived:
+            skip("motion_qa (render waived)")
+        elif not shutil.which("node"):
+            step("motion_qa (throttled scroll)", False, NODE_INSTALL)
+        else:
+            r = run(["node", os.path.join(HERE, "motion_qa.mjs"), html], timeout=180)
+            if r.returncode == 1:
+                err = (r.stderr or r.stdout or "").strip().splitlines()
+                step("motion_qa (throttled scroll)", False,
+                     "motion_qa infra error: " + (err[-1] if err else "exit 1"))
+            else:
+                m = re.search(r"(\d+) finding", r.stdout)
+                n = int(m.group(1)) if m else 0
+                step("motion_qa (throttled scroll)", r.returncode == 0 or n < 2,
+                     "smooth" if r.returncode == 0 else f"{n} motion findings (gate fails at 2+)")
+
+        # 5c2. voice fingerprint (generated-sounding copy)
+        r = run([py, os.path.join(HERE, "voice_check.py"), html])
+        m = re.search(r"(\d+) finding", r.stdout)
+        n = int(m.group(1)) if m else 0
+        step("voice_check (copy fingerprint)", r.returncode == 0 or n < 2,
+             "clean" if r.returncode == 0 else f"{n} voice findings (gate fails at 2+)")
+
+        # 5c3. visual fingerprint + layout grammar (rendered distance)
+        if render_waived:
+            skip("visual fingerprint + grammar (render waived)")
+        else:
+            r = run([py, os.path.join(HERE, "visual_fingerprint.py"), html], timeout=600)
+            if r.returncode == 1:
+                err = (r.stderr or r.stdout or "").strip().splitlines()
+                step("visual fingerprint (render vs templates)", False,
+                     "visual fingerprint infra error: " + (err[-1] if err else "exit 1"))
+            else:
+                step("visual fingerprint (render vs templates)", r.returncode == 0,
+                     "" if r.returncode == 0 else "render sits next to a template")
+            if shutil.which("node"):
+                r = run(["node", os.path.join(HERE, "grammar_check.mjs"), html], timeout=300)
+                if r.returncode == 1:
+                    err = (r.stderr or r.stdout or "").strip().splitlines()
+                    step("layout grammar (box tree vs templates)", False,
+                         "grammar check infra error: " + (err[-1] if err else "exit 1"))
+                else:
+                    step("layout grammar (box tree vs templates)", r.returncode == 0,
+                         "" if r.returncode == 0 else "layout grammar matches a template")
+            else:
+                step("layout grammar (box tree vs templates)", False, NODE_INSTALL)
+
+        # 5d. regression vs last shipped baseline for this project
+        base_path = os.path.join(project, ".slopbane", "ship-baseline.json")
         current = {}
-    if current and os.path.isfile(base_path):
         try:
-            prev = json.load(open(base_path, encoding="utf-8"))
-            worse = [k for k in current if current[k] > prev.get(k, 0) + 5]
-            step("regression vs shipped baseline", not worse,
-                 "no regression" if not worse else f"worse than baseline: {', '.join(worse)}")
-        except Exception:
-            skip("regression (baseline unreadable)")
-    elif current:
-        skip("regression (no baseline yet; written on PASS)")
+            current = {"detector": score, "vibe": vibe, "genericness": generic}
+        except NameError:
+            current = {}
+        if current and os.path.isfile(base_path):
+            try:
+                prev = json.load(open(base_path, encoding="utf-8"))
+                worse = [k for k in current if current[k] > prev.get(k, 0) + 5]
+                step("regression vs shipped baseline", not worse,
+                     "no regression" if not worse else f"worse than baseline: {', '.join(worse)}")
+            except Exception:
+                skip("regression (baseline unreadable)")
+        elif current:
+            skip("regression (no baseline yet; written on PASS)")
 
-    # 6. tidiness (rendered neatness)
-    if render_waived:
-        skip("tidiness_check (render waived)")
-    elif shutil.which("node"):
-        r = run(["node", os.path.join(HERE, "tidiness_check.mjs"), html], timeout=180)
-        if r.returncode == 1:
-            err = (r.stderr or r.stdout or "").strip().splitlines()
-            step("tidiness_check (rendered neatness)", False,
-                 "tidiness infra error: " + (err[-1] if err else "exit 1"))
+        # 6. tidiness (rendered neatness)
+        if render_waived:
+            skip("tidiness_check (render waived)")
+        elif shutil.which("node"):
+            r = run(["node", os.path.join(HERE, "tidiness_check.mjs"), html], timeout=180)
+            if r.returncode == 1:
+                err = (r.stderr or r.stdout or "").strip().splitlines()
+                step("tidiness_check (rendered neatness)", False,
+                     "tidiness infra error: " + (err[-1] if err else "exit 1"))
+            else:
+                step("tidiness_check (rendered neatness)", r.returncode == 0,
+                     "" if r.returncode == 0 else "rendered layout is untidy")
         else:
-            step("tidiness_check (rendered neatness)", r.returncode == 0,
-                 "" if r.returncode == 0 else "rendered layout is untidy")
-    else:
-        step("tidiness_check (rendered neatness)", False, NODE_INSTALL)
+            step("tidiness_check (rendered neatness)", False, NODE_INSTALL)
 
+    # Generic step waivers (full gate only): a waiver naming a step
+    # slug waives that whole step on this build. Detector, render
+    # and dial steps are excluded here - their waivers are per
+    # finding and applied inline above.
+    special_steps = {"detector", "rendered DOM (detector on render)",
+                     "rendered DOM (deep_scan on render)",
+                     "rendered DOM (render_check geometry)", "liveliness dials"}
+    if not args.fast:
+        for name in list(blocked):
+            if name in special_steps:
+                continue
+            slug = step_slug(name)
+            for i, w in enumerate(waivers):
+                if i in used_waivers:
+                    continue
+                if (gate_state.normalize_finding_id(w.get("finding", "")) ==
+                        gate_state.normalize_finding_id(slug)
+                        and gate_state.target_matches(w.get("target", ""), html_rel)):
+                    used_waivers.add(i)
+                    blocked.remove(name)
+                    print(f"  WAIVED  {name} - waiver: {w.get('finding')} "
+                          f"({str(w.get('reason', ''))[:60]})")
+                    skips.append(f"{name} (waived: {w.get('finding')})")
+                    break
     if blocked:
+        # The hook reports the inline finding entries first, then
+        # one generic entry per remaining blocked step (a step with
+        # inline entries gets no second entry).
+        covered_names = {f.get("name") for f in fails}
+        all_fails = list(fails)
+        for name in blocked:
+            if name in covered_names:
+                continue
+            all_fails.append({"step": name, "name": name, "id": step_slug(name),
+                              "target": html_rel, "line": None,
+                              "detail": blocked_detail.get(name, "")[:120]})
+        fail_count = len(all_fails)
+        shown = all_fails[:gate_state.TOP_FAILS]
         if skips:
             print(f"SHIP GATE SKIPPED: {'; '.join(skips)}")
         print(f"SHIP GATE FAIL: blocked by {', '.join(blocked)}")
         print("Fix the direction or the build; do not lower the thresholds to pass.")
+        if state is not None and state.get("status") == "pass":
+            # A FAIL clears a stale PASS: the build changed since
+            # the pass (or the pass was a fast tripwire and this is
+            # the full gate). A recorded PASS must never outlive the
+            # run that failed after it.
+            state["status"] = "armed"
+            state["closed_at"] = None
+            state["closed_by"] = None
+            gate_state.save_state(project, state)
+        if args.json:
+            emit_json(verdict_json("FAIL", shown, fail_count,
+                                   state.get("round", 0) if state else 0,
+                                   len(used_waivers)))
         return 2
+    if args.fast:
+        skips.append("full-gate steps (fast gate: tripwire only)")
     if current:
         os.makedirs(os.path.dirname(base_path), exist_ok=True)
         with open(base_path, "w", encoding="utf-8") as fh:
@@ -700,14 +1029,48 @@ def main():
             m = re.search(r"dial:\s*(.+)", text, re.I)
             if m:
                 record["dials"] = m.group(1).strip()[:80]
+        record["rounds_used"] = state.get("round", 0) if state else 0
+        record["waivers"] = [waivers[i] for i in sorted(used_waivers)]
+        record["gate"] = "stop-hook" if (args.fast or args.via_stop) else "manual"
         with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:
             json.dump(record, fh, indent=2)
+    elif args.fast:
+        # A fast PASS is a tripwire pass, not a ship pass: the record
+        # says so in its own fields and must never be read as a
+        # full-gate PASS. The full gate still has to run before ship.
+        record = {"detector": score, "mode": "fast", "tripwire_only": True,
+                  "skips": skips,
+                  "rounds_used": state.get("round", 0) if state else 0,
+                  "waivers": [waivers[i] for i in sorted(used_waivers)],
+                  "gate": "stop-hook"}
+        if render_waived:
+            record["render_waiver"] = args.render_waiver.strip()
+        os.makedirs(os.path.join(project, ".slopbane"), exist_ok=True)
+        with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+    if state is not None:
+        gate_state.close_pass(state)
+        gate_state.save_state(project, state)
     if skips:
         print(f"SHIP GATE SKIPPED: {'; '.join(skips)}")
-    if render_waived:
+    if args.fast:
+        print("FAST GATE PASS (tripwire only - full ship_gate still required before ship)")
+        if args.json:
+            emit_json(verdict_json("PASS", [], 0,
+                                   state.get("round", 0) if state else 0,
+                                   len(used_waivers)))
+    elif render_waived:
         print(f"SHIP GATE PASS (render waived: {args.render_waiver.strip()}): build may ship - render checks were not run")
+        if args.json:
+            emit_json(verdict_json("PASS", [], 0,
+                                   state.get("round", 0) if state else 0,
+                                   len(used_waivers)))
     else:
         print("SHIP GATE PASS: build may ship")
+        if args.json:
+            emit_json(verdict_json("PASS", [], 0,
+                                   state.get("round", 0) if state else 0,
+                                   len(used_waivers)))
     return 0
 
 

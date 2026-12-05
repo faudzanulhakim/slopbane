@@ -17,8 +17,12 @@ holds modes, each mode ends at a choice point. State lives in
 import argparse
 import json
 import os
+import subprocess
 import sys
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gate_state  # noqa: E402
 
 PHASES = ["START", "DIRECTION", "BUILD", "VERIFY", "STOP"]
 
@@ -172,6 +176,69 @@ def save(project, state):
         f.write("\n")
 
 
+def gate_state_of(project):
+    """The stop-hook gate state for a project, or None when the
+    build was never armed. A corrupt state reads as None here -
+    the gate itself reports it when it runs."""
+    try:
+        return gate_state.load_state(project)
+    except ValueError:
+        return None
+
+
+def gate_verdict_of(project):
+    """(verdict, rounds_used): the recorded gate verdict for the
+    stop phase. 'pass' / 'open' / 'done' allow the session to
+    close; 'fail' does not; 'off' means there is no build to gate
+    (no DESIGN.md or no HTML file)."""
+    state = gate_state_of(project)
+    if state is not None and state.get("status") in ("open", "done"):
+        return state["status"], state.get("round", 0)
+    if state is not None and state.get("status") == "pass":
+        # A recorded PASS only stands when nothing changed since
+        # it and the pass was a full gate (the fast gate's options
+        # differ, so a fast pass never satisfies this check).
+        try:
+            ph = gate_state.project_hash(project)
+            wh = gate_state.waivers_hash(gate_state.waivers_path(project))
+            opts = gate_state.options_string(10, 25, 40, fast=False)
+            if gate_state.round_key(ph, wh, opts) == state.get("round_key", ""):
+                return "pass", state.get("round", 0)
+        except (OSError, ValueError):
+            pass
+        return "fail", state.get("round", 0)
+    if not os.path.isfile(os.path.join(project, "DESIGN.md")):
+        return "off", 0
+    if os.path.isfile(os.path.join(project, "index.html")):
+        return "fail", state.get("round", 0) if state else 0
+    found = ""
+    for root, _dirs, files in os.walk(project):
+        if ".slopbane" in root:
+            continue
+        if any(f.endswith(".html") for f in files):
+            found = "yes"
+            break
+    if not found:
+        return "off", 0
+    return "fail", state.get("round", 0) if state else 0
+
+
+def run_full_gate(project):
+    """Run the full ship gate on a project. Returns its exit code
+    (0 pass, 2 blocked, 1 infra error)."""
+    gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ship_gate.py")
+    try:
+        r = subprocess.run([sys.executable, gate, "--via-stop", project],
+                           capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"gate infra error: {e}")
+        return 1
+    print(r.stdout, end="")
+    if r.stderr:
+        print(r.stderr, end="", file=sys.stderr)
+    return r.returncode
+
+
 def mode_phase(mode):
     for phase, modes in MODES.items():
         if any(m[0] == mode for m in modes):
@@ -287,6 +354,20 @@ def cmd_choose(args):
     delegated = args.delegated or pick.lower() in ("gas", "lanjut", "terserah")
     if pick.lower() in ("gas", "lanjut", "terserah"):
         pick = "1"
+    if args.point == "gate-ship" and pick == "4":
+        # "stop here" is only valid with a recorded gate verdict of
+        # PASS, OPEN or DONE. Without one the agent has not run the
+        # gate yet, and stopping here would skip it.
+        verdict = state.get("gate_verdict")
+        if verdict not in ("pass", "open", "done"):
+            gs = gate_state_of(args.project)
+            if gs is not None and gs.get("status") in ("open", "done"):
+                verdict = gs["status"]
+            if verdict not in ("pass", "open", "done"):
+                print("refused: [gate-ship] pick 4 (stop the session) needs a "
+                      "recorded gate verdict of PASS, OPEN or DONE - "
+                      "run mode.py stop first (it runs the full ship gate)")
+                return 1
     state["choices"].append({
         "point": args.point, "pick": pick, "label": args.label or "",
         "delegated": delegated, "at": now(),
@@ -327,11 +408,49 @@ def cmd_next(args):
 
 def cmd_stop(args):
     state = load(args.project)
+    verdict, rounds = gate_verdict_of(args.project)
+    if verdict in ("open", "done"):
+        # Rounds used up (OPEN) or closed on the user's words
+        # (DONE): the session may close, and the report must carry
+        # the open fails instead of a PASS.
+        state["gate_verdict"] = verdict
+        state["rounds_used"] = rounds
+    elif verdict == "off":
+        state["gate_verdict"] = "off"
+        state["rounds_used"] = 0
+    else:
+        # A build is active: the full gate runs and its verdict is
+        # recorded. FAIL refuses to mark the session stopped - fix
+        # the findings first, or close on the user's words with
+        # ship_gate.py --done "<words>". An infra error refuses
+        # too: a check that did not run is never reported as done.
+        code = run_full_gate(args.project)
+        gs = gate_state_of(args.project)
+        rounds = gs.get("round", 0) if gs else rounds
+        if code == 0:
+            state["gate_verdict"] = "pass"
+            state["rounds_used"] = rounds
+        elif code == 2:
+            state["gate_verdict"] = "fail"
+            state["rounds_used"] = rounds
+            save(args.project, state)
+            print("gate FAIL - fix findings first (mode gate, choice 2) "
+                  "or close on the user's words "
+                  "(ship_gate.py --done \"<words>\"); session NOT stopped")
+            return 1
+        else:
+            state["gate_verdict"] = "error"
+            state["rounds_used"] = rounds
+            save(args.project, state)
+            print("gate infra error - the gate did not run; session NOT stopped")
+            return 1
     state["phase"], state["mode"], state["status"] = "STOP", "stop", "stopped"
     state["history"].append({"phase": "STOP", "mode": "stop", "at": now()})
     save(args.project, state)
     print(f"session stopped. {len(state['choices'])} choices recorded in {state_path(args.project)}")
+    print(f"gate verdict: {state['gate_verdict']} (rounds used: {state['rounds_used']})")
     print("resume anytime with: mode.py resume <project>")
+    return 0
 
 
 def cmd_report(args):
@@ -355,16 +474,43 @@ def cmd_report(args):
     lines += ["", "## History", ""]
     for h in state["history"]:
         lines.append(f"- {h['at']} {h['phase']} / {h['mode']}")
-    lines += [
-        "",
-        "## Gate",
-        "",
-        "- detector: run scripts-rust/bin/slopbane (or Go/Python) and record score + blocking count",
-        "- deep scan: record vibe score and subscores",
-        "- visual verify: screenshot Judge rubric (references/visual-verify.md)",
-        "- verdict: PASS only with 0 blocking, vibe at or under threshold, Judge pass",
-        "",
-    ]
+    lines += ["", "## Gate", ""]
+    verdict = state.get("gate_verdict")
+    if verdict:
+        lines.append(f"- verdict: {verdict} (rounds used: {state.get('rounds_used', 0)})")
+        gs = gate_state_of(args.project)
+        if gs is not None:
+            if verdict == "open":
+                lines.append(f"- GATE: OPEN {len(gs.get('open_fails', []))} (rounds used up) - "
+                             "open fails and waivers in force must be reported, never as PASS")
+                for f in gs.get("open_fails", []):
+                    lines.append(f"  - [{f.get('step', '?')}] {f.get('id', '?')} "
+                                 f"({f.get('target', '?')}) {f.get('detail', '')}")
+            if gs.get("waivers"):
+                lines.append(f"- waivers in force: {len(gs['waivers'])}/5")
+                for w in gs["waivers"]:
+                    lines.append(f"  - [{w.get('step', '?')}] {w.get('finding', '?')} "
+                                 f"({w.get('target', '?')}): {w.get('reason', '')}")
+            if verdict == "done":
+                lines.append(f"- GATE: DONE \"{gs.get('closed_words', '')}\" "
+                             "(closed on the user's words)")
+        record_path = os.path.join(args.project, ".slopbane", "ship-record.json")
+        if os.path.isfile(record_path):
+            try:
+                record = json.load(open(record_path, encoding="utf-8"))
+                lines.append(f"- ship record: detector {record.get('detector', '?')}, "
+                             f"vibe {record.get('vibe', '?')}, "
+                             f"genericness {record.get('genericness', '?')}")
+            except (OSError, json.JSONDecodeError, ValueError):
+                lines.append("- ship record: unreadable")
+    else:
+        lines.append("- verdict: not recorded - run mode.py stop "
+                     "(it runs the full ship gate) before closing the session")
+        lines.append("- detector: run scripts-rust/bin/slopbane (or Go/Python) and record score + blocking count")
+        lines.append("- deep scan: record vibe score and subscores")
+        lines.append("- visual verify: screenshot Judge rubric (references/visual-verify.md)")
+        lines.append("- verdict: PASS only with 0 blocking, vibe at or under threshold, Judge pass")
+    lines += [""]
     out = "\n".join(lines)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
@@ -434,7 +580,7 @@ def main():
     p.set_defaults(fn=cmd_report)
 
     args = parser.parse_args()
-    args.fn(args)
+    sys.exit(args.fn(args) or 0)
 
 
 if __name__ == "__main__":

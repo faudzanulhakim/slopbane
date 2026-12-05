@@ -63,6 +63,46 @@ Calibration (measured 2026-12-05, 15 fixtures on the rendered path; bars sit in 
 
 vibe-sample could not be rendered (Tailwind CDN stall, known flake); its RHYTHM was measured source-only (6 kinds, 0 uniformity). What the dials do not measure: parallax or pinned sections driven by JS scroll listeners, and visual character the computed-style inventory cannot see. Those are not checked, and no claim is made about them.
 
+## Stop hook gate (inside ship_gate.py + hooks/hook_stop_gate.py)
+
+The ship gate also runs as a tripwire when the agent stops, so a build cannot end a session without the gate ever speaking. Two routes share one engine (`ship_gate.py` + `scripts/gate_state.py`):
+
+- **Plugin route (mechanical):** the Claude Code plugin's Stop hook (`hooks/hooks.json` → `hooks/hook_stop_gate.py`) runs the fast gate and blocks the stop with JSON `{"decision": "block", "reason": "..."}` while findings remain. Allowing a stop means printing nothing and exiting 0.
+- **Muse route (checkpoint, not mechanical):** Muse has no Stop-hook mechanism, so the same engine is enforced as a stop-phase checkpoint: `mode.py stop` runs the full gate and records the verdict in `.slopbane/session.json`. It refuses to mark the session stopped while the gate FAILs. Nothing intercepts an agent that never runs `mode.py stop`; the docs never claim otherwise.
+
+**Fast gate vs full gate.** The hook runs only the fast subset: detector on source, detector on the rendered DOM, `render_check.mjs` geometry, and the dials. It never runs the full gate (60–110 s): the harness kills slow steps at 120 s, and a killed gate leaves an orphaned Chrome behind. A fast-gate PASS is a tripwire pass, never a ship pass: the full gate still has to run before ship, and the fast record says so (`tripwire_only: true`). The full gate remains the only exit.
+
+**Rounds.** Max 3, counted from changes, not from runs. `round_key` is the SHA-1 of the project file hash (DESIGN.md + every .html/.css/.js under the project, except `.slopbane/`, `node_modules/`, `.git/`) + the waiver hash + the gate options (bars + fast/full mode). A new key means a new round. A stop on an unchanged build is a free stop once, then at most two blocks, then it burns a round. The 4th round closes the build as **OPEN**: open fails and waivers in force go into the final report, and OPEN is never written as PASS. `--max-rounds` clamps to 1–10.
+
+**Waivers.** `<project>/.slopbane/waivers.json`, one entry per finding (`{step, finding, target, reason}`), max 5, reason 12+ characters. A waiver covers a finding id on one target file; the same id on another target still fails. Detector and render findings waive by rule id, geometry by its id (`low-contrast`, `cramped-padding`, `widow-line`, `unbalanced-heading`, `long-line`, `heading-rhythm`, `no-action-above-fold`), dials by dial id (`MOTION-3`, `RHYTHM-3`, `ENERGY-3`, `MOTION-1`); any other step waives by its step slug (`deep_scan`, `liveness_check`, `tidiness_check`, ...). Only checks that guard the gate itself cannot be waived (editing the baseline, the detector or the gate scripts, disabling a check, faking a ship record). Changing a waiver is a new round. `--skip-render --render-waiver <reason>` stays as the CLI shortcut for the render step and counts as one of the five entries.
+
+**Held warning.** Exactly one warning is held as a FAIL: dial **MOTION 1 WARN** (declared hover-only, nothing transitions). No other warning is held; the second slot is deliberately empty (there is no hero-entrance check in `liveness_check.mjs` to hold).
+
+**Anti-trap valves.** The hook allows the stop when: blocks reach max rounds + 4, or 30 blocks in 6 hours, or the build sat idle over 24 hours, or another session holds it, or the 570 s session hook budget is used up. Any infrastructure failure (no payload, no build, no browser, a timeout, corrupt state, a crashed gate) means allow, exit 0, silence. A broken gate must never hold a session hostage. All Chrome runs through `chrome_spawn.mjs` with process-group kill.
+
+**Closing a build.** Only three ways: PASS (full gate, or fast gate for the hook's tripwire), OPEN (rounds used up), or `--done "<the user's own words>"` (12+ characters; the agent may not close a build on its own judgment that the page is "good enough"). State lives in `<project>/.slopbane/gate-state.json` (`status` armed/pass/open/done, round, hashes, blocks, budget, open fails). `ship-record.json` stays the PASS record, now also carrying `rounds_used`, `waivers`, and `gate` (`"stop-hook"` or `"manual"`).
+
+Calibration (measured 2026-12-05, fast-gate timing run over the fixture corpus, log `~/workspace/slopbane-verify/fast-gate-calibration-2026-12-05.log`; every project is the fixture as `index.html` with a minimal DESIGN.md, no dials declared): the fast gate runs 7-8 s per stop, 19 s worst case (vibe-sample, Tailwind CDN stall), far under the 60 s floor that would have forced a subset cut. Timeouts derive from that measurement: subprocess 60 s (max 19 s x 3, floor 60 s), hook 120 s (subprocess + 60 s margin so the hook can kill the gate's process group and report).
+
+| fixture | fast gate (s) | verdict |
+|---|---|---|
+| clean-modern | 8.0 | FAST GATE PASS |
+| clean-sample | 7.2 | FAST GATE PASS |
+| vibe-fixed | 7.8 | SHIP GATE FAIL |
+| slop-sample | 7.3 | SHIP GATE FAIL |
+| saas-2026-sample | 7.3 | SHIP GATE FAIL |
+| modern-popular | 7.7 | SHIP GATE FAIL |
+| zero-tell-midband | 7.5 | SHIP GATE FAIL |
+| tidiness-messy | 7.2 | SHIP GATE FAIL |
+| render-only-slop | 7.4 | SHIP GATE FAIL |
+| dial-motion-static | 7.4 | SHIP GATE FAIL |
+| dial-motion-rich | 7.8 | SHIP GATE FAIL |
+| dial-rhythm-uniform | 7.2 | SHIP GATE FAIL |
+| dial-rhythm-varied | 7.1 | SHIP GATE FAIL |
+| dial-energy-flat | 7.0 | SHIP GATE FAIL |
+| dial-energy-bold | 7.3 | SHIP GATE FAIL |
+| vibe-sample | 19.0 | SHIP GATE FAIL |
+
 ## Gate 5: Critique score (for reviews and major redesigns)
 
 - Cognitive load checklist, 8 items: single focus, chunking at most 4 per group, grouping, clear hierarchy, one thing at a time, at most 4 visible options per decision, no working-memory bridge across screens, progressive disclosure. 0 to 1 failures is low, 2 to 3 moderate, 4 or more critical.
@@ -77,7 +117,7 @@ vibe-sample could not be rendered (Tailwind CDN stall, known flake); its RHYTHM 
 
 ## Report format (every run, in the user language)
 
-1. Gate line first: `GATE: PASS` or `GATE: FAIL` with the failing items, or `GATE: MANUAL` with why a gate could not run. Never claim a check that did not run.
+1. Gate line first: `GATE: PASS` or `GATE: FAIL` with the failing items, or `GATE: MANUAL` with why a gate could not run. Never claim a check that did not run. Two more lines the stop hook adds: `GATE: OPEN <n> (rounds used up)` with the open fails and the waivers in force (never written as PASS), and `GATE: DONE "<the user's words>"` when the build closed on the user's words.
 2. Design Read and chosen direction, two lines.
 3. Detector result: score, findings by severity and by layer (delivery first, then style), each purpose finding with its fix or one-line justification.
 4. What replaced each borrowed part, one line each.

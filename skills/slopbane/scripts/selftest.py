@@ -31,8 +31,12 @@ import sys
 import tempfile
 
 
+# Harness timeout 180s (raised from 120s on 2026-12-05, ADE-approved):
+# a full ship_gate run measures 124.9-132s on this machine under restore
+# load, so 120s killed the §4g dial probe with TimeoutExpired. Fast
+# single-page probes keep their own timeouts below.
 def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=120, **kw)
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=180, **kw)
 
 
 def main():
@@ -522,7 +526,7 @@ def main():
         shutil.copy(os.path.join(examples, "dial-rhythm-uniform.html"),
                     os.path.join(dial_proj_dir, "index.html"))
         with open(os.path.join(dial_proj_dir, "DESIGN.md"), "w") as fh:
-            fh.write("# P\n\nDial: ENERGY 1 / RHYTHM 1 / MOTION 1\n")
+            fh.write("# P\n\nDial: RHYTHM 1\n")
         r = run([sys.executable, os.path.join(scripts, "ship_gate.py"), dial_proj_dir])
         check("ship_gate dial step passes consistent dials",
               "PASS  liveliness dials" in r.stdout, r.stdout[:300])
@@ -531,6 +535,397 @@ def main():
         r = run([sys.executable, os.path.join(scripts, "ship_gate.py"), dial_proj_dir])
         check("ship_gate dial step fails mismatched dials",
               "FAIL  liveliness dials" in r.stdout, r.stdout[:300])
+
+    # 4h. stop hook gate (slice 2026-12-05): the ship gate runs as
+    # a tripwire when the agent stops. The plugin Stop hook runs
+    # the fast gate and blocks with {"decision": "block"}; in Muse
+    # mode.py stop runs the full gate and refuses to stop on FAIL.
+    # Rounds are counted from changes (round_key = project +
+    # waivers + options); max 3; the 4th closes the build OPEN.
+    # Waivers live in .slopbane/waivers.json (one per finding,
+    # max 5, reason 12+ chars). The one held warning is dial
+    # MOTION 1 WARN (declared hover-only, nothing transitions).
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    hooks_dir = os.path.normpath(os.path.join(scripts, "..", "..", "..", "hooks"))
+    repo_root = os.path.normpath(os.path.join(scripts, "..", "..", ".."))
+    hook = [py, os.path.join(hooks_dir, "hook_stop_gate.py")]
+    mode = [py, os.path.join(scripts, "mode.py")]
+    MIN_DESIGN = ("# P\n\n## Product direction\n\n- Audience: test\n"
+                  "- Primary action: test\n\n## Visual traits\n\n"
+                  "- Trait one\n- Trait two\n- Trait three\n\n"
+                  "## Material system\n\n- Type voice: system-ui\n\n"
+                  "## Tokens\n\n| token | value | job |\n"
+                  "| --ground | #fff | ground |\n| --ink | #111 | text |\n"
+                  "| --font-sans | system-ui | type |\n"
+                  "| --space-section | 24px | padding |\n\n"
+                  "## Signature decisions\n\n- Specific decision one.\n\n"
+                  "## References\n\n- https://example.com/\n")
+    MINI_SLOP = (
+        "<!doctype html><html><head><title>Slop</title>"
+        "<style>.hero{background:linear-gradient(135deg,#7c3aed,#ec4899);"
+        "color:#fff;padding:80px;text-align:center}</style></head><body>"
+        "<div class=\"hero\"><h1>\U0001F680 Welcome to the Future \U00002728</h1>"
+        "<p>The best platform ever. Amazing features. Incredible results.</p>"
+        "<button>Get Started Free</button></div>"
+        "<section><h2>Why Choose Us?</h2>"
+        "<div class=\"card\"><h3>\U0001F680 Fast</h3><p>Blazing fast performance.</p></div>"
+        "<div class=\"card\"><h3>\U00002728 Beautiful</h3><p>Stunning design.</p></div>"
+        "<div class=\"card\"><h3>\U0001F512 Secure</h3><p>Enterprise-grade security.</p></div>"
+        "</section></body></html>\n")
+    SCAFFOLD_DESIGN = """# Trailhead Supply \u2014 clean-modern (kit-list spec-sheet store)
+
+Direction decision: delegated \u2014 kit-list spec-sheet store, not a hero-led storefront. The store sells the kit list, not the lifestyle.
+
+## Product direction
+
+- Audience: hikers buying rain gear for Indonesian volcano routes (Rinjani via Sembalun).
+- Primary action: pick a kit from the list and check the spec sheet, then order.
+- States: kit list, route profile, spec table, order.
+
+## Visual traits
+
+- Sticky translucent header with blur over a light ground (#f6f7fb).
+- Gradient lede (brand blue #2563eb to violet #7c3aed) with a white route card carrying an elevation chart.
+- Spec table as the product: rows of kit items with weight, price and rating, not cards.
+- Status chips in amber #f59e0b, red #ef4444, green #059669 and lime #84cc16 for stock and trail conditions.
+- Sky #38bdf8 and pale blue #dbe7fb as secondary accents on the route card.
+
+## Material system
+
+- Type voice: Plus Jakarta Sans, system-ui.
+- Ground #f6f7fb, ink #131722, muted #5b6577; brand #2563eb, violet #7c3aed.
+- Cards: white #ffffff, radius 16px, shadow 0 10px 24px rgba ink at 20%.
+- Buttons: radius 99px pills, padding 12px 24px.
+
+## Tokens
+
+| token | value | job |
+|---|---|---|
+| --ground | #f6f7fb | page ground |
+| --ink | #131722 | text |
+| --muted | #5b6577 | secondary text |
+| --brand | #2563eb | primary accent |
+| --violet | #7c3aed | gradient end |
+| --sky | #38bdf8 | secondary accent |
+| --pale | #dbe7fb | pale blue tint |
+| --amber | #f59e0b | warning chip |
+| --red | #ef4444 | alert chip |
+| --green | #059669 | ok chip |
+| --lime | #84cc16 | trail condition chip |
+| --card | #ffffff | card surface |
+| --font-sans | Plus Jakarta Sans | display and body type |
+| --type-h1 | 34px | hero heading size |
+| --type-body | 15px | body size |
+| --type-small | 13px | caption size |
+| --space-section | 24px | section padding |
+| --space-card | 20px | card padding |
+| --gap-grid | 24px | grid gap |
+| --radius-card | 16px | card radius |
+| --radius-pill | 99px | pill radius |
+
+## Signature decisions
+
+- Kit-list layout: the store is a 1080px 2-column grid (1fr + 320px rail); the spec table is the product, not a 3-card grid.
+- Gradient lede 120deg from #2563eb to #7c3aed with a white 16px-radius route card overlapping the gradient edge.
+- Elevation chart as an inline SVG inside the route card, captioned in 13px bold ink.
+- Sticky header with rgba(255,255,255,.72) blur 10px and a 2px ink 6% bottom border.
+- Status chips in 4 hues (#f59e0b, #ef4444, #059669, #84cc16) for stock and trail conditions.
+
+## Seed layout consequence
+
+- The kit-list seed moved the nav to a sticky top bar and put the spec table first: the hero is a 24px lede band, not a full viewport, and the 320px rail carries the route card.
+
+## Reference skeletons
+
+- saas-landing: hero section card section card section
+- ticketing: nav hero section table footer
+
+## References
+
+- https://www.rei.com/
+- https://www.patagonia.com/
+- https://www.backcountry.com/
+
+Note: the reference screenshots in .slopbane/refs/ are stand-ins, renders of the repo's own docs/showcase/ticketing.html, labelled as such. Live reference screenshots cannot be captured in this sandbox (Chrome here cannot reach the internet).
+
+## Taken / developed / refused
+
+- Taken: spec-table-as-product from the reference retailers; sticky translucent header.
+- Developed: gradient lede with overlapping white route card; elevation-chart SVG caption.
+- Refused: hero-led 3-card storefront grid; dark ground.
+"""
+    with tempfile.TemporaryDirectory() as td:
+        def gs_run(code, proj=None):
+            cmd = [py, "-c",
+                   "import sys, os; sys.path.insert(0, " + repr(scripts) + "); "
+                   "import gate_state\n" + code]
+            if proj is not None:
+                cmd.append(proj)
+            return run(cmd)
+
+        def hook_run(proj, payload=None, extra=None):
+            data = json.dumps(payload if payload is not None else {"cwd": proj})
+            return subprocess.run(hook + (extra or []), input=data,
+                                  capture_output=True, text=True, timeout=120)
+
+        def run_catch(cmd, **kw):
+            try:
+                return run(cmd, **kw)
+            except subprocess.TimeoutExpired:
+                return None
+
+        def mkproj(name, design, html_file=None, html_text=None):
+            proj = os.path.join(td, name)
+            os.makedirs(proj, exist_ok=True)
+            with open(os.path.join(proj, "DESIGN.md"), "w") as fh:
+                fh.write(design)
+            if html_file:
+                shutil.copy(html_file, os.path.join(proj, "index.html"))
+            elif html_text is not None:
+                with open(os.path.join(proj, "index.html"), "w") as fh:
+                    fh.write(html_text)
+            return proj
+
+        def gate_state_of(proj):
+            path = os.path.join(proj, ".slopbane", "gate-state.json")
+            if not os.path.isfile(path):
+                return None
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+
+        def session_of(proj):
+            path = os.path.join(proj, ".slopbane", "session.json")
+            if not os.path.isfile(path):
+                return {}
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    return json.load(fh)
+            except (OSError, json.JSONDecodeError, ValueError):
+                return {}
+
+        def block_reason(stdout):
+            try:
+                block = json.loads(stdout)
+                return block if block.get("decision") == "block" else None
+            except (json.JSONDecodeError, ValueError):
+                return None
+
+        # 1. gate_state hashes: stable, change on edit, change on waiver.
+        p = mkproj("h1", MIN_DESIGN,
+                   html_file=os.path.join(examples, "clean-sample.html"))
+        r = gs_run("""
+PROJ = sys.argv[1]
+h1 = gate_state.project_hash(PROJ)
+assert h1 == gate_state.project_hash(PROJ), "hash must be stable"
+open(os.path.join(PROJ, "index.html"), "a").write("<!-- x -->\\n")
+assert gate_state.project_hash(PROJ) != h1, "hash must change on edit"
+opts = gate_state.options_string(10, 25, 40, fast=True)
+k1 = gate_state.round_key(h1, gate_state.waivers_hash(gate_state.waivers_path(PROJ)), opts)
+os.makedirs(gate_state.slopbane_dir(PROJ), exist_ok=True)
+open(gate_state.waivers_path(PROJ), "w").write('[{"step": "2", "finding": "emoji-icon", "target": "index.html", "reason": "documented exception here"}]')
+k2 = gate_state.round_key(h1, gate_state.waivers_hash(gate_state.waivers_path(PROJ)), opts)
+assert k2 != k1, "round key must change when waivers change"
+print("hashes OK")
+""", p)
+        check("gate_state hashes stable, change on edit and on waiver change",
+              r.returncode == 0 and "hashes OK" in r.stdout,
+              (r.stdout + r.stderr)[:200])
+        # 2. waiver validation: short reason, 6th entry, gate-integrity
+        # finding, duplicate finding+target rejected; a valid one passes.
+        r = gs_run("""
+PROJ = sys.argv[1]
+def errs(w, proj=None):
+    return gate_state.validate_waivers(w, proj)
+short = [{"step": "2", "finding": "emoji-icon", "target": "index.html", "reason": "too short"}]
+assert errs(short), "short reason must be rejected"
+many = [{"step": "2", "finding": "f" + str(i), "target": "index.html", "reason": "documented exception here"} for i in range(6)]
+assert errs(many), "sixth waiver must be rejected"
+bad = [{"step": "2", "finding": "baseline-edit", "target": "index.html", "reason": "documented exception here"}]
+assert errs(bad), "gate-integrity finding must be rejected"
+dup = [{"step": "2", "finding": "emoji-icon", "target": "index.html", "reason": "documented exception one"},
+       {"step": "2b", "finding": "EMOJI_ICON", "target": "index.html", "reason": "documented exception two"}]
+assert errs(dup), "duplicate finding+target must be rejected"
+good = [{"step": "2", "finding": "emoji-icon", "target": "index.html", "reason": "documented exception here"}]
+assert not errs(good), "valid waiver must pass: " + str(errs(good))
+missing = [{"step": "2", "finding": "emoji-icon", "target": "nope.html", "reason": "documented exception here"}]
+assert errs(missing, PROJ), "missing target must be rejected"
+print("waivers OK")
+""", p)
+        check("gate_state waiver validation (short/6th/non-waivable/duplicate/valid)",
+              r.returncode == 0 and "waivers OK" in r.stdout,
+              (r.stdout + r.stderr)[:200])
+        # 3. round machine + valves, unit level.
+        r = gs_run("""
+s = gate_state.default_state(sys.argv[1])
+assert gate_state.advance_round(s, "k1") == "new-round" and s["round"] == 1
+assert gate_state.advance_round(s, "k1") == "free-stop" and s["round"] == 1
+assert gate_state.advance_round(s, "k1") == "block-again" and s["round"] == 1
+assert gate_state.advance_round(s, "k1") == "block-again" and s["round"] == 1
+assert gate_state.advance_round(s, "k1") == "new-round" and s["round"] == 2
+assert gate_state.advance_round(s, "k2") == "new-round" and s["round"] == 3
+s["blocks"] = 7
+assert gate_state.check_valves(s), "block cap must trip at rounds+4"
+s["blocks"] = 0
+import datetime
+s["last_stop_at"] = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=25)).isoformat()
+assert gate_state.check_valves(s), "idle over 24h must trip"
+s["last_stop_at"] = None
+s["hook_time_ms"] = 570000
+assert gate_state.check_valves(s), "session budget must trip"
+s["hook_time_ms"] = 0
+assert not gate_state.check_valves(s), "clean state must pass valves"
+print("rounds OK")
+""", td)
+        check("gate_state round machine + valves (block cap/idle/budget)",
+              r.returncode == 0 and "rounds OK" in r.stdout,
+              (r.stdout + r.stderr)[:200])
+        # 4. hook allows with no build.
+        empty = os.path.join(td, "empty")
+        os.makedirs(empty, exist_ok=True)
+        r = hook_run(empty, {"cwd": empty})
+        check("hook allows with no build (no DESIGN.md)",
+              r.returncode == 0 and r.stdout.strip() == "", r.stdout[:120])
+        # 5. hook allows on crash.
+        r = hook_run(None, {"cwd": td}, extra=["--skill-dir", "/nonexistent"])
+        check("hook allows on crash (bad skill dir)",
+              r.returncode == 0 and r.stdout.strip() == "",
+              r.stdout[:120] + r.stderr[:120])
+        # 6. hook blocks a slop build (round 1).
+        slop = mkproj("slop", MIN_DESIGN,
+                      html_file=os.path.join(examples, "slop-sample.html"))
+        r = hook_run(slop)
+        block = block_reason(r.stdout)
+        st = gate_state_of(slop)
+        check("hook blocks a slop build (round 1)",
+              r.returncode == 0 and block is not None
+              and "SHIP GATE: FAIL" in block.get("reason", "")
+              and st is not None and st.get("status") == "armed"
+              and st.get("round") == 1 and st.get("blocks", 0) == 1,
+              r.stdout[:160])
+        # 7. hook allows after the fix (round 2, PASS).
+        shutil.copy(os.path.join(examples, "clean-sample.html"),
+                    os.path.join(slop, "index.html"))
+        r = hook_run(slop)
+        st = gate_state_of(slop)
+        check("hook allows after the fix (round 2, PASS)",
+              r.returncode == 0 and r.stdout.strip() == ""
+              and st is not None and st.get("status") == "pass"
+              and st.get("round") == 2, r.stdout[:160])
+        # 8. held warning: MOTION 1 WARN blocks, then a waiver allows.
+        # clean-sample has no motion and no other finding, so the
+        # held warning is the only block (fail_count 1).
+        held = mkproj("held", "# P\n\nDial: MOTION 1\n" + MIN_DESIGN[4:],
+                      html_file=os.path.join(examples, "clean-sample.html"))
+        r = hook_run(held)
+        block = block_reason(r.stdout)
+        check("hook holds dial MOTION 1 WARN as FAIL",
+              r.returncode == 0 and block is not None
+              and "SHIP GATE: FAIL 1 " in block.get("reason", "")
+              and "MOTION-1" in block.get("reason", ""), r.stdout[:200])
+        with open(os.path.join(held, ".slopbane", "waivers.json"), "w") as fh:
+            json.dump([{"step": "2c", "finding": "MOTION-1", "target": "index.html",
+                        "reason": "documented exception here"}], fh)
+        r = hook_run(held)
+        st = gate_state_of(held)
+        check("hook allows MOTION 1 WARN once waived",
+              r.returncode == 0 and r.stdout.strip() == ""
+              and st is not None and st.get("status") == "pass", r.stdout[:160])
+        # 9. fast subset only: fast PASS where the full gate cannot
+        # (no reference screenshots, so design_gate --strict fails).
+        sub = mkproj("sub", SCAFFOLD_DESIGN,
+                     html_file=os.path.join(examples, "clean-modern.html"))
+        r = run([py, os.path.join(scripts, "ship_gate.py"), "--fast", "--json", sub])
+        try:
+            fast = json.loads(r.stdout)
+            fast_pass = fast.get("verdict") == "PASS"
+        except (json.JSONDecodeError, ValueError):
+            fast_pass = False
+        r2 = run([py, os.path.join(scripts, "design_gate.py"), sub, "--strict"])
+        check("fast gate passes where the full gate cannot (no refs)",
+              r.returncode == 0 and fast_pass and r2.returncode == 2,
+              r.stdout[:120])
+        # 10. --done closes on user words, rejects short words.
+        r = run([py, os.path.join(scripts, "ship_gate.py"), "--done", "ok", slop])
+        short_ok = r.returncode == 2
+        r = run([py, os.path.join(scripts, "ship_gate.py"), "--done",
+                 "cukup, lanjut ke deploy", slop])
+        st = gate_state_of(slop)
+        check("ship_gate --done closes on user words, rejects short words",
+              short_ok and r.returncode == 0 and st is not None
+              and st.get("status") == "done"
+              and st.get("closed_words") == "cukup, lanjut ke deploy",
+              r.stdout[:120])
+        # 11. mode stop refuses while the full gate FAILs.
+        mini = mkproj("mini", MIN_DESIGN, html_text=MINI_SLOP)
+        run(mode + ["init", mini])
+        r = run_catch(mode + ["stop", mini])
+        sess = session_of(mini)
+        check("mode stop refuses while the full gate FAILs",
+              r is not None and r.returncode == 1
+              and sess.get("status") == "active"
+              and sess.get("gate_verdict") == "fail",
+              (r.stdout[:160] if r else "timeout"))
+        # 12. mode stop with no build records off and stops.
+        nb = mkproj("nb", MIN_DESIGN)
+        run(mode + ["init", nb])
+        r = run(mode + ["stop", nb])
+        sess = session_of(nb)
+        check("mode stop records off with no build and stops",
+              r.returncode == 0 and sess.get("status") == "stopped"
+              and sess.get("gate_verdict") == "off", r.stdout[:120])
+        # 13. hook round end-to-end: 4 stops without a fix close OPEN.
+        op = mkproj("open", MIN_DESIGN,
+                    html_file=os.path.join(examples, "slop-sample.html"))
+        opened = False
+        last_out = ""
+        for i in range(4):
+            if i:
+                with open(os.path.join(op, "index.html"), "a") as fh:
+                    fh.write("<!-- edit " + str(i) + " -->\n")
+            r = hook_run(op)
+            last_out = r.stdout
+            if "GATE: OPEN" in r.stdout:
+                opened = True
+                break
+        st = gate_state_of(op)
+        r5 = hook_run(op)
+        check("hook closes the build OPEN after 3 rounds without a fix",
+              opened and st is not None and st.get("status") == "open"
+              and st.get("round", 0) == 4
+              and r5.returncode == 0 and r5.stdout.strip() == "",
+              last_out[:160])
+        # 14. idle valve: a build idle over 24h is allowed to stop.
+        idle = mkproj("idle", MIN_DESIGN,
+                      html_file=os.path.join(examples, "slop-sample.html"))
+        hook_run(idle)
+        st = gate_state_of(idle)
+        assert st is not None and st.get("blocks", 0) == 1
+        st["last_stop_at"] = (_dt.now(_tz.utc) - _td(hours=25)).isoformat()
+        with open(os.path.join(idle, ".slopbane", "gate-state.json"), "w") as fh:
+            json.dump(st, fh)
+        r = hook_run(idle)
+        check("hook allows after 24h idle (valve)",
+              r.returncode == 0 and r.stdout.strip() == "", r.stdout[:160])
+        # 15. mode stop records PASS and stops after the full gate.
+        p15 = mkproj("p15", SCAFFOLD_DESIGN,
+                     html_file=os.path.join(examples, "clean-modern.html"))
+        refs = os.path.join(p15, ".slopbane", "refs")
+        os.makedirs(refs, exist_ok=True)
+        ticketing = os.path.join(repo_root, "docs", "showcase", "ticketing.html")
+        r = run([py, "-c",
+                 "import sys; sys.path.insert(0, " + repr(scripts) + "); "
+                 "import ship_gate; print(ship_gate.capture_shot("
+                 + repr(ticketing) + ", "
+                 + repr(os.path.join(refs, "ref1.png")) + "))"])
+        ref_ok = r.returncode == 0 and "(True," in r.stdout
+        run(mode + ["init", p15])
+        r = run_catch(mode + ["stop", p15])
+        sess = session_of(p15)
+        check("mode stop records PASS and stops after the full gate",
+              ref_ok and r is not None and r.returncode == 0
+              and sess.get("status") == "stopped"
+              and sess.get("gate_verdict") == "pass",
+              (r.stdout[:160] if r else "timeout"))
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:

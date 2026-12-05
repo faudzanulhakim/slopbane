@@ -1,1 +1,1 @@
-{"hooks":{"PostToolUse":[{"hooks":[{"command":"python3 \"${CLAUDE_PLUGIN_ROOT}/skills/slopbane/scripts/hook_post_edit.py\"","timeout":30,"type":"command"}],"matcher":"Write|Edit"}]}}
+{"hooks":{"PostToolUse":[{"hooks":[{"command":"python3 \"${CLAUDE_PLUGIN_ROOT}/skills/slopbane/scripts/hook_post_edit.py\"","timeout":30,"type":"command"}],"matcher":"Write|Edit"}],"Stop":[{"hooks":[{"command":"python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/hook_stop_gate.py\"","timeout":120,"type":"command"}],"matcher":"Stop"}]}}
