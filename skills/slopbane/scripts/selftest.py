@@ -56,6 +56,19 @@ def main():
         results.append(ok)
         print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
 
+    # Layout-dependent probes SKIP (never fake-pass, never crash) when
+    # the piece they need is absent from this install: the plugin Stop
+    # hook lives in <repo>/hooks/, which an installed skill copy
+    # (e.g. ~/.agents/skills/) does not have, and the showcase
+    # reference lives in <repo>/docs/, likewise absent. Skips do not
+    # count as checks, so they can never turn a run green by
+    # themselves; the count is printed in the summary line.
+    skipped = []
+
+    def skip(name, reason):
+        skipped.append(name)
+        print(f"SKIP  {name}  ({reason})")
+
     # 1. binary present + version
     if os.path.isfile(binary):
         r = run([binary, "--version"])
@@ -546,9 +559,30 @@ def main():
     # max 5, reason 12+ chars). The one held warning is dial
     # MOTION 1 WARN (declared hover-only, nothing transitions).
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-    hooks_dir = os.path.normpath(os.path.join(scripts, "..", "..", "..", "hooks"))
+
+    def find_hook():
+        # Layout-independent hook lookup: walk up from the skill dir
+        # looking for hooks/hook_stop_gate.py. Repo layout has it at
+        # <repo>/hooks/; an installed skill copy (e.g. ~/.agents/skills/)
+        # has no sibling hooks/ dir, so the hook is absent there and
+        # hook-calling probes SKIP (see hook_missing). Never hardcode
+        # a repo path: this must work on any machine.
+        cur = os.path.normpath(scripts)
+        for _ in range(6):
+            cand = os.path.join(cur, "hooks", "hook_stop_gate.py")
+            if os.path.isfile(cand):
+                return cand
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+        return None
+
+    hook_path = find_hook()
+    hook = [py, hook_path] if hook_path else None
+    hook_missing = ("hook not installed in this layout "
+                    "(no hooks/hook_stop_gate.py above the skill dir)")
     repo_root = os.path.normpath(os.path.join(scripts, "..", "..", ".."))
-    hook = [py, os.path.join(hooks_dir, "hook_stop_gate.py")]
     mode = [py, os.path.join(scripts, "mode.py")]
     MIN_DESIGN = ("# P\n\n## Product direction\n\n- Audience: test\n"
                   "- Primary action: test\n\n## Visual traits\n\n"
@@ -782,54 +816,74 @@ print("rounds OK")
         # 4. hook allows with no build.
         empty = os.path.join(td, "empty")
         os.makedirs(empty, exist_ok=True)
-        r = hook_run(empty, {"cwd": empty})
-        check("hook allows with no build (no DESIGN.md)",
-              r.returncode == 0 and r.stdout.strip() == "", r.stdout[:120])
+        if hook is None:
+            skip("hook allows with no build (no DESIGN.md)", hook_missing)
+        else:
+            r = hook_run(empty, {"cwd": empty})
+            check("hook allows with no build (no DESIGN.md)",
+                  r.returncode == 0 and r.stdout.strip() == "", r.stdout[:120])
         # 5. hook allows on crash.
-        r = hook_run(None, {"cwd": td}, extra=["--skill-dir", "/nonexistent"])
-        check("hook allows on crash (bad skill dir)",
-              r.returncode == 0 and r.stdout.strip() == "",
-              r.stdout[:120] + r.stderr[:120])
+        if hook is None:
+            skip("hook allows on crash (bad skill dir)", hook_missing)
+        else:
+            r = hook_run(None, {"cwd": td}, extra=["--skill-dir", "/nonexistent"])
+            check("hook allows on crash (bad skill dir)",
+                  r.returncode == 0 and r.stdout.strip() == "",
+                  r.stdout[:120] + r.stderr[:120])
         # 6. hook blocks a slop build (round 1).
         slop = mkproj("slop", MIN_DESIGN,
                       html_file=os.path.join(examples, "slop-sample.html"))
-        r = hook_run(slop)
-        block = block_reason(r.stdout)
-        st = gate_state_of(slop)
-        check("hook blocks a slop build (round 1)",
-              r.returncode == 0 and block is not None
-              and "SHIP GATE: FAIL" in block.get("reason", "")
-              and st is not None and st.get("status") == "armed"
-              and st.get("round") == 1 and st.get("blocks", 0) == 1,
-              r.stdout[:160])
+        if hook is None:
+            skip("hook blocks a slop build (round 1)", hook_missing)
+        else:
+            r = hook_run(slop)
+            block = block_reason(r.stdout)
+            st = gate_state_of(slop)
+            check("hook blocks a slop build (round 1)",
+                  r.returncode == 0 and block is not None
+                  and "SHIP GATE: FAIL" in block.get("reason", "")
+                  and st is not None and st.get("status") == "armed"
+                  and st.get("round") == 1 and st.get("blocks", 0) == 1,
+                  r.stdout[:160])
         # 7. hook allows after the fix (round 2, PASS).
-        shutil.copy(os.path.join(examples, "clean-sample.html"),
-                    os.path.join(slop, "index.html"))
-        r = hook_run(slop)
-        st = gate_state_of(slop)
-        check("hook allows after the fix (round 2, PASS)",
-              r.returncode == 0 and r.stdout.strip() == ""
-              and st is not None and st.get("status") == "pass"
-              and st.get("round") == 2, r.stdout[:160])
+        if hook is None:
+            skip("hook allows after the fix (round 2, PASS)", hook_missing)
+        else:
+            shutil.copy(os.path.join(examples, "clean-sample.html"),
+                        os.path.join(slop, "index.html"))
+            r = hook_run(slop)
+            st = gate_state_of(slop)
+            check("hook allows after the fix (round 2, PASS)",
+                  r.returncode == 0 and r.stdout.strip() == ""
+                  and st is not None and st.get("status") == "pass"
+                  and st.get("round") == 2, r.stdout[:160])
         # 8. held warning: MOTION 1 WARN blocks, then a waiver allows.
         # clean-sample has no motion and no other finding, so the
         # held warning is the only block (fail_count 1).
         held = mkproj("held", "# P\n\nDial: MOTION 1\n" + MIN_DESIGN[4:],
                       html_file=os.path.join(examples, "clean-sample.html"))
-        r = hook_run(held)
-        block = block_reason(r.stdout)
-        check("hook holds dial MOTION 1 WARN as FAIL",
-              r.returncode == 0 and block is not None
-              and "SHIP GATE: FAIL 1 " in block.get("reason", "")
-              and "MOTION-1" in block.get("reason", ""), r.stdout[:200])
-        with open(os.path.join(held, ".slopbane", "waivers.json"), "w") as fh:
-            json.dump([{"step": "2c", "finding": "MOTION-1", "target": "index.html",
-                        "reason": "documented exception here"}], fh)
-        r = hook_run(held)
-        st = gate_state_of(held)
-        check("hook allows MOTION 1 WARN once waived",
-              r.returncode == 0 and r.stdout.strip() == ""
-              and st is not None and st.get("status") == "pass", r.stdout[:160])
+        if hook is None:
+            skip("hook holds dial MOTION 1 WARN as FAIL", hook_missing)
+            skip("hook allows MOTION 1 WARN once waived", hook_missing)
+        else:
+            r = hook_run(held)
+            block = block_reason(r.stdout)
+            check("hook holds dial MOTION 1 WARN as FAIL",
+                  r.returncode == 0 and block is not None
+                  and "SHIP GATE: FAIL 1 " in block.get("reason", "")
+                  and "MOTION-1" in block.get("reason", ""), r.stdout[:200])
+            # The hook creates held/.slopbane/ on its run; makedirs
+            # anyway so a hook failure can never crash this probe
+            # with FileNotFoundError (installed-layout crash, 2026-12-05).
+            os.makedirs(os.path.join(held, ".slopbane"), exist_ok=True)
+            with open(os.path.join(held, ".slopbane", "waivers.json"), "w") as fh:
+                json.dump([{"step": "2c", "finding": "MOTION-1", "target": "index.html",
+                            "reason": "documented exception here"}], fh)
+            r = hook_run(held)
+            st = gate_state_of(held)
+            check("hook allows MOTION 1 WARN once waived",
+                  r.returncode == 0 and r.stdout.strip() == ""
+                  and st is not None and st.get("status") == "pass", r.stdout[:160])
         # 9. fast subset only: fast PASS where the full gate cannot
         # (no reference screenshots, so design_gate --strict fails).
         sub = mkproj("sub", SCAFFOLD_DESIGN,
@@ -876,56 +930,73 @@ print("rounds OK")
         # 13. hook round end-to-end: 4 stops without a fix close OPEN.
         op = mkproj("open", MIN_DESIGN,
                     html_file=os.path.join(examples, "slop-sample.html"))
-        opened = False
-        last_out = ""
-        for i in range(4):
-            if i:
-                with open(os.path.join(op, "index.html"), "a") as fh:
-                    fh.write("<!-- edit " + str(i) + " -->\n")
-            r = hook_run(op)
-            last_out = r.stdout
-            if "GATE: OPEN" in r.stdout:
-                opened = True
-                break
-        st = gate_state_of(op)
-        r5 = hook_run(op)
-        check("hook closes the build OPEN after 3 rounds without a fix",
-              opened and st is not None and st.get("status") == "open"
-              and st.get("round", 0) == 4
-              and r5.returncode == 0 and r5.stdout.strip() == "",
-              last_out[:160])
+        if hook is None:
+            skip("hook closes the build OPEN after 3 rounds without a fix",
+                 hook_missing)
+        else:
+            opened = False
+            last_out = ""
+            for i in range(4):
+                if i:
+                    with open(os.path.join(op, "index.html"), "a") as fh:
+                        fh.write("<!-- edit " + str(i) + " -->\n")
+                r = hook_run(op)
+                last_out = r.stdout
+                if "GATE: OPEN" in r.stdout:
+                    opened = True
+                    break
+            st = gate_state_of(op)
+            r5 = hook_run(op)
+            check("hook closes the build OPEN after 3 rounds without a fix",
+                  opened and st is not None and st.get("status") == "open"
+                  and st.get("round", 0) == 4
+                  and r5.returncode == 0 and r5.stdout.strip() == "",
+                  last_out[:160])
         # 14. idle valve: a build idle over 24h is allowed to stop.
         idle = mkproj("idle", MIN_DESIGN,
                       html_file=os.path.join(examples, "slop-sample.html"))
-        hook_run(idle)
-        st = gate_state_of(idle)
-        assert st is not None and st.get("blocks", 0) == 1
-        st["last_stop_at"] = (_dt.now(_tz.utc) - _td(hours=25)).isoformat()
-        with open(os.path.join(idle, ".slopbane", "gate-state.json"), "w") as fh:
-            json.dump(st, fh)
-        r = hook_run(idle)
-        check("hook allows after 24h idle (valve)",
-              r.returncode == 0 and r.stdout.strip() == "", r.stdout[:160])
+        if hook is None:
+            skip("hook allows after 24h idle (valve)", hook_missing)
+        else:
+            hook_run(idle)
+            st = gate_state_of(idle)
+            assert st is not None and st.get("blocks", 0) == 1
+            st["last_stop_at"] = (_dt.now(_tz.utc) - _td(hours=25)).isoformat()
+            # Same makedirs guard as probe 8: the hook creates
+            # idle/.slopbane/, but never crash if it did not.
+            os.makedirs(os.path.join(idle, ".slopbane"), exist_ok=True)
+            with open(os.path.join(idle, ".slopbane", "gate-state.json"), "w") as fh:
+                json.dump(st, fh)
+            r = hook_run(idle)
+            check("hook allows after 24h idle (valve)",
+                  r.returncode == 0 and r.stdout.strip() == "", r.stdout[:160])
         # 15. mode stop records PASS and stops after the full gate.
-        p15 = mkproj("p15", SCAFFOLD_DESIGN,
-                     html_file=os.path.join(examples, "clean-modern.html"))
-        refs = os.path.join(p15, ".slopbane", "refs")
-        os.makedirs(refs, exist_ok=True)
+        # The lead reference lives in <repo>/docs/, so an installed
+        # skill copy has no showcase file and this probe SKIPs there.
         ticketing = os.path.join(repo_root, "docs", "showcase", "ticketing.html")
-        r = run([py, "-c",
-                 "import sys; sys.path.insert(0, " + repr(scripts) + "); "
-                 "import ship_gate; print(ship_gate.capture_shot("
-                 + repr(ticketing) + ", "
-                 + repr(os.path.join(refs, "ref1.png")) + "))"])
-        ref_ok = r.returncode == 0 and "(True," in r.stdout
-        run(mode + ["init", p15])
-        r = run_catch(mode + ["stop", p15])
-        sess = session_of(p15)
-        check("mode stop records PASS and stops after the full gate",
-              ref_ok and r is not None and r.returncode == 0
-              and sess.get("status") == "stopped"
-              and sess.get("gate_verdict") == "pass",
-              (r.stdout[:160] if r else "timeout"))
+        if not os.path.isfile(ticketing):
+            skip("mode stop records PASS and stops after the full gate",
+                 "no showcase reference in this layout "
+                 "(docs/showcase/ticketing.html absent)")
+        else:
+            p15 = mkproj("p15", SCAFFOLD_DESIGN,
+                         html_file=os.path.join(examples, "clean-modern.html"))
+            refs = os.path.join(p15, ".slopbane", "refs")
+            os.makedirs(refs, exist_ok=True)
+            r = run([py, "-c",
+                     "import sys; sys.path.insert(0, " + repr(scripts) + "); "
+                     "import ship_gate; print(ship_gate.capture_shot("
+                     + repr(ticketing) + ", "
+                     + repr(os.path.join(refs, "ref1.png")) + "))"])
+            ref_ok = r.returncode == 0 and "(True," in r.stdout
+            run(mode + ["init", p15])
+            r = run_catch(mode + ["stop", p15])
+            sess = session_of(p15)
+            check("mode stop records PASS and stops after the full gate",
+                  ref_ok and r is not None and r.returncode == 0
+                  and sess.get("status") == "stopped"
+                  and sess.get("gate_verdict") == "pass",
+                  (r.stdout[:160] if r else "timeout"))
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:
@@ -2416,7 +2487,8 @@ print("rounds OK")
                     "transition-all", "otp-boxes"} & ctl_ids),
               ",".join(sorted(ctl_ids)))
 
-    print(f"\n{sum(results)}/{len(results)} checks passed")
+    print(f"\n{sum(results)}/{len(results)} checks passed"
+          + (f", {len(skipped)} skipped" if skipped else ""))
     return 0 if all(results) else 1
 
 
