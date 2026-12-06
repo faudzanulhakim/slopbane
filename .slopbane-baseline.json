@@ -408,6 +408,23 @@
     "skills/slopbane/scripts/slopbane.py|patch-script|1334|s = (s or \"\").lower().replace(\"-\", \" \")",
     "skills/slopbane/scripts/slopbane.py|duplicate-block|1|13 repeated 6-line blocks",
     "skills/slopbane/scripts/slopbane.py|long-file|1|1971 lines",
-    "skills/slopbane/scripts/selftest.py|long-file|1|3167 lines"
+    "skills/slopbane/scripts/selftest.py|long-file|1|3167 lines",
+    "skills/slopbane/SKILL.md|trusted-by|20|- Looseness calibration (2026-12-06): the detector measures, it does not raise bars. Copy rules fire only on visible copy (script/style/svg/template/noscript/co",
+    "skills/slopbane/examples/eyebrow-label.html|eyebrow-chip|2|<html><head><meta property=\"og:image\" content=\"cover.png\"><title>Eyebrow label</title></head>",
+    "skills/slopbane/examples/eyebrow-stat.html|eyebrow-chip|2|<html><head><meta property=\"og:image\" content=\"cover.png\"><title>Eyebrow stat</title></head>",
+    "skills/slopbane/examples/large-clean.html|triad-copy|1|6 adjective triads",
+    "skills/slopbane/examples/large-slop.html|identical-cards|1|class 'card' x150",
+    "skills/slopbane/examples/script-only-copy.html|em-dash|9|hero: \"Revolutionary platform — seamless, cutting edge, effortless.\",",
+    "skills/slopbane/examples/script-only-copy.html|buzzword|9|hero: \"Revolutionary platform — seamless, cutting edge, effortless.\",",
+    "skills/slopbane/examples/script-only-copy.html|buzzword|11|triad: \"powerful, intuitive, and scalable\"",
+    "skills/slopbane/examples/testimonial-quote.html|fake-proof|5|<q>Our platform is enterprise-grade and SOC 2 compliant, with bank-level security.</q>",
+    "skills/slopbane/references/gates.md|buzzword|166|(\"AI Powered Beta\", \"New\", \"Introducing\").",
+    "skills/slopbane/references/gates.md|trusted-by|182|date strings (\"03/28\"). `trusted-by`'s \"backed by\" branch needs a",
+    "skills/slopbane/references/gates.md|placeholder-identity|172|placeholders only, not instructional phrases (\"Start your company\").",
+    "skills/slopbane/scripts-go/main.go|placeholder-identity|1296|var yourCompanyRx = regexp.MustCompile(`(?i)\\bYour Company\\b`)",
+    "skills/slopbane/scripts-go/main.go|placeholder-identity|2328|// M1 placeholder-identity ('Your Company' helper) and trusted-by",
+    "skills/slopbane/scripts-rust/src/main.rs|placeholder-identity|784|R.get_or_init(|| rx(r\"\\bYour Company\\b\"))",
+    "skills/slopbane/scripts-rust/src/main.rs|placeholder-identity|1686|// (line_no, snippet) for a standalone 'Your Company' placeholder.",
+    "skills/slopbane/scripts-rust/src/main.rs|placeholder-identity|2597|// M1 placeholder-identity ('Your Company' helper) and trusted-by"
   ]
 }
