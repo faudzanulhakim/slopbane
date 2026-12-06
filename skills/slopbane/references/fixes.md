@@ -12,15 +12,15 @@ Every finding carries a layer, derived from its severity. The layer never change
 
 - **ai-gradient**: replace the blue-purple gradient with the brand color as a flat surface, or a gradient built from two brand hues with a reason (depth, state, image blend). If the gradient carries no information, delete it.
 - **gradient-text**: set the text in a solid ink color; create emphasis with weight, size or a single accent word in the brand color.
-- **glass-overuse**: keep backdrop blur on at most two surfaces that genuinely float over content (a sticky bar, a modal scrim). Everything else gets a solid surface from the palette.
+- **glass-overuse**: keep backdrop blur on at most two surfaces that genuinely float over content (a sticky bar, a modal scrim). Everything else gets a solid surface from the palette. Density gate (2026-12-06): fires only above 2 blur surfaces AND >=1 per 100 opening tags.
 - **glow-shadow**: replace zero-offset glow with a directional shadow that matches one light source, or a border. Glow is only for an actual light-emitting element.
-- **pill-everything**: give each element the radius its role needs: buttons from the button token, cards from the card token, inputs from the input token. Full pill is for tags and toggles only.
+- **pill-everything**: give each element the radius its role needs: buttons from the button token, cards from the card token, inputs from the input token. Full pill is for tags and toggles only. Density gate (2026-12-06): fires only at >=6 pills AND >=3 per 100 opening tags.
 - **side-tab**: remove the colored stripe. If the row needs state, use a full-surface tint, an icon, or a label.
-- **eyebrow-chip**: delete the pill above the headline or fold its text into the headline. A kicker earns its place only when it carries category information the headline cannot.
-- **numbered-sections**: remove decorative numbers, or make the numbers real (steps the reader must follow in order).
+- **eyebrow-chip**: delete the pill above the headline or fold its text into the headline. A kicker earns its place only when it carries category information the headline cannot. An eyebrow that carries content (numbers, %, units, a statistic) is advisory, not purpose; a generic label ("AI Powered Beta", "New", "Introducing") stays purpose.
+- **numbered-sections**: remove decorative numbers, or make the numbers real (steps the reader must follow in order). Date strings ("03/28") are not section numbering.
 - **hero-metric**: source the number in the file (a comment with the source, or the real data file), replace it with a verifiable fact, or delete the stat block.
 - **identical-cards**: vary the composition: different card sizes, one featured card, a list instead of a grid, or content-shaped layouts per item. If the items are truly peers, differentiate by content weight, not by stamping the same box. Repeated cards that carry distinct content per card (different text, images, or media) are one component rendered with different data, not identical cards, and are not flagged.
-- **nested-cards**: flatten. The inner card becomes a section with spacing and a divider, not another bordered box.
+- **nested-cards**: flatten. The inner card becomes a section with spacing and a divider, not another bordered box. Only real card-in-card component nesting counts (two card-component elements adjacent on one line); BEM sub-elements (`card__text`, `card-header`) and class names that merely contain "card" do not.
 - **sparkle-icon**: replace the generic glyph with an icon that depicts the actual feature, a small diagram, or no icon at all.
 - **emoji-icon**: replace emoji with a real icon from the project icon set, or with text. Emoji in product UI reads as placeholder.
 - **bounce-easing**: use a standard ease-out curve. Bounce is for playful consumer moments only, never for tools.
@@ -34,22 +34,22 @@ Every finding carries a layer, derived from its severity. The layer never change
 - **grid-background**: remove the pattern, or derive it from the product (a real chart grid, a map, a blueprint the product actually uses).
 - **dead-control**: wire the control to its action, or remove it. A link to `#` is a lie in the interface.
 - **clickable-div**: use a `button` for actions and an `a` for navigation. Keyboard and screen reader support come free.
-- **img-no-alt**: write alt text that carries the information of the image, or `alt=""` when purely decorative.
-- **img-no-size**: add width and height or an aspect-ratio so the layout does not shift.
+- **img-no-alt**: write alt text that carries the information of the image, or `alt=""` when purely decorative. Marked decorative images (`aria-hidden="true"`, `role="presentation"`, deliberate empty alt) and images inside a demo/comparison widget (before/after slider) are not flagged; a content image without alt stays hard.
+- **img-no-size**: add width and height or an aspect-ratio so the layout does not shift. Sizing via CSS classes (`h-… w-…`, `aspect-…`) or a demo container counts as sized; decorative images (`alt=""` and/or `aria-hidden`) are not flagged.
 - **outline-none**: restore a visible focus indicator, styled from the palette (a ring token), never removed.
 - **gray-on-color**: put text in the on-color token for that surface, or move the text off the colored surface.
-- **tailwind-defaults**: define the brand palette as tokens (CSS variables or a Tailwind theme extension) and replace stock color utilities with token classes. Grays and blues from the default scale are the single loudest generated-UI fingerprint.
+- **tailwind-defaults**: define the brand palette as tokens (CSS variables or a Tailwind theme extension) and replace stock color utilities with token classes. Grays and blues from the default scale are the single loudest generated-UI fingerprint. The rule fires only when the count is high AND the density is high (>=8 utilities and >=40 per 100 opening tags); a large page reusing its own system sparsely is not flagged.
 - **shadcn-defaults**: restyle the tokens: change the radius scale, the primary hue, the font, and at least the surface colors so the result is not the stock theme. Keeping shadcn components is fine; shipping their default skin is the tell.
-- **lucide-stock**: replace the stock icon parade with icons that depict this product's objects, custom marks, or typographic markers. Four or more of Sparkles/Zap/Shield/Rocket/Star in one surface means the icons are decoration.
+- **lucide-stock**: replace the stock icon parade with icons that depict this product's objects, custom marks, or typographic markers. Four or more of Sparkles/Zap/Shield/Rocket/Star in one surface means the icons are decoration. A name counts only in icon-component context (`<Name`, `NameIcon`, an import, `data-icon`, `<svg>`); the same English word in plain copy is not an icon.
 - **gradient-border**: use a real border in a palette color, or a shadow. The 1px gradient wrapper is a generated-UI signature.
 - **stock-photo**: replace stock-service URLs with product-specific imagery (real screenshots, commissioned photos, generated assets from the confirmed asset plan). Stock URLs also break and leak.
-- **centered-hero**: compose the hero for this product: left-aligned with a real artifact on the right, a full-bleed image with anchored text, a demo embedded in the hero. Centered headline plus two centered buttons is the default every generator emits.
+- **centered-hero**: compose the hero for this product: left-aligned with a real artifact on the right, a full-bleed image with anchored text, a demo embedded in the hero. Centered headline plus two centered buttons is the default every generator emits. The rule checks locality: the centering must be on the `<h1>` itself or an ancestor within 2 levels; the same classes scattered elsewhere in the file do not count.
 - **no-imagery**: give the surface one real visual actor: a product screenshot, a directed photo, a chart, a map, or a drawn diagram in the product's own vocabulary. A headline plus CTAs with zero imagery reads as a wireframe no generator finished.
 - **stock-section-order**: reorder sections by the product's own argument. Features, testimonials, pricing, FAQ in that exact order is the template's table of contents; put the live object or the price table where the template puts testimonials.
 - **radius-sprawl**: collapse to a radius scale of at most 4 steps (e.g. 8/12/16/pill) as tokens; every component picks a step, none invents its own.
 - **shadow-sprawl**: collapse to an elevation scale of at most 3 shadows (resting, raised, overlay) as tokens; hover states reuse the next step up, not a new shadow.
 - **font-size-sprawl**: collapse to a type scale of at most 7 steps with real ratio contrast; sizes that differ by 1px are the same step typed twice.
-- **stock-font-pair**: replace one side of the pairing with a face chosen for this product's world (a schedule face for a schedule, a ledger face for a ledger), and create real scale contrast between display and body type. Swapping one stock grotesque for another is not a fix.
+- **stock-font-pair**: replace one side of the pairing with a face chosen for this product's world (a schedule face for a schedule, a ledger face for a ledger), and create real scale contrast between display and body type. Swapping one stock grotesque for another is not a fix. A name counts only with word boundaries inside font-loading context (`font-family`, `@font-face`, a font link); the same letters inside an ordinary word ("Sorani", "internationally") are not a font.
 - **familiar-palette**: re-derive the palette from objects in the audience world (the bench, the ledger, the label, the board), name each color's job, and keep the accent to one moment per screen. Paper cream + ink + single red and purple-blue gradients are templates now, however disciplined the tokens look.
 - **dark-instrument**: break the cluster, not one leg: give the dark surface its own identity (a signature move, one dominant element, real density contrast) or leave dark entirely; mono becomes one voice in the type system, not the whole system; caps stay on short labels, not every heading; panels gain varied radii and elevation instead of identical hairlines. Removing any two of the five signals clears the finding, but swapping the amber accent for another accent is a retint, not a fix.
 - **gradient-hue-range**: the purple-blue band written in oklch or hsl is the same generated gradient with modern spelling. Rebuild the gradient from two brand hues outside 250-290 degrees, or drop it for a flat surface.
@@ -79,18 +79,18 @@ Every finding carries a layer, derived from its severity. The layer never change
 ## Copy
 
 - **em-dash**: replace with a period, comma, colon or parentheses, whichever the sentence actually needs.
-- **buzzword**: replace each buzzword with the specific claim it was hiding (a number, a mechanism, a named outcome), or delete the word.
-- **generic-cta**: name the action and its object: "Import your ledger", "See the March report". A CTA that fits any product fits no product.
+- **buzzword**: replace each buzzword with the specific claim it was hiding (a number, a mechanism, a named outcome), or delete the word. Dose (2026-12-06): purpose only at >=5 distinct visible forms or density >=10 per 1,000 visible words; below that it is advisory, still recorded. One buzzword on a long page is a note, not a verdict.
+- **generic-cta**: name the action and its object: "Import your ledger", "See the March report". A CTA that fits any product fits no product. Dose (2026-12-06): purpose only at >=2 distinct forms; one form repeated is advisory.
 - **why-us-heading**: "Why choose us" / "Kenapa kami" fits every business on earth. Name the brand and the specific reason: "Kenapa NaikSos" backed by checkable facts (no password, refill guarantee), or drop the section and let the product prove it.
 - **fake-strikethrough**: a crossed-out was-price invents a discount that never existed. Show the computed price only; if there is a real tier or promo, compute it from the price function and label the math ("Hemat 10% untuk 10.000+"), never a decorative strikethrough.
 - **generic-section-heading**: "Our Features", "Frequently Asked Questions", "Fitur Kami" are template furniture. Name the section after what is actually in it: "Katalog layanan", "Cara pesan", "Yang sering ditanyakan soal refill". If the heading fits any product, the section probably does too.
-- **fake-proof**: produce the evidence (certificate, benchmark, source) or remove the claim. Compliance and speed claims without proof are fabrication.
+- **fake-proof**: produce the evidence (certificate, benchmark, source) or remove the claim. Compliance and speed claims without proof are fabrication. A claim inside a fully-attributed quote (named author + role/company in the same card) is the customer's words, not the site's claim, and is not flagged; the same claim in the site's own voice stays hard.
 - **lorem**: write the real copy, or label the stand-in in code and in the report. Lorem in a shipped surface is unfinished work wearing a costume.
 - **aphoristic-cadence**: rewrite as a plain statement of what the thing does. That construction is a cadence, not an argument.
 - **ai-opener**: delete the opener sentence and start with the product's actual fact. The opener exists to fill space before the point.
-- **triad-copy**: keep the one adjective that is true and provable, delete the other two, or replace the triad with a concrete detail.
-- **slop-word**: replace the word with the fact it stands in for (the step count, the figure, the material, the place), or delete it. Literal uses (a climbing harness, bespoke tailoring, an elevated terrace, intricate lace) are excepted by the detector; if it still fires, the use is not the literal one.
-- **stock-phrase**: delete the phrase and write the product's own fact in its place. "Join thousands of happy customers" becomes the real number with its source, or nothing.
+- **triad-copy**: keep the one adjective that is true and provable, delete the other two, or replace the triad with a concrete detail. Only triads whose three items are all adjectives count, and three such triads are needed; a product or navigation list is not a triad.
+- **slop-word**: replace the word with the fact it stands in for (the step count, the figure, the material, the place), or delete it. Literal uses (a climbing harness, bespoke tailoring, an elevated terrace, intricate lace) are excepted by the detector; if it still fires, the use is not the literal one. Dose (2026-12-06): purpose only at >=2 distinct visible forms or density >=3 per 1,000 visible words; below that it is advisory. The finding names the first form in visible copy, never a form that exists only in a script payload.
+- **stock-phrase**: delete the phrase and write the product's own fact in its place. "Join thousands of happy customers" becomes the real number with its source, or nothing. Dose (2026-12-06): purpose only at >=2 distinct patterns or density >=3 per 1,000 visible words; below that it is advisory.
 - **copy-residue**: delete the leftover: fill the template token, fill the [NEED], remove the chatbot greeting. A token on the page is a delivery failure, not a style nit.
 - **copy-brand-word**: rename the brand, or keep the name only when the brief gave it. A brand that holds a listed slop word reads as generated from the first sight.
 
@@ -115,13 +115,13 @@ Every finding carries a layer, derived from its severity. The layer never change
 - **inline-style**: move repeated styles into classes or tokens. Inline objects are for genuinely dynamic values only.
 - **gradient-blob**: delete the blob. If the hero needs atmosphere, use the product's own material (a real screenshot, a drawn artifact, one flat brand surface) at full commitment.
 - **tilted-mockup**: show the product flat and straight-on, cropped like a real screenshot. Perspective is a render, not evidence.
-- **trusted-by**: name real customers with permission and what they bought, or cut the strip. Logos without permission are borrowed credibility.
-- **count-up-stats**: print the number with its source and date. If the number cannot be sourced, it does not ship, animated or not.
+- **trusted-by**: name real customers with permission and what they bought, or cut the strip. Logos without permission are borrowed credibility. The "backed by" branch needs a brand/company/number object ("backed by Google", "backed by 10,000"); "backed by a framework" is not a trust claim.
+- **count-up-stats**: print the number with its source and date. If the number cannot be sourced, it does not ship, animated or not. A bare `data-target=` attribute (scroll-snap, not a count-up) is not flagged; a real count-up needs a numeric target or count-up semantics.
 - **placeholder-avatar**: use real photos with permission, initials from the actual name in the product's own type, or no avatar. Generated faces are fake people.
 - **ai-comment**: delete the narration. If the line needs a comment, state the why in one sentence a teammate would write (constraint, workaround, non-obvious invariant), never the what.
 - **commented-code**: delete it. Version control is the archive; commented code rots and lies about what runs.
 - **emoji-comment**: remove the emoji. A comment earns its place with a reason, not decoration.
-- **placeholder-identity**: replace with the real name, company and domain from PRODUCT.md, or label the data as sample where users can see it. Placeholder people ship nowhere.
+- **placeholder-identity**: replace with the real name, company and domain from PRODUCT.md, or label the data as sample where users can see it. Placeholder people ship nowhere. Instructional phrases ("Start your company", "Enter your company website") are not placeholders; a standalone "Your Company" is.
 - **stock-icon-lib**: draw one icon family for this product (24x24 grid, one stroke weight, objects from the product world, per `references/assets.md`). A library may stay only as an internal-tool exception, subset and restyled, never as the identity.
 - **no-hover-feedback**: give every control a hover, focus-visible and active treatment in the material system's own language (surface shift, shadow press, ring), recorded in DESIGN.md with the tokens. Controls that never answer the pointer read as rigid no matter how good the static screenshot looks.
 - **no-motion**: add transitions from `references/motion-playbooks.md` to the state changes the JS already makes (drawer slide, number tick, panel fade), with the reduced-motion guard. Motion answers what changed and where it came from; if nothing in the product changes state, the finding is a justification candidate, written in the gate report.
@@ -183,7 +183,7 @@ Delete the announcement, keep the point. "Here's the thing: the cache is stale" 
 
 ### binary-contrast
 
-State the second half only. "It isn't the deploy. It's the cache" becomes "The cache is the problem." The negation is manufactured drama.
+State the second half only. "It isn't the deploy. It's the cache" becomes "The cache is the problem." The negation is manufactured drama. Colloquial denial ("not exactly X, but [instruction]") is not the formula; it needs "not X, but Y" with Y a claim.
 
 ### neon-color
 
@@ -283,7 +283,7 @@ Fix the specificity instead: rename, reorder, or scope the rule that loses. Five
 
 ### input-no-label
 
-Give every control a real label: a `<label for>` tied to its id, a wrapping `<label>`, or `aria-label` where a visible label truly cannot exist. Placeholder text disappears on input and was never a label.
+Give every control a real label: a `<label for>` tied to its id, a wrapping `<label>`, or `aria-label` where a visible label truly cannot exist. Placeholder text disappears on input and was never a label. Non-user-facing inputs (`tabindex="-1"`, inside `aria-hidden`, `type="hidden"`) are not flagged.
 
 ### otp-boxes
 
@@ -295,12 +295,12 @@ Add the `prefers-reduced-motion` path: same state changes, no travel. Every keyf
 
 ### pure-black-white
 
-Pick the pair on purpose: an off-black ink on an off-white ground (or the reverse), from the palette tokens. Pure #000 on pure #fff is the unchosen default and glares at reading sizes.
+Pick the pair on purpose: an off-black ink on an off-white ground (or the reverse), from the palette tokens. Pure #000 on pure #fff is the unchosen default and glares at reading sizes. SVG logo fills (`fill="var(--customerLogoColor, #000)"`) are not a chosen surface; a `<style>` block defining the page's own colors is.
 
 ### accent-sprawl
 
-Cut to one accent family plus neutrals, or write the system that assigns each family a job. Four rainbow accents means the eye has nowhere to land and every section shouts in a different color.
+Cut to one accent family plus neutrals, or write the system that assigns each family a job. Four rainbow accents means the eye has nowhere to land and every section shouts in a different color. Density gate (2026-12-06): fires only at >=5 accent families AND >=2 per 100 opening tags.
 
 ### arbitrary-values
 
-Move the repeated values into the token scale (spacing, size, radius) and reference the tokens. Eight or more one-off pixel values in a file is a scale that exists only by accident.
+Move the repeated values into the token scale (spacing, size, radius) and reference the tokens. Eight or more one-off pixel values in a file is a scale that exists only by accident. Density gate (2026-12-06): fires only at >=8 values AND >=5 per 100 opening tags.

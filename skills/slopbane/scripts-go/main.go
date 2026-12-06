@@ -32,6 +32,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 const version = "1.1.1"
@@ -67,29 +68,6 @@ type Rule struct {
 
 func rx(p string) *regexp.Regexp { return regexp.MustCompile("(?i)" + p) }
 
-func imgTagLacksAttr(line string, attrRx *regexp.Regexp) bool {
-	// Mirror Python's <img(?![^>]*\battr\s*=)[^>]*>: fire iff some <img>
-	// tag on the line closes without the attribute inside that tag.
-	// An attribute on another element on the same line does not count.
-	for _, m := range imgRx.FindAllStringIndex(line, -1) {
-		rest := line[m[0]:]
-		end := strings.Index(rest, ">")
-		if end < 0 {
-			return false // unterminated tag: Python needs the closing `>` too
-		}
-		if !attrRx.MatchString(rest[:end]) {
-			return true
-		}
-	}
-	return false
-}
-
-func hasImgNoAttr(line, attr string) bool {
-	// attr is the attribute name; only "alt" is used today.
-	_ = attr
-	return imgTagLacksAttr(line, altRx)
-}
-
 var rules = []*Rule{
 	{"ai-gradient", "ui", "purpose", uiExt, `(linear|radial|conic)-gradient\([^)]*(purple|violet|fuchsia|#8b5cf6|#a855f7|#6366f1|#3b82f6)[^)]*(blue|cyan|pink|#3b82f6|#06b6d4|#ec4899)`, "blue-purple family gradient as primary treatment", nil, nil},
 	{"gradient-text", "ui", "purpose", uiExt, `background-clip\s*:\s*text|bg-clip-text`, "gradient text, emphasis should come from weight or size", nil, nil},
@@ -103,8 +81,8 @@ var rules = []*Rule{
 	{"shadow-sprawl", "ui", "quality", uiExt, "", "many distinct box-shadow values, no elevation scale", nil, nil},
 	{"font-size-sprawl", "ui", "quality", uiExt, "", "many distinct font-size values, no type scale", nil, nil},
 	{"side-tab", "ui", "purpose", uiExt, `border-(left|right)\s*:\s*[2-9]px|border-l-[248]`, "colored side stripe on a card or row", nil, nil},
-	{"eyebrow-chip", "ui", "purpose", uiExt, `(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1`, "pill or kicker parked above the headline", nil, nil},
-	{"numbered-sections", "ui", "advisory", copyExt, `>\s*0[123]\s*/|>\s*0[123]\s*</`, "decorative 01 / 02 / 03 section numbers", nil, nil},
+	{"eyebrow-chip", "ui", "purpose", uiExt, "", "pill or kicker parked above the headline", nil, nil},
+	{"numbered-sections", "ui", "advisory", copyExt, `>\s*0[123]\s*/\s*[^0-9<]|>\s*0[123]\s*</`, "decorative 01 / 02 / 03 section numbers", nil, nil},
 	{"hero-metric", "ui", "advisory", copyExt, `(10K\+|99\.9%|500M\+|120\+|\d+K\+\s*(users|customers))`, "hero metric or stat without a source in the file", nil, nil},
 	{"identical-cards", "ui", "purpose", uiExt, "", "same card class repeated 4+ times with icon, heading, text shape", nil, nil},
 	{"nested-cards", "ui", "purpose", uiExt, "", "card inside a card (same container class nested)", nil, nil},
@@ -131,10 +109,8 @@ var rules = []*Rule{
 	{"grid-background", "ui", "advisory", uiExt, `background-image\s*:[^;]*(linear-gradient\([^)]*1px[^)]*\)\s*,?\s*){2}|bg-grid|dot-grid`, "grid or dot pattern background", nil, nil},
 	{"dead-control", "ui", "hard", uiExt, `href\s*=\s*["']#["']|href\s*=\s*["']javascript:void|onClick\s*=\s*\{\s*\(\s*\)\s*=>\s*\{\s*\}\s*\}|onclick\s*=\s*["']\s*["']`, "link or button that does nothing", nil, nil},
 	{"clickable-div", "ui", "hard", uiExt, `<(div|span)[^>]*onClick`, "clickable div or span instead of a button or link", nil, nil},
-	{"img-no-alt", "a11y", "hard", uiExt, "", "image without alt", nil, func(line string) bool { return hasImgNoAttr(line, "alt") }},
-	{"img-no-size", "ui", "quality", uiExt, "", "image without width, height or aspect ratio", nil, func(line string) bool {
-		return imgTagLacksAttr(line, imgSizeRx)
-	}},
+	{"img-no-alt", "a11y", "hard", uiExt, "", "image without alt", nil, nil},
+	{"img-no-size", "ui", "quality", uiExt, "", "image without width, height or aspect ratio", nil, nil},
 	{"outline-none", "a11y", "hard", uiExt, "", "focus outline removed", nil, func(line string) bool {
 		// Mirror Python's (?!.*focus): "focus" only counts AFTER the
 		// outline declaration on the line.
@@ -166,7 +142,7 @@ var rules = []*Rule{
 	{"why-us-heading", "copy", "advisory", copyExt, `>\s*(Kenapa (kami|memilih|pilih)|Why (choose us|us))\b`, "generic why-us heading, name the brand or the specific reason instead", nil, nil},
 	{"fake-strikethrough", "copy", "quality", copyExt, `(<s>|<del>)[^<]{0,40}(Rp|\$|€)|harga-coret|was-price|old-price`, "strikethrough was-price, discounts must be computed not faked", nil, nil},
 	{"generic-section-heading", "copy", "advisory", copyExt, `<h[23][^>]*>\s*(Our Features|What Our (Clients|Customers) Say|Frequently Asked Questions|Fitur Kami|Pertanyaan yang Sering Diajukan|Layanan Kami)\b`, "stock section heading verbatim, name the section after its actual content", nil, nil},
-	{"fake-proof", "copy", "hard", copyExt, `\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b`, "compliance or performance claim, verify evidence", nil, nil},
+	{"fake-proof", "copy", "hard", copyExt, "", "compliance or performance claim, verify evidence", nil, nil},
 	{"lorem", "copy", "hard", merge(copyExt, codeExt), `lorem ipsum|dolor sit amet`, "lorem ipsum placeholder shipped as content", nil, nil},
 	{"aphoristic-cadence", "copy", "advisory", copyExt, `\b(Not just|More than just|It'?s not about|This is where|Welcome to the future)\b`, "aphoristic AI sentence cadence", nil, nil},
 	{"ai-opener", "copy", "advisory", copyExt, `(In today's fast-paced|Whether you're|Say goodbye to|Unlock the power|Look no further|Welcome to the future of|Everything you need to|Designed with you in mind|Built for (modern )?teams|to the next level)`, "AI sentence opener, interchangeable with any product", nil, nil},
@@ -190,13 +166,13 @@ var rules = []*Rule{
 	{"inline-style", "code", "advisory", map[string]bool{".jsx": true, ".tsx": true, ".js": true, ".ts": true, ".vue": true, ".svelte": true}, "", "inline style objects sprawl, no design system", nil, nil},
 	{"gradient-blob", "ui", "purpose", uiExt, `(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()|filter\s*:\s*blur\((4[0-9]|[5-9][0-9]|[0-9]{3,})px\)`, "blurred gradient blob behind the hero, decoration instead of content", nil, nil},
 	{"tilted-mockup", "ui", "advisory", uiExt, `perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style`, "perspective-tilted product mockup, nobody screenshotted real software that way", nil, nil},
-	{"trusted-by", "copy", "advisory", copyExt, `trusted by|as seen (on|in)|featured in|powered by \d|backed by`, "borrowed-credibility strip, name real customers with permission or cut it", nil, nil},
-	{"count-up-stats", "ui", "advisory", uiExt, `count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)`, "animated count-up stat, motion dressing up an unsourced number", nil, nil},
+	{"trusted-by", "copy", "advisory", copyExt, `trusted by|as seen (on|in)|featured in|powered by \d`, "borrowed-credibility strip, name real customers with permission or cut it", nil, nil},
+	{"count-up-stats", "ui", "advisory", uiExt, `\bcount-?up\b|CountUp|data-count|data-target\s*=\s*["']?\d|counter[-_]?(animate|animation)`, "animated count-up stat, motion dressing up an unsourced number", nil, nil},
 	{"placeholder-avatar", "ui", "advisory", uiExt, `ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar`, "generated placeholder avatar shipped as a real person", nil, nil},
 	{"ai-comment", "code", "advisory", codeExt, `(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures|Initialize the|Set up the|Define the|Create the|Fetch the|Handle the)`, "AI narration comment explaining what the code already says, delete it or state the why", nil, nil},
 	{"commented-code", "code", "advisory", codeExt, `^\s*(//|#)\s*(const|let|var|function|return|import|export|if\s*\(|for\s*\(|while\s*\(|class\s+\w+|def\s+\w+)`, "commented-out code left in the file, version control remembers it", nil, nil},
 	{"emoji-comment", "code", "advisory", codeExt, `(//|#|/\*).{0,40}[🌀-🫿☀-➿]`, "emoji in a code comment, decoration where a reason belongs", nil, nil},
-	{"placeholder-identity", "copy", "purpose", merge(copyExt, codeExt), `John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|Your Company|your_api_key|your-api-key|YOUR_API_KEY|api_key_here`, "placeholder identity shipped as a real person or company", nil, nil},
+	{"placeholder-identity", "copy", "purpose", merge(copyExt, codeExt), `John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|your_api_key|your-api-key|YOUR_API_KEY|api_key_here`, "placeholder identity shipped as a real person or company", nil, nil},
 	{"stock-icon-lib", "ui", "advisory", uiExt, `heroicons|@heroicons|material-icons|MaterialIcons|font-?awesome|@fortawesome|react-icons/(fa|md|hi|io)|feather-icons|@mui/icons-material`, "stock icon library as the visual identity, draw one family for this product", nil, nil},
 	{"scaffold-title", "ui", "hard", uiExt, `<title>\s*(Vite \+ React|Create Next App|My App|React App|Vite App|Document|Untitled)\s*</title>|Web site created using create-react-app|Generated by create next app`, "scaffold default title or meta shipped unchanged, the first thing a source view shows", nil, nil},
 	{"scaffold-favicon", "ui", "advisory", uiExt, `rel="icon"[^>]*href="[^"]*(vite|react|next)\.svg"|href="[^"]*(vite|react|next)\.svg"[^>]*rel="icon"`, "framework default favicon, ship the product's own mark", nil, nil},
@@ -207,7 +183,7 @@ var rules = []*Rule{
 	{"serif-accent-word", "ui", "advisory", uiExt, `italic[^"]{0,40}font-serif|font-serif[^"]{0,40}italic|Instrument Serif[^<]{0,80}italic`, "one italic serif accent word in a sans page, the current generated hero move", nil, nil},
 	{"gradient-avatar", "ui", "advisory", uiExt, `(avatar|initials)[^>]{0,100}bg-gradient|bg-gradient[^>]{0,100}(avatar|initials)`, "gradient-letter testimonial avatar, invented people with generated faces", nil, nil},
 	{"throat-clearing", "copy", "purpose", copyExt, `Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about`, "throat-clearing opener announcing the point instead of making it, cut to the point", nil, nil},
-	{"binary-contrast", "copy", "advisory", copyExt, `isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s `, "binary contrast formula (not X, it's Y), state Y directly", nil, nil},
+	{"binary-contrast", "copy", "advisory", copyExt, `isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?(just )?(a|an|the|it'?s|its|this|that|these|those|your|our|my|his|her|their|one|some|any|no|each|every|all|both|either|neither|more|most|less|few|many|much) [A-Za-z]|not (just )?[A-Za-z][^.,;]{1,40},? but also [A-Za-z]|not only [A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s `, "binary contrast formula (not X, it's Y), state Y directly", nil, nil},
 	{"neon-color", "ui", "purpose", uiExt, `#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda|22d3ee|a3e635|4ade80|34d399|e879f9|f472b6|c084fc|a78bfa|facc15)\b`, "neon color, the fastest visual tell of generated UI; saturation is not identity", nil, nil},
 	{"emoji-bullet", "copy", "advisory", copyExt, `(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)`, "emoji used as a list bullet, decoration where structure belongs", nil, nil},
 	{"arrow-link", "copy", "advisory", copyExt, `>[^<]{2,40}\s*(→|➜|⟶)\s*</a>`, "arrow parked after link text, the generated link costume; the words should carry it", nil, nil},
@@ -358,7 +334,6 @@ var prefilterByID = map[string][]string{
 	"gradient-text":      {"background-clip", "bg-clip"},
 	"glow-shadow":        {"box-shadow", "shadow-["},
 	"side-tab":           {"border-"},
-	"eyebrow-chip":       {"eyebrow", "kicker", "rounded-full"},
 	"numbered-sections":  {"0"},
 	"hero-metric":        {"+", "%"},
 	"sparkle-icon":       {"sparkles", "wand", "magic", "bot", "cpu", "zap", "star", "diamond", "rocket", "orb"},
@@ -373,8 +348,6 @@ var prefilterByID = map[string][]string{
 	"grid-background":    {"background-image", "bg-grid", "dot-grid"},
 	"dead-control":       {"href", "onclick"},
 	"clickable-div":      {"onclick"},
-	"img-no-alt":         {"<img"},
-	"img-no-size":        {"<img"},
 	"outline-none":       {"outline"},
 	"gray-on-color":      {"text-"},
 	"em-dash":            {"—"},
@@ -385,7 +358,6 @@ var prefilterByID = map[string][]string{
 	"why-us-heading":     {"kenapa", "why choose", "why us"},
 	"fake-strikethrough": {"<s>", "<del>", "harga-coret", "was-price", "old-price"},
 	"generic-section-heading": {"our features", "what our", "frequently asked", "fitur kami", "pertanyaan yang sering", "layanan kami"},
-	"fake-proof":         {"soc 2", "iso 27001", "hipaa", "gdpr", "enterprise-grade", "bank-level", "faster"},
 	"lorem":              {"lorem", "dolor"},
 	"aphoristic-cadence": {"not just", "more than just", "not about", "this is where", "welcome to the future"},
 	"banner-comment":     {"===", "---", "###", "/***"},
@@ -399,8 +371,8 @@ var prefilterByID = map[string][]string{
 	"patch-script":       {".replace("},
 	"gradient-blob":      {"blur"},
 	"tilted-mockup":      {"perspective", "rotate", "skew", "transform-style"},
-	"trusted-by":         {"trusted by", "as seen", "featured in", "powered by", "backed by"},
-	"count-up-stats":     {"count", "counter"},
+	"trusted-by":         {"trusted by", "as seen", "featured in", "powered by"},
+	"count-up-stats":     {"count", "counter", "data-target"},
 	"placeholder-avatar": {"avatar", "pravatar", "dicebear", "robohash"},
 	"ai-comment":         {"this function", "this component", "this method", "this class", "this hook", "this file", "the function", "the component", "helper", "here we", "first, we", "finally,", "note: this", "ensure that", "this will", "this allows", "this ensures", "initialize the", "set up the", "define the", "create the", "fetch the", "handle the"},
 	"buzzword-comment":   {"leverage", "robust", "seamless", "utilize", "delve", "streamline", "cutting-edge", "state-of-the-art"},
@@ -408,7 +380,7 @@ var prefilterByID = map[string][]string{
 	"stub-implementation": {"todo", "notimplementederror", "pass"},
 	"commented-code":     {"//", "#"},
 	"emoji-comment":      {"//", "#", "/*"},
-	"placeholder-identity": {"john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your company", "your_api_key", "your-api-key", "api_key_here"},
+	"placeholder-identity": {"john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your_api_key", "your-api-key", "api_key_here"},
 	"stock-icon-lib":     {"heroicon", "material-icon", "materialicon", "fontawesome", "font-awesome", "fortawesome", "react-icons", "feather-icons", "mui/icons"},
 	"scaffold-title":     {"<title>", "create-react-app", "create next app"},
 	"scaffold-favicon":   {"vite.svg", "react.svg", "next.svg"},
@@ -510,10 +482,6 @@ var (
 	cardAttrRx = regexp.MustCompile(`(?i)(?:src|srcset|alt|aria-label)\s*=\s*["']([^"']*)["']`)
 	cardTagRx  = regexp.MustCompile(`^</?([A-Za-z][A-Za-z0-9-]*)`)
 	voidTags   = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true, "input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true}
-	nestedRx  = regexp.MustCompile(`(?i)<\w+[^>]*card[^>]*>\s*<\w+[^>]*card`)
-	// Case-sensitive, like Python's re.search(r"(card[^\n]{0,200}){2,}", text):
-	// two "card" hits on one line. Deliberately no (?i) here.
-	nestedPairRx = regexp.MustCompile(`(card[^\n]{0,200}){2,}`)
 	fadeRx    = regexp.MustCompile(`(?i)fade[-_ ]?up|FadeUp|data-aos`)
 	interactiveRx = regexp.MustCompile(`<button|<a\s|onclick|addEventListener|@click|onClick`)
 	jsInteractiveRx = regexp.MustCompile(`addEventListener|onclick|@click|onClick`)
@@ -528,14 +496,19 @@ var (
 	wordRx    = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]*\b`)
 	wsRx      = regexp.MustCompile(`\s+`)
 	altRx     = regexp.MustCompile(`(?i)\balt\s*=`)
-	imgRx     = regexp.MustCompile(`(?i)<img`)
-	imgSizeRx = regexp.MustCompile(`(?i)(width|height|aspect-ratio)`)
+	imgTagFullRx = regexp.MustCompile(`(?i)<img\b[^>]*>`)
+	rolePresentationRx = regexp.MustCompile(`(?i)role\s*=\s*["']presentation["']`)
+	imgSizeAttrRx = regexp.MustCompile(`(?i)\b(width|height|aspect-ratio)\s*=`)
+	imgSizeClassRx = regexp.MustCompile(`^(h|w|min-h|min-w|max-h|max-w|size|aspect)-`)
+	imgStyleSizeRx = regexp.MustCompile(`(?i)style\s*=\s*["'][^"']*(width|height)\s*:`)
+	emptyAltRx = regexp.MustCompile(`(?i)\balt\s*=\s*["']\s*["']`)
+	fillAttrRx = regexp.MustCompile(`(?i)fill\s*=\s*["'][^"']*$`)
+	tabindexMinusOneRx = regexp.MustCompile(`(?i)tabindex\s*=\s*["']-1["']`)
 	outlineRx = regexp.MustCompile(`(?i)outline\s*:\s*(none|0)\b`)
 	fontRx    = regexp.MustCompile(`(?i)font-family\s*:[^;]*(Inter|Geist|Space Grotesk)\b`)
 	twColorRx = regexp.MustCompile(`\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b`)
-	lucideRx  = regexp.MustCompile(`\b(Sparkles|Zap|Shield|Rocket|Star|Check|ArrowRight|Play|Heart|Globe|Lock|Users|BarChart3?|Settings|Search|Menu|ChevronRight|Clock|Award|Target|TrendingUp|Layers|Database|Cloud|Bell|Calendar|Mail|Phone|MapPin|CreditCard|ShoppingCart|Truck|RefreshCw|Headphones|ThumbsUp|BadgeCheck|Wand2|Bot|Cpu)\b`)
 	tagRx     = regexp.MustCompile(`</?([a-zA-Z][a-zA-Z0-9-]*)`)
-	triadRx   = regexp.MustCompile(`\b\w+,\s+\w+,\s+and\s+\w+\b`)
+	triadRx   = regexp.MustCompile(`\b([A-Za-z][\w-]*),\s+([A-Za-z][\w-]*),\s+and\s+([A-Za-z][\w-]*)\b`)
 	saasGradPurpleRx = regexp.MustCompile(`gradient[^;{}]*(#6366f1|#8b5cf6|#7c3aed)`)
 	saasGradBlueRx   = regexp.MustCompile(`gradient[^;{}]*(#3b82f6|#2563eb|#06b6d4)`)
 	darkMonoRx       = regexp.MustCompile(`ibm plex mono|jetbrains mono|font-mono|monospace`)
@@ -954,15 +927,17 @@ func slopIsLiteral(form, after, before, kind string) bool {
 	return false
 }
 
-func slopWordHits(text string, lines []string) []brandHit {
+func slopWordHits(text string, lines []string, spans []textSpan) ([]brandHit, map[string]bool, int) {
 	kind := pageKind(text)
 	brands := brandsOf(text, pageTitle(text))
-	spans := brandSpans(text, brands)
+	spansBrand := brandSpans(text, brands)
 	var flat [][2]int
-	for _, occ := range spans {
+	for _, occ := range spansBrand {
 		flat = append(flat, occ...)
 	}
 	hits := map[int]string{}
+	forms := map[string]bool{}
+	occ := 0
 	for _, form := range slop45 {
 		words := strings.Fields(form)
 		parts := make([]string, len(words))
@@ -973,6 +948,9 @@ func slopWordHits(text string, lines []string) []brandHit {
 		rx := regexp.MustCompile(pat)
 		for _, m := range rx.FindAllStringIndex(text, -1) {
 			start, end := m[0], m[1]
+			if len(spans) > 0 && insideSpans(spans, start) {
+				continue
+			}
 			inside := false
 			for _, s := range flat {
 				if s[0] <= start && start < s[1] {
@@ -988,6 +966,8 @@ func slopWordHits(text string, lines []string) []brandHit {
 			if slopIsLiteral(form, after, before, kind) {
 				continue
 			}
+			forms[normalizeForm(form)] = true
+			occ++
 			lineNo := strings.Count(text[:start], "\n") + 1
 			if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
 				hits[lineNo] = lines[lineNo-1]
@@ -1004,7 +984,7 @@ func slopWordHits(text string, lines []string) []brandHit {
 	for _, ln := range lines_sorted {
 		out = append(out, brandHit{ln, hits[ln]})
 	}
-	return out
+	return out, forms, occ
 }
 
 type brandHit struct {
@@ -1037,6 +1017,648 @@ func brandWordHits(text string) []brandHit {
 	return hits
 }
 
+// ---------------------------------------------------------------------------
+// Looseness calibration (2026-12-06) -- M1-M6 for large production pages.
+// Bars are calibrated from measured gaps on the frozen corpus; the gate
+// bars 10/25/40 are unchanged. Every helper is ported identically from
+// the Python detector (same algorithm spec, same constants).
+// ---------------------------------------------------------------------------
+
+// textSpan is a (start, end) byte span in the scanned text.
+type textSpan struct{ start, end int }
+
+var excludedTags = map[string]bool{"script": true, "style": true, "svg": true, "template": true, "noscript": true, "code": true, "pre": true}
+var markupExt = map[string]bool{".html": true, ".htm": true, ".jsx": true, ".tsx": true, ".vue": true, ".svelte": true, ".md": true}
+
+var tagScanRx = regexp.MustCompile(`</?([A-Za-z][A-Za-z0-9-]*)[^>]*>`)
+
+func selfClosing(whole string) bool {
+	return strings.HasSuffix(strings.TrimRightFunc(whole, unicode.IsSpace), "/>")
+}
+
+func mergeSpans(spans []textSpan) []textSpan {
+	sort.Slice(spans, func(i, j int) bool { return spans[i].start < spans[j].start })
+	var merged []textSpan
+	for _, s := range spans {
+		if len(merged) > 0 && s.start <= merged[len(merged)-1].end {
+			if s.end > merged[len(merged)-1].end {
+				merged[len(merged)-1].end = s.end
+			}
+		} else {
+			merged = append(merged, s)
+		}
+	}
+	return merged
+}
+
+func excludedSpans(text string, tags map[string]bool) []textSpan {
+	// (start, end) spans whose content is not visible copy: script, style,
+	// svg, template, noscript, code, pre. Stack scanner; unclosed tags run
+	// to EOF; overlapping spans are merged. A match counts as visible iff
+	// its START lies outside all spans (M2). Pass tags={"svg"} for the
+	// svg-only spans pure-black-white needs (M1): a <style> block defining
+	// the page's own colors IS content-surface context, only svg logo
+	// fills are not. A nil tags map means the full excluded set.
+	if tags == nil {
+		tags = excludedTags
+	}
+	var spans []textSpan
+	type open struct {
+		start int
+		tag   string
+	}
+	var stack []open
+	for _, m := range tagScanRx.FindAllStringSubmatchIndex(text, -1) {
+		tag := strings.ToLower(text[m[2]:m[3]])
+		whole := text[m[0]:m[1]]
+		if strings.HasPrefix(whole, "</") {
+			for j := len(stack) - 1; j >= 0; j-- {
+				if stack[j].tag == tag {
+					spans = append(spans, textSpan{stack[j].start, m[1]})
+					stack = stack[:j]
+					break
+				}
+			}
+		} else if tags[tag] && !selfClosing(whole) {
+			stack = append(stack, open{m[0], tag})
+		}
+	}
+	for _, st := range stack {
+		spans = append(spans, textSpan{st.start, len(text)})
+	}
+	return mergeSpans(spans)
+}
+
+var ariaHiddenRx = regexp.MustCompile(`(?i)aria-hidden\s*=\s*["']true["']`)
+
+func hiddenSpans(text string) []textSpan {
+	var spans []textSpan
+	type open struct {
+		start int
+		tag   string
+		hid   bool
+	}
+	var stack []open
+	for _, m := range tagScanRx.FindAllStringSubmatchIndex(text, -1) {
+		tag := strings.ToLower(text[m[2]:m[3]])
+		whole := text[m[0]:m[1]]
+		if strings.HasPrefix(whole, "</") {
+			for j := len(stack) - 1; j >= 0; j-- {
+				if stack[j].tag == tag {
+					if stack[j].hid {
+						spans = append(spans, textSpan{stack[j].start, m[1]})
+					}
+					stack = stack[:j]
+					break
+				}
+			}
+		} else if !voidTags[tag] && !selfClosing(whole) {
+			stack = append(stack, open{m[0], tag, ariaHiddenRx.MatchString(whole)})
+		}
+	}
+	for _, st := range stack {
+		if st.hid {
+			spans = append(spans, textSpan{st.start, len(text)})
+		}
+	}
+	return mergeSpans(spans)
+}
+
+func insideSpans(spans []textSpan, pos int) bool {
+	i := sort.Search(len(spans), func(i int) bool { return spans[i].start > pos }) - 1
+	return i >= 0 && spans[i].start <= pos && pos < spans[i].end
+}
+
+var entityStripRx = regexp.MustCompile(`&(?:#\d+|#x[0-9A-Fa-f]+|\w+);`)
+
+func visibleWords(text string, spans []textSpan) int {
+	var b strings.Builder
+	prev := 0
+	for _, s := range spans {
+		b.WriteString(text[prev:s.start])
+		prev = s.end
+	}
+	b.WriteString(text[prev:])
+	vis := stripTagRx.ReplaceAllString(b.String(), " ")
+	vis = entityStripRx.ReplaceAllString(vis, " ")
+	n := 0
+	for _, w := range strings.Fields(vis) {
+		if strings.ContainsAny(w, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+			n++
+		}
+	}
+	return n
+}
+
+var openTagRx = regexp.MustCompile(`<[A-Za-z][A-Za-z0-9-]*`)
+
+func tagCount(text string) int {
+	return len(openTagRx.FindAllString(text, -1))
+}
+
+func countOutside(rx *regexp.Regexp, text string, spans []textSpan) int {
+	n := 0
+	for _, m := range rx.FindAllStringIndex(text, -1) {
+		if !insideSpans(spans, m[0]) {
+			n++
+		}
+	}
+	return n
+}
+
+func setOutside(rx *regexp.Regexp, text string, spans []textSpan) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range rx.FindAllStringSubmatchIndex(text, -1) {
+		if !insideSpans(spans, m[0]) {
+			out[text[m[2]:m[3]]] = true
+		}
+	}
+	return out
+}
+
+type elementSpan struct {
+	start, end int
+	tag        string
+	whole      string
+}
+
+func elementSpans(text string) []elementSpan {
+	var elems []elementSpan
+	type open struct {
+		start int
+		tag   string
+		whole string
+	}
+	var stack []open
+	for _, m := range tagScanRx.FindAllStringSubmatchIndex(text, -1) {
+		tag := strings.ToLower(text[m[2]:m[3]])
+		whole := text[m[0]:m[1]]
+		if strings.HasPrefix(whole, "</") {
+			for j := len(stack) - 1; j >= 0; j-- {
+				if stack[j].tag == tag {
+					elems = append(elems, elementSpan{stack[j].start, m[1], tag, stack[j].whole})
+					stack = stack[:j]
+					break
+				}
+			}
+		} else if !voidTags[tag] && !selfClosing(whole) {
+			stack = append(stack, open{m[0], tag, whole})
+		}
+	}
+	for _, st := range stack {
+		elems = append(elems, elementSpan{st.start, len(text), st.tag, st.whole})
+	}
+	return elems
+}
+
+var centerSigRx = regexp.MustCompile(`(?i)text-center|justify-center|mx-auto|text-align\s*:\s*center`)
+var h1OpenRx = regexp.MustCompile(`(?i)<h1\b[^>]*>`)
+
+const centeredHeroDepth = 2
+
+func h1CenteringDistances(text string) [][2]int {
+	elems := elementSpans(text)
+	var out [][2]int
+	for _, m := range h1OpenRx.FindAllStringIndex(text, -1) {
+		h1Start := m[0]
+		if centerSigRx.MatchString(text[m[0]:m[1]]) {
+			out = append(out, [2]int{h1Start, 0})
+			continue
+		}
+		var ancs []elementSpan
+		for _, e := range elems {
+			if e.start < h1Start && h1Start < e.end {
+				ancs = append(ancs, e)
+			}
+		}
+		sort.Slice(ancs, func(i, j int) bool { return ancs[i].start > ancs[j].start })
+		dist := -1
+		for k, e := range ancs {
+			if centerSigRx.MatchString(e.whole) {
+				dist = k + 1
+				break
+			}
+		}
+		out = append(out, [2]int{h1Start, dist})
+	}
+	return out
+}
+
+var cardTokenRx = regexp.MustCompile(`(?i)(^|\s)([\w-]*-)?card(--[\w-]+)?(\s|$)`)
+var cardClassRx = regexp.MustCompile(`(?i)class\s*=\s*["']([^"']*)["']`)
+var cardTagOpenRx = regexp.MustCompile(`<([A-Za-z][A-Za-z0-9-]*)[^>]*>`)
+
+type cardElem struct {
+	start, end, line int
+}
+
+func cardComponentElements(text string) []cardElem {
+	var out []cardElem
+	for _, m := range cardTagOpenRx.FindAllStringSubmatchIndex(text, -1) {
+		cm := cardClassRx.FindStringSubmatch(text[m[0]:m[1]])
+		if cm == nil {
+			continue
+		}
+		if cardTokenRx.MatchString(" " + cm[1] + " ") {
+			out = append(out, cardElem{m[0], m[1], strings.Count(text[:m[0]], "\n") + 1})
+		}
+	}
+	return out
+}
+
+func nestedCardPairs(text string) int {
+	elems := cardComponentElements(text)
+	pairs := 0
+	for i := 0; i+1 < len(elems); i++ {
+		a, b := elems[i], elems[i+1]
+		if a.line == b.line && strings.TrimSpace(text[a.end:b.start]) == "" {
+			pairs++
+		}
+	}
+	return pairs
+}
+
+func sortedHits(hits map[int]string) []brandHit {
+	var lns []int
+	for ln := range hits {
+		lns = append(lns, ln)
+	}
+	sort.Ints(lns)
+	out := make([]brandHit, 0, len(lns))
+	for _, ln := range lns {
+		out = append(out, brandHit{ln, hits[ln]})
+	}
+	return out
+}
+
+var instructionalVerbs = map[string]bool{"start": true, "enter": true, "add": true, "type": true, "provide": true, "create": true, "set": true, "choose": true, "select": true, "input": true, "write": true, "use": true}
+var alphaWordRx = regexp.MustCompile(`[A-Za-z]+`)
+var yourCompanyRx = regexp.MustCompile(`(?i)\bYour Company\b`)
+
+func yourCompanyHits(text string, lines []string, spans []textSpan) []brandHit {
+	hits := map[int]string{}
+	for _, m := range yourCompanyRx.FindAllStringIndex(text, -1) {
+		if len(spans) > 0 && insideSpans(spans, m[0]) {
+			continue
+		}
+		bw := alphaWordRx.FindAllString(charsBefore(text, m[0], 30), -1)
+		if len(bw) > 0 && instructionalVerbs[strings.ToLower(bw[len(bw)-1])] {
+			continue
+		}
+		aw := alphaWordRx.FindAllString(charsAfter(text, m[1], 30), -1)
+		if len(aw) > 0 && strings.ToLower(aw[0]) == "website" {
+			continue
+		}
+		lineNo := strings.Count(text[:m[0]], "\n") + 1
+		if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
+			hits[lineNo] = lines[lineNo-1]
+		}
+	}
+	return sortedHits(hits)
+}
+
+var backedByRx = regexp.MustCompile(`(?i)\bbacked by\s+`)
+var backedByWordRx = regexp.MustCompile(`^([A-Za-z0-9][\w.,]*)`)
+
+func backedByHits(text string, lines []string, spans []textSpan) []brandHit {
+	hits := map[int]string{}
+	for _, m := range backedByRx.FindAllStringIndex(text, -1) {
+		if len(spans) > 0 && insideSpans(spans, m[0]) {
+			continue
+		}
+		wm := backedByWordRx.FindStringSubmatch(charsAfter(text, m[1], 40))
+		if wm == nil {
+			continue
+		}
+		r := []rune(wm[1])
+		if len(r) == 0 {
+			continue
+		}
+		if unicode.IsUpper(r[0]) || unicode.IsDigit(r[0]) {
+			lineNo := strings.Count(text[:m[0]], "\n") + 1
+			if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
+				hits[lineNo] = lines[lineNo-1]
+			}
+		}
+	}
+	return sortedHits(hits)
+}
+
+var fakeProofRx = regexp.MustCompile(`(?i)\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b`)
+var attributionRx = regexp.MustCompile(`[A-Z][a-z]+ [A-Z][a-z]+,\s*[A-Z]`)
+
+func quoteSpans(text string) []textSpan {
+	var spans []textSpan
+	for _, tag := range []string{"q", "blockquote"} {
+		rx := regexp.MustCompile(`(?i)</?` + tag + `\b[^>]*>`)
+		var stack []int
+		for _, m := range rx.FindAllStringIndex(text, -1) {
+			if strings.HasPrefix(text[m[0]:m[1]], "</") {
+				if len(stack) > 0 {
+					st := stack[len(stack)-1]
+					stack = stack[:len(stack)-1]
+					spans = append(spans, textSpan{st, m[1]})
+				}
+			} else {
+				stack = append(stack, m[0])
+			}
+		}
+		for _, st := range stack {
+			spans = append(spans, textSpan{st, len(text)})
+		}
+	}
+	return mergeSpans(spans)
+}
+
+func fakeProofHits(text string, lines []string, spans []textSpan) []brandHit {
+	quotes := quoteSpans(text)
+	hits := map[int]string{}
+	for _, m := range fakeProofRx.FindAllStringIndex(text, -1) {
+		if len(spans) > 0 && insideSpans(spans, m[0]) {
+			continue
+		}
+		skip := false
+		for _, q := range quotes {
+			if q.start <= m[0] && m[0] < q.end {
+				end := q.end + 1500
+				if end > len(text) {
+					end = len(text)
+				}
+				tail := stripTagRx.ReplaceAllString(text[q.start:end], " ")
+				if attributionRx.MatchString(tail) {
+					skip = true
+				}
+				break
+			}
+		}
+		if skip {
+			continue
+		}
+		lineNo := strings.Count(text[:m[0]], "\n") + 1
+		if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
+			hits[lineNo] = lines[lineNo-1]
+		}
+	}
+	return sortedHits(hits)
+}
+
+var eyebrowOpenRx = regexp.MustCompile(`(?i)<([A-Za-z][A-Za-z0-9-]*)[^>]*class\s*=\s*["'][^"']*(eyebrow|kicker)[^"']*["'][^>]*>`)
+var statWordRx = regexp.MustCompile(`(?i)\b(gdp|revenue|growth|percent|percentage|users|customers|transactions|volume|businesses|countries|payments|uptime|downloads)\b`)
+var eyebrowContentRx = regexp.MustCompile(`\d|%|\$`)
+var eyebrowClassRx = regexp.MustCompile(`(?i)class\s*=\s*["'][^"']*(value|metric|number|stat)`)
+var eyebrowLegacyRx = regexp.MustCompile(`(?i)rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1`)
+
+type eyebrowHit struct {
+	line    int
+	snippet string
+	content bool
+}
+
+func eyebrowHits(text string, lines []string, spans []textSpan) []eyebrowHit {
+	hits := map[int]eyebrowHit{}
+	pos := 0
+	for {
+		loc := eyebrowOpenRx.FindStringSubmatchIndex(text[pos:])
+		if loc == nil {
+			break
+		}
+		openStart := pos + loc[0]
+		openEnd := pos + loc[1]
+		tag := strings.ToLower(text[pos+loc[2] : pos+loc[3]])
+		closeRx := regexp.MustCompile(`(?i)</` + tag + `\b[^>]*>`)
+		cloc := closeRx.FindStringIndex(text[openEnd:])
+		if cloc == nil {
+			pos = openEnd
+			continue
+		}
+		closeEnd := openEnd + cloc[1]
+		inner := text[openEnd : openEnd+cloc[0]]
+		if len(spans) == 0 || !insideSpans(spans, openStart) {
+			innerText := squashStr(decodeEntities(stripTagRx.ReplaceAllString(inner, " ")))
+			content := eyebrowContentRx.MatchString(innerText)
+			if !content && statWordRx.MatchString(innerText) {
+				content = true
+			}
+			if !content && eyebrowClassRx.MatchString(inner) {
+				content = true
+			}
+			lineNo := strings.Count(text[:openStart], "\n") + 1
+			if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
+				hits[lineNo] = eyebrowHit{lineNo, lines[lineNo-1], content}
+			}
+		}
+		pos = closeEnd
+	}
+	for _, m := range eyebrowLegacyRx.FindAllStringIndex(text, -1) {
+		if len(spans) > 0 && insideSpans(spans, m[0]) {
+			continue
+		}
+		lineNo := strings.Count(text[:m[0]], "\n") + 1
+		if _, ok := hits[lineNo]; !ok && lineNo >= 1 && lineNo <= len(lines) {
+			hits[lineNo] = eyebrowHit{lineNo, lines[lineNo-1], false}
+		}
+	}
+	var lns []int
+	for ln := range hits {
+		lns = append(lns, ln)
+	}
+	sort.Ints(lns)
+	out := make([]eyebrowHit, 0, len(lns))
+	for _, ln := range lns {
+		out = append(out, hits[ln])
+	}
+	return out
+}
+
+var fontFamilyRx = regexp.MustCompile(`(?i)font-family\s*:\s*([^;}{]+)`)
+var fontFaceRx = regexp.MustCompile(`(?is)@font-face\s*\{[^}]*\}`)
+var fontLinkRx = regexp.MustCompile(`(?i)<link\b[^>]*>`)
+
+func fontContexts(text string) []string {
+	var ctx []string
+	for _, m := range fontFamilyRx.FindAllStringSubmatch(text, -1) {
+		ctx = append(ctx, m[1])
+	}
+	for _, m := range fontFaceRx.FindAllString(text, -1) {
+		ctx = append(ctx, m)
+	}
+	for _, m := range fontLinkRx.FindAllString(text, -1) {
+		if strings.Contains(strings.ToLower(m), "font") {
+			ctx = append(ctx, strings.ReplaceAll(strings.ReplaceAll(m, "+", " "), "%20", " "))
+		}
+	}
+	return ctx
+}
+
+var stockFontPairs = [][2]string{
+	{"ibm plex sans", "ibm plex mono"},
+	{"archivo", "ibm plex mono"}, {"space grotesk", "inter"},
+	{"poppins", "inter"}, {"plus jakarta sans", "inter"},
+	{"playfair display", "inter"}, {"montserrat", "open sans"},
+	{"sora", "inter"}, {"manrope", "inter"},
+}
+
+func fontPairHits(text string) [][2]string {
+	ctx := strings.ToLower(strings.Join(fontContexts(text), " "))
+	var out [][2]string
+	for _, pr := range stockFontPairs {
+		faRx := regexp.MustCompile(`\b` + regexp.QuoteMeta(pr[0]) + `\b`)
+		fbRx := regexp.MustCompile(`\b` + regexp.QuoteMeta(pr[1]) + `\b`)
+		if faRx.MatchString(ctx) && fbRx.MatchString(ctx) {
+			out = append(out, pr)
+		}
+	}
+	return out
+}
+
+var demoSigRx = regexp.MustCompile(`(?i)clip\s*:|compare|comparison|before-after|slider`)
+var imgWordRx = regexp.MustCompile(`(?i)<img\b`)
+
+func imgInDemoContext(text string, imgStart int) bool {
+	lt := strings.LastIndex(text[:min(imgStart+4, len(text))], "<img")
+	gt := strings.Index(text[imgStart:], ">")
+	own := ""
+	if lt != -1 && gt != -1 {
+		own = text[lt : imgStart+gt+1]
+	}
+	if demoSigRx.MatchString(own) {
+		return true
+	}
+	elems := elementSpans(text)
+	var ancs []elementSpan
+	for _, e := range elems {
+		if e.start < imgStart && imgStart < e.end {
+			ancs = append(ancs, e)
+		}
+	}
+	sort.Slice(ancs, func(i, j int) bool { return ancs[i].start > ancs[j].start })
+	for i, e := range ancs {
+		if i >= 3 {
+			break
+		}
+		if demoSigRx.MatchString(e.whole) {
+			return true
+		}
+		sub := text[e.start:e.end]
+		if len(imgWordRx.FindAllString(sub, -1)) >= 2 && demoSigRx.MatchString(sub) {
+			return true
+		}
+	}
+	return false
+}
+
+var lucideNames = []string{"Sparkles", "Zap", "Shield", "Rocket", "Star", "Check", "ArrowRight", "Play", "Heart", "Globe", "Lock", "Users", "BarChart3", "BarChart", "Settings", "Search", "Menu", "ChevronRight", "Clock", "Award", "Target", "TrendingUp", "Layers", "Database", "Cloud", "Bell", "Calendar", "Mail", "Phone", "MapPin", "CreditCard", "ShoppingCart", "Truck", "RefreshCw", "Headphones", "ThumbsUp", "BadgeCheck", "Wand2", "Bot", "Cpu"}
+var svgTagRx = regexp.MustCompile(`(?i)<svg\b[^>]*>`)
+
+func lucideHits(text string, spans []textSpan) []string {
+	var svgTags []string
+	for _, m := range svgTagRx.FindAllString(text, -1) {
+		if strings.Contains(strings.ToLower(m), "lucide") {
+			svgTags = append(svgTags, m)
+		}
+	}
+	found := map[string]bool{}
+	for _, name := range lucideNames {
+		ctxRx := regexp.MustCompile(`<` + name + `\b|` + name + `Icon\b|import[^\n;]*\b` + name + `\b|data-icon\s*=\s*["'][^"']*` + name)
+		hit := false
+		for _, m := range ctxRx.FindAllStringIndex(text, -1) {
+			if !insideSpans(spans, m[0]) {
+				found[name] = true
+				hit = true
+				break
+			}
+		}
+		if hit {
+			continue
+		}
+		for _, svg := range svgTags {
+			if strings.Contains(strings.ToLower(svg), strings.ToLower(name)) {
+				found[name] = true
+				break
+			}
+		}
+	}
+	var names []string
+	for n := range found {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+func normalizeForm(s string) string {
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, "-", " ")
+	s = strings.Join(strings.Fields(s), " ")
+	return strings.Trim(s, " \t.,;:!?()[]{}\"'<>")
+}
+
+type doseBar struct {
+	forms      int
+	density    float64
+	hasDensity bool
+}
+
+var doseBars = map[string]doseBar{
+	"buzzword":     {5, 10.0, true},
+	"slop-word":    {2, 3.0, true},
+	"generic-cta":  {2, 0, false},
+	"stock-phrase": {2, 3.0, true},
+}
+
+// Line-loop dose rules: slop-word is resolved separately in the COPY_EXT
+// block, so it is not collected here.
+var lineDoseRules = map[string]bool{"buzzword": true, "generic-cta": true, "stock-phrase": true}
+var doseRuleOrder = []string{"buzzword", "generic-cta", "stock-phrase"}
+
+var densityBars = map[string]float64{
+	"tailwind-defaults": 40.0,
+	"pill-everything":   3.0,
+	"arbitrary-values":  5.0,
+	"glass-overuse":     1.0,
+	"accent-sprawl":     2.0,
+}
+
+var copySpanRules = map[string]bool{
+	"em-dash": true, "binary-contrast": true, "aphoristic-cadence": true,
+	"ai-opener": true, "copy-residue": true, "placeholder-identity": true,
+	"trusted-by": true,
+}
+
+func doseSeverity(ruleID string, forms map[string]bool, occurrences, words int) string {
+	bar := doseBars[ruleID]
+	if len(forms) >= bar.forms {
+		return "purpose"
+	}
+	if bar.hasDensity && words > 0 {
+		if float64(occurrences)/float64(words)*1000 >= bar.density {
+			return "purpose"
+		}
+	}
+	return "advisory"
+}
+
+var triadAdjectives = map[string]bool{
+	"powerful": true, "intuitive": true, "scalable": true, "seamless": true, "effortless": true, "fast": true,
+	"simple": true, "smart": true, "modern": true, "secure": true, "reliable": true, "flexible": true,
+	"robust": true, "elegant": true, "beautiful": true, "intelligent": true, "dynamic": true, "agile": true,
+	"bold": true, "clean": true, "crisp": true, "sharp": true, "smooth": true, "sleek": true, "swift": true,
+	"rapid": true, "instant": true, "endless": true, "boundless": true, "limitless": true, "infinite": true,
+	"universal": true, "global": true, "complete": true, "comprehensive": true, "unified": true,
+	"integrated": true, "connected": true, "automated": true, "frictionless": true,
+	"delightful": true, "magical": true, "brilliant": true, "stunning": true, "gorgeous": true,
+	"vibrant": true, "vivid": true, "rich": true, "deep": true, "light": true, "airy": true, "minimal": true,
+	"premium": true, "luxury": true, "exclusive": true, "elite": true, "superior": true, "ultimate": true,
+	"perfect": true, "ideal": true, "optimal": true, "best": true, "top": true, "leading": true, "first": true,
+	"new": true, "next": true, "future": true, "advanced": true, "cutting-edge": true, "state-of-the-art": true,
+	"revolutionary": true, "innovative": true, "groundbreaking": true, "transformative": true,
+	"disruptive": true, "next-gen": true, "next-generation": true, "ai-powered": true,
+	"adaptive": true, "responsive": true, "natural": true, "human": true, "friendly": true,
+	"warm": true, "inviting": true, "welcoming": true, "open": true, "transparent": true, "honest": true,
+	"trusted": true, "proven": true, "tested": true, "verified": true, "certified": true,
+	"safe": true, "private": true, "protected": true, "encrypted": true, "compliant": true,
+}
+
 func scanFile(path string, data []byte) FileResult {
 	ext := strings.ToLower(filepath.Ext(path))
 	text := string(data)
@@ -1057,24 +1679,101 @@ func scanFile(path string, data []byte) FileResult {
 		off[m[1]] = true
 	}
 	var findings []Finding
-	add := func(r *Rule, lineNo int, snippet string) {
+	addSev := func(r *Rule, lineNo int, snippet, sev string) {
 		if off[r.ID] {
 			return
 		}
 		s := strings.TrimSpace(snippet)
 		// 160 runes, not bytes: the Python detector slices by character
 		// and baseline keys must match across implementations.
-		if r := []rune(s); len(r) > 160 {
-			s = string(r[:160])
+		if rs := []rune(s); len(rs) > 160 {
+			s = string(rs[:160])
 		}
-		findings = append(findings, Finding{r.ID, r.Category, r.Severity, layerOf(r.Severity), lineNo, r.Message, s})
+		findings = append(findings, Finding{r.ID, r.Category, sev, layerOf(sev), lineNo, r.Message, s})
+	}
+	add := func(r *Rule, lineNo int, snippet string) {
+		addSev(r, lineNo, snippet, r.Severity)
 	}
 	byID := map[string]*Rule{}
 	for _, r := range rules {
 		byID[r.ID] = r
 	}
+	// Line start offsets (for mapping a per-line match back to a whole-text
+	// position, so M2 span-exclusion can test it).
+	lineStarts := make([]int, len(lines))
+	_pos := 0
+	for i := range lines {
+		lineStarts[i] = _pos
+		nl := strings.Index(text[_pos:], "\n")
+		if nl < 0 {
+			_pos = len(text)
+		} else {
+			_pos += nl + 1
+		}
+	}
+	// M2: spans whose content is not visible copy (markup files only).
+	var spans []textSpan
+	var hidden []textSpan
+	// M1 pure-black-white needs svg-only spans: a <style> block defining
+	// the page's own colors IS content-surface context (the absorbed
+	// probe's fixture relies on this); only svg logo fills are excluded.
+	var svgSpans []textSpan
+	if markupExt[ext] {
+		spans = excludedSpans(text, nil)
+		svgSpans = excludedSpans(text, map[string]bool{"svg": true})
+		hidden = hiddenSpans(text)
+	}
+	// M5: dose rules are collected here and resolved after the loop, so
+	// the saas-2026-cluster support check still sees buzzword.
+	doseHits := map[string]map[int][]string{}
 	for _, r := range rules {
 		if !r.Scopes[ext] || (r.re == nil && r.check == nil) {
+			continue
+		}
+		if lineDoseRules[r.ID] {
+			perLine := map[int][]string{}
+			for i, line := range lines {
+				if !linePassesPrefilter(r, lowers[i]) {
+					continue
+				}
+				for _, m := range r.re.FindAllStringSubmatchIndex(line, -1) {
+					if len(spans) > 0 && insideSpans(spans, lineStarts[i]+m[0]) {
+						continue
+					}
+					var form string
+					if r.ID == "stock-phrase" {
+						form = normalizeForm(line[m[0]:m[1]])
+					} else if len(m) >= 4 && m[2] >= 0 {
+						form = normalizeForm(line[m[2]:m[3]])
+					} else {
+						form = normalizeForm(line[m[0]:m[1]])
+					}
+					perLine[i+1] = append(perLine[i+1], form)
+				}
+			}
+			doseHits[r.ID] = perLine
+			continue
+		}
+		if copySpanRules[r.ID] {
+			for i, line := range lines {
+				if !linePassesPrefilter(r, lowers[i]) {
+					continue
+				}
+				hit := false
+				if r.re != nil {
+					for _, m := range r.re.FindAllStringIndex(line, -1) {
+						if len(spans) == 0 || !insideSpans(spans, lineStarts[i]+m[0]) {
+							hit = true
+							break
+						}
+					}
+				} else if r.check != nil {
+					hit = r.check(line)
+				}
+				if hit {
+					add(r, i+1, line)
+				}
+			}
 			continue
 		}
 		for i, line := range lines {
@@ -1092,13 +1791,97 @@ func scanFile(path string, data []byte) FileResult {
 			}
 		}
 	}
+	// M5 dose resolution (line-loop dose rules): purpose above the bar,
+	// advisory below. Resolved here, before the UI_EXT block, so the
+	// saas-2026-cluster support check still sees buzzword.
+	if copyExt[ext] {
+		words := visibleWords(text, spans)
+		for _, rid := range doseRuleOrder {
+			perLine := doseHits[rid]
+			if len(perLine) == 0 {
+				continue
+			}
+			forms := map[string]bool{}
+			occ := 0
+			for _, fl := range perLine {
+				for _, f := range fl {
+					forms[f] = true
+				}
+				occ += len(fl)
+			}
+			sev := doseSeverity(rid, forms, occ, words)
+			var lns []int
+			for ln := range perLine {
+				lns = append(lns, ln)
+			}
+			sort.Ints(lns)
+			for _, ln := range lns {
+				addSev(byID[rid], ln, lines[ln-1], sev)
+			}
+		}
+	}
 	if uiExt[ext] {
-		blur := len(blurRx.FindAllString(text, -1))
-		if blur > 2 {
+		// Per-tag checks (M1/M6): img-no-alt and img-no-size have no line
+		// pattern; they need tag-level context (alt, aria-hidden, sizing
+		// classes, demo container), so they are evaluated per <img> tag.
+		for _, m := range imgTagFullRx.FindAllStringIndex(text, -1) {
+			tag := text[m[0]:m[1]]
+			ln := strings.Count(text[:m[0]], "\n") + 1
+			line := tag
+			if ln-1 < len(lines) {
+				line = lines[ln-1]
+			}
+			tlow := strings.ToLower(tag)
+			// img-no-alt (hard): no alt attribute, not decorative-marked
+			// (aria-hidden / role=presentation), not in a demo/comparison
+			// slider. An img WITH alt (even alt="") never fires.
+			if !altRx.MatchString(tag) {
+				if !ariaHiddenRx.MatchString(tag) && !rolePresentationRx.MatchString(tag) {
+					if !imgInDemoContext(text, m[0]) {
+						add(byID["img-no-alt"], ln, line)
+					}
+				}
+			}
+			// img-no-size (quality): no width/height/aspect (attribute,
+			// CSS sizing class, or style), not decorative-marked
+			// (alt="" or aria-hidden or role=presentation), not in a
+			// demo/comparison slider.
+			sized := imgSizeAttrRx.MatchString(tlow)
+			if !sized {
+				if cm := cardClassRx.FindStringSubmatch(tag); cm != nil {
+					for _, tok := range strings.Fields(cm[1]) {
+						if imgSizeClassRx.MatchString(tok) {
+							sized = true
+							break
+						}
+					}
+				}
+				if !sized && imgStyleSizeRx.MatchString(tag) {
+					sized = true
+				}
+			}
+			decorative := emptyAltRx.MatchString(tag) || strings.Contains(tlow, "aria-hidden") ||
+				strings.Contains(tlow, `role="presentation"`) || strings.Contains(tlow, `role='presentation'`)
+			if !sized && !decorative && !imgInDemoContext(text, m[0]) {
+				add(byID["img-no-size"], ln, line)
+			}
+		}
+		// M3: counting rules fire only when the absolute count reaches the
+		// old threshold AND the density (markup-only count per 100 opening
+		// tags) reaches the calibrated bar.
+		tagTotal := tagCount(text)
+		density := func(n int) float64 {
+			if tagTotal == 0 {
+				return 0
+			}
+			return float64(n) / float64(tagTotal) * 100
+		}
+		blur := countOutside(blurRx, text, spans)
+		if blur > 2 && density(blur) >= densityBars["glass-overuse"] {
 			add(byID["glass-overuse"], 1, fmt.Sprintf("%d backdrop blur surfaces", blur))
 		}
-		pills := len(pillRx.FindAllString(text, -1))
-		if pills >= 6 {
+		pills := countOutside(pillRx, text, spans)
+		if pills >= 6 && density(pills) >= densityBars["pill-everything"] {
 			add(byID["pill-everything"], 1, fmt.Sprintf("%d pill radius uses", pills))
 		}
 		
@@ -1144,8 +1927,21 @@ func scanFile(path string, data []byte) FileResult {
 				add(byID["identical-cards"], 1, fmt.Sprintf("class '%s' x%d", cls, e.v))
 			}
 		}
-		if nestedPairRx.MatchString(text) && strings.Count(text, "card") >= 8 && nestedRx.MatchString(text) {
+		// M1 nested-cards: a card component nested directly inside another
+		// card component (same line, adjacent tags). BEM sub-elements and
+		// the substring 'card' in a class name no longer count.
+		if nestedCardPairs(text) >= 1 {
 			add(byID["nested-cards"], 1, "card element directly inside a card element")
+		}
+		// M6 eyebrow-chip: an eyebrow carrying a statistic is advisory;
+		// a generic label stays purpose. Runs before the saas-2026-cluster
+		// support check, which reads 'eyebrow-chip' from fired findings.
+		for _, h := range eyebrowHits(text, lines, spans) {
+			sev := "purpose"
+			if h.content {
+				sev = "advisory"
+			}
+			addSev(byID["eyebrow-chip"], h.line, h.snippet, sev)
 		}
 		fades := len(fadeRx.FindAllString(text, -1))
 		if fades >= 5 {
@@ -1225,41 +2021,45 @@ func scanFile(path string, data []byte) FileResult {
 		if sizes := distinctVals(fontSizeValRx); len(sizes) >= 8 {
 			add(byID["font-size-sprawl"], 1, fmt.Sprintf("%d distinct font-size values", len(sizes)))
 		}
-		twColors := len(twColorRx.FindAllString(text, -1))
-		if twColors >= 8 {
+		twColors := countOutside(twColorRx, text, spans)
+		if twColors >= 8 && density(twColors) >= densityBars["tailwind-defaults"] {
 			add(byID["tailwind-defaults"], 1, fmt.Sprintf("%d default Tailwind color utilities", twColors))
 		}
-		lucideSet := map[string]bool{}
-		for _, m := range lucideRx.FindAllStringSubmatch(text, -1) {
-			lucideSet[m[1]] = true
-		}
-		if len(lucideSet) >= 4 {
-			var names []string
-			for n := range lucideSet {
-				names = append(names, n)
-			}
-			sort.Strings(names)
+		// M1 lucide-stock: a name counts only in icon-component context --
+		// a <Name> component tag, a NameIcon suffix, an import, a data-icon
+		// attribute, or inside an <svg> opening tag that also names the
+		// lucide library. Bare English words ('Bot abuse', 'Check all your
+		// details') no longer count. The component/import checks stay
+		// case-sensitive, as the original rule was.
+		lucide := lucideHits(text, spans)
+		if len(lucide) >= 4 {
+			names := lucide
 			if len(names) > 6 {
 				names = names[:6]
 			}
-			add(byID["lucide-stock"], 1, fmt.Sprintf("%d stock lucide icons: %s", len(lucideSet), strings.Join(names, ", ")))
+			add(byID["lucide-stock"], 1, fmt.Sprintf("%d stock lucide icons: %s", len(lucide), strings.Join(names, ", ")))
 		}
 		low := strings.ToLower(text)
-		if strings.Contains(low, "text-center") && strings.Contains(low, "justify-center") && strings.Contains(low, "<h1") {
-			add(byID["centered-hero"], 1, "text-center + justify-center + h1")
-		}
-		stockPairs := [][2]string{
-			{"ibm plex sans", "ibm plex mono"},
-			{"archivo", "ibm plex mono"}, {"space grotesk", "inter"},
-			{"poppins", "inter"}, {"plus jakarta sans", "inter"},
-			{"playfair display", "inter"}, {"montserrat", "open sans"},
-			{"sora", "inter"}, {"manrope", "inter"},
-		}
-		for _, pr := range stockPairs {
-			if strings.Contains(low, pr[0]) && strings.Contains(low, pr[1]) {
-				add(byID["stock-font-pair"], 1, fmt.Sprintf("stock pairing: %s + %s", pr[0], pr[1]))
+		// M4 centered-hero: the h1 itself or an ancestor within
+		// centeredHeroDepth levels must carry a centering signal. A
+		// 'text-center' scattered elsewhere in the file no longer counts.
+		centered := false
+		for _, d := range h1CenteringDistances(text) {
+			if d[1] >= 0 && d[1] <= centeredHeroDepth {
+				centered = true
 				break
 			}
+		}
+		if centered {
+			add(byID["centered-hero"], 1, "text-center + justify-center + h1")
+		}
+		// M1 stock-font-pair: word boundaries on both names, and both must
+		// appear in a font-loading context (font-family, @font-face, font
+		// <link>). 'inter' inside 'pointer' / 'internationally' no longer
+		// counts; 'sora' inside 'Sorani' no longer counts.
+		for _, pr := range fontPairHits(text) {
+			add(byID["stock-font-pair"], 1, fmt.Sprintf("stock pairing: %s + %s", pr[0], pr[1]))
+			break
 		}
 		containsAny := func(hs []string) bool {
 			for _, h := range hs {
@@ -1327,14 +2127,33 @@ func scanFile(path string, data []byte) FileResult {
 		if keyframesRx.MatchString(text) && !strings.Contains(low, "prefers-reduced-motion") {
 			add(byID["no-reduced-motion"], 1, "animations with no prefers-reduced-motion path")
 		}
-		if pureBlackRx.MatchString(text) && pureWhiteRx.MatchString(text) {
+		// M1 pure-black-white: #000/#fff count only in content-surface
+		// context. Matches inside an <svg> span (logo fills like
+		// fill="var(--customerLogoColor, #000)") or inside a fill=
+		// attribute value are logo ink, not a chosen black/white surface.
+		// A <style> block is NOT excluded: it defines the page's own
+		// colors, which is exactly content-surface context (2026-12-06:
+		// excluding it broke the absorbed-rules probe, whose #000/#fff
+		// live in a <style> block).
+		hasBlack := false
+		for _, m := range pureBlackRx.FindAllStringIndex(text, -1) {
+			if !insideSpans(svgSpans, m[0]) && !fillAttrRx.MatchString(text[max(0, m[0]-80):m[0]]) {
+				hasBlack = true
+				break
+			}
+		}
+		hasWhite := false
+		for _, m := range pureWhiteRx.FindAllStringIndex(text, -1) {
+			if !insideSpans(svgSpans, m[0]) && !fillAttrRx.MatchString(text[max(0, m[0]-80):m[0]]) {
+				hasWhite = true
+				break
+			}
+		}
+		if hasBlack && hasWhite {
 			add(byID["pure-black-white"], 1, "pure #000 and pure #fff in one surface")
 		}
-		famSet := map[string]bool{}
-		for _, m := range accentFamRx.FindAllStringSubmatch(text, -1) {
-			famSet[m[1]] = true
-		}
-		if len(famSet) >= 4 {
+		famSet := setOutside(accentFamRx, text, spans)
+		if len(famSet) >= 4 && density(len(famSet)) >= densityBars["accent-sprawl"] {
 			var fams []string
 			for f := range famSet {
 				fams = append(fams, f)
@@ -1342,7 +2161,7 @@ func scanFile(path string, data []byte) FileResult {
 			sort.Strings(fams)
 			add(byID["accent-sprawl"], 1, fmt.Sprintf("%d accent families: %s", len(famSet), strings.Join(fams, ", ")))
 		}
-		if arbitrary := len(arbitraryRx.FindAllString(text, -1)); arbitrary >= 8 {
+		if arbitrary := countOutside(arbitraryRx, text, spans); arbitrary >= 8 && density(arbitrary) >= densityBars["arbitrary-values"] {
 			add(byID["arbitrary-values"], 1, fmt.Sprintf("%d arbitrary pixel values", arbitrary))
 		}
 		webgl := (strings.Contains(low, "getcontext") && strings.Contains(low, "webgl")) || strings.Contains(low, "webglrenderer")
@@ -1444,6 +2263,15 @@ func scanFile(path string, data []byte) FileResult {
 				if kind == "input" && skipTypeRx.MatchString(tlow) {
 					continue
 				}
+				// M6 input-no-label: a non-user-facing control does not
+				// fire -- an internal tabindex="-1" input, or a control
+				// inside an aria-hidden subtree.
+				if tabindexMinusOneRx.MatchString(tlow) {
+					continue
+				}
+				if len(hidden) > 0 && insideSpans(hidden, idx[0]) {
+					continue
+				}
 				if strings.Contains(tlow, "aria-label") {
 					continue
 				}
@@ -1470,15 +2298,45 @@ func scanFile(path string, data []byte) FileResult {
 		}
 	}
 	if copyExt[ext] {
-		triads := len(triadRx.FindAllString(text, -1))
+		// M1 triad-copy: count only triads whose three items are all
+		// adjectives (triadAdjectives), in visible copy only (M2).
+		triads := 0
+		for _, m := range triadRx.FindAllStringSubmatchIndex(text, -1) {
+			if len(spans) > 0 && insideSpans(spans, m[0]) {
+				continue
+			}
+			if triadAdjectives[strings.ToLower(text[m[2]:m[3]])] && triadAdjectives[strings.ToLower(text[m[4]:m[5]])] && triadAdjectives[strings.ToLower(text[m[6]:m[7]])] {
+				triads++
+			}
+		}
 		if triads >= 3 {
 			add(byID["triad-copy"], 1, fmt.Sprintf("%d adjective triads", triads))
 		}
-		for _, h := range slopWordHits(text, lines) {
-			add(byID["slop-word"], h.line, h.snippet)
+		// M2+M5 slop-word: hits in visible copy only; purpose above the
+		// dose bar, advisory below.
+		slopHits, slopForms, slopOcc := slopWordHits(text, lines, spans)
+		if len(slopHits) > 0 {
+			words := visibleWords(text, spans)
+			sev := doseSeverity("slop-word", slopForms, slopOcc, words)
+			for _, h := range slopHits {
+				addSev(byID["slop-word"], h.line, h.snippet, sev)
+			}
 		}
 		for _, h := range brandWordHits(text) {
 			add(byID["copy-brand-word"], h.line, h.snippet)
+		}
+		// M1 placeholder-identity ('Your Company' helper) and trusted-by
+		// ('backed by' helper): the line-loop regex covers the other
+		// alternatives; the helpers cover the context-sensitive ones.
+		for _, h := range yourCompanyHits(text, lines, spans) {
+			add(byID["placeholder-identity"], h.line, h.snippet)
+		}
+		for _, h := range backedByHits(text, lines, spans) {
+			add(byID["trusted-by"], h.line, h.snippet)
+		}
+		// M6 fake-proof: claims in the site's own voice only.
+		for _, h := range fakeProofHits(text, lines, spans) {
+			add(byID["fake-proof"], h.line, h.snippet)
 		}
 	}
 	if ext == ".jsx" || ext == ".tsx" || ext == ".js" || ext == ".ts" {

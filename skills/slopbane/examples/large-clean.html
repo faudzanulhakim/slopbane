@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northwind Operations Manual</title>
+<meta property="og:image" content="cover.png">
+<style>
+body{font-family:Georgia,serif;background:#fdfcf8;color:#232220;max-width:760px;margin:0 auto;padding:32px;line-height:1.6}
+h1{font-size:32px}h2{font-size:22px;margin-top:48px}
+pre{background:#f1ede3;padding:12px;overflow:auto}
+img{max-width:100%;height:auto;display:block;margin:16px 0}
+a{color:#1d4ed8}a:hover{color:#0f3fa8}a:focus{outline:2px solid #1d4ed8}
+</style>
+</head>
+<body>
+<header><h1>Northwind Operations Manual</h1>
+<p>How the platform team runs Northwind day to day. Last updated 2026-11-28 by the platform team. Every procedure below was run at least once in the last quarter.</p></header>
+<nav><ul><li><a href="#s0">Reading a migration report</a></li><li><a href="#s1">Scheduling a nightly backup</a></li><li><a href="#s2">Rotating an access key</a></li><li><a href="#s3">Checking replication lag</a></li><li><a href="#s4">Reviewing a slow query</a></li><li><a href="#s5">Auditing login attempts</a></li><li><a href="#s6">Configuring alert routing</a></li><li><a href="#s7">Exporting audit history</a></li><li><a href="#s8">Setting retention policy</a></li><li><a href="#s9">Testing a failover</a></li><li><a href="#s10">Monitoring disk usage</a></li><li><a href="#s11">Managing team access</a></li><li><a href="#s12">Reading a migration report</a></li><li><a href="#s13">Scheduling a nightly backup</a></li><li><a href="#s14">Rotating an access key</a></li><li><a href="#s15">Checking replication lag</a></li><li><a href="#s16">Reviewing a slow query</a></li><li><a href="#s17">Auditing login attempts</a></li><li><a href="#s18">Configuring alert routing</a></li><li><a href="#s19">Exporting audit history</a></li><li><a href="#s20">Setting retention policy</a></li><li><a href="#s21">Testing a failover</a></li><li><a href="#s22">Monitoring disk usage</a></li><li><a href="#s23">Managing team access</a></li><li><a href="#s24">Reading a migration report</a></li><li><a href="#s25">Scheduling a nightly backup</a></li><li><a href="#s26">Rotating an access key</a></li><li><a href="#s27">Checking replication lag</a></li><li><a href="#s28">Reviewing a slow query</a></li><li><a href="#s29">Auditing login attempts</a></li><li><a href="#s30">Configuring alert routing</a></li><li><a href="#s31">Exporting audit history</a></li><li><a href="#s32">Setting retention policy</a></li><li><a href="#s33">Testing a failover</a></li><li><a href="#s34">Monitoring disk usage</a></li><li><a href="#s35">Managing team access</a></li><li><a href="#s36">Reading a migration report</a></li><li><a href="#s37">Scheduling a nightly backup</a></li><li><a href="#s38">Rotating an access key</a></li><li><a href="#s39">Checking replication lag</a></li><li><a href="#s40">Reviewing a slow query</a></li><li><a href="#s41">Auditing login attempts</a></li><li><a href="#s42">Configuring alert routing</a></li><li><a href="#s43">Exporting audit history</a></li><li><a href="#s44">Setting retention policy</a></li><li><a href="#s45">Testing a failover</a></li><li><a href="#s46">Monitoring disk usage</a></li><li><a href="#s47">Managing team access</a></li><li><a href="#s48">Reading a migration report</a></li><li><a href="#s49">Scheduling a nightly backup</a></li><li><a href="#s50">Rotating an access key</a></li><li><a href="#s51">Checking replication lag</a></li><li><a href="#s52">Reviewing a slow query</a></li><li><a href="#s53">Auditing login attempts</a></li><li><a href="#s54">Configuring alert routing</a></li><li><a href="#s55">Exporting audit history</a></li><li><a href="#s56">Setting retention policy</a></li><li><a href="#s57">Testing a failover</a></li><li><a href="#s58">Monitoring disk usage</a></li><li><a href="#s59">Managing team access</a></li><li><a href="#s60">Reading a migration report</a></li><li><a href="#s61">Scheduling a nightly backup</a></li><li><a href="#s62">Rotating an access key</a></li><li><a href="#s63">Checking replication lag</a></li><li><a href="#s64">Reviewing a slow query</a></li><li><a href="#s65">Auditing login attempts</a></li><li><a href="#s66">Configuring alert routing</a></li><li><a href="#s67">Exporting audit history</a></li><li><a href="#s68">Setting retention policy</a></li><li><a href="#s69">Testing a failover</a></li><li><a href="#s70">Monitoring disk usage</a></li><li><a href="#s71">Managing team access</a></li></ul></nav>
+<section class="doc-section" id="s0"><h2>Reading a migration report</h2>
+<p>The report lists every table that changed between schema version 14 and 15, with row counts before and after. Tables that lost rows are marked in amber and link to the archived rows.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reading-a-migration-report --dry-run</code></pre>
+<img src="shot-0.png" alt="Screenshot of the reading a migration report page" width="800" height="450"><p><a href="/docs/0">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s1"><h2>Scheduling a nightly backup</h2>
+<p>Backups run at 02:00 local time and keep seven daily copies plus four weekly copies. A backup that fails twice in a row pages the on-call engineer and opens a ticket with the last error attached.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind scheduling-a-nightly-backup --dry-run</code></pre>
+<img src="shot-1.png" alt="Screenshot of the scheduling a nightly backup page" width="800" height="450"><p><a href="/docs/1">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s2"><h2>Rotating an access key</h2>
+<p>Keys expire after 90 days. The rotation page shows the key's age, the services that used it in the last 30 days, and a one-click rotation that updates each service in turn.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind rotating-an-access-key --dry-run</code></pre>
+<img src="shot-2.png" alt="Screenshot of the rotating an access key page" width="800" height="450"><p><a href="/docs/2">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s3"><h2>Checking replication lag</h2>
+<p>The lag chart plots seconds behind the primary for each replica. Lag above 30 seconds for more than five minutes triggers a warning; lag above 120 seconds triggers a page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind checking-replication-lag --dry-run</code></pre>
+<img src="shot-3.png" alt="Screenshot of the checking replication lag page" width="800" height="450"><p><a href="/docs/3">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s4"><h2>Reviewing a slow query</h2>
+<p>The query page shows the plan, the rows examined, and the index it used. Queries that examine more than ten times the rows they return are flagged for review.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reviewing-a-slow-query --dry-run</code></pre>
+<img src="shot-4.png" alt="Screenshot of the reviewing a slow query page" width="800" height="450"><p><a href="/docs/4">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s5"><h2>Auditing login attempts</h2>
+<p>Failed logins are grouped by address and account. Five failures in ten minutes lock the account for fifteen minutes and record the attempt in the audit log.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind auditing-login-attempts --dry-run</code></pre>
+<img src="shot-5.png" alt="Screenshot of the auditing login attempts page" width="800" height="450"><p><a href="/docs/5">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s6"><h2>Configuring alert routing</h2>
+<p>Alerts route by service and severity. A critical alert goes to the on-call phone; a warning goes to the team channel; an informational alert goes to the daily digest.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind configuring-alert-routing --dry-run</code></pre>
+<img src="shot-6.png" alt="Screenshot of the configuring alert routing page" width="800" height="450"><p><a href="/docs/6">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s7"><h2>Exporting audit history</h2>
+<p>Exports cover a date range you pick and include actor, action, target, and result. A completed export is stored for 30 days and can be downloaded again from the exports page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind exporting-audit-history --dry-run</code></pre>
+<img src="shot-7.png" alt="Screenshot of the exporting audit history page" width="800" height="450"><p><a href="/docs/7">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s8"><h2>Setting retention policy</h2>
+<p>Retention is set per table in days. Data older than the retention window is deleted by a nightly job, and the deletion is recorded with the row count removed.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind setting-retention-policy --dry-run</code></pre>
+<img src="shot-8.png" alt="Screenshot of the setting retention policy page" width="800" height="450"><p><a href="/docs/8">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s9"><h2>Testing a failover</h2>
+<p>A failover test moves traffic to the standby and back. The test records how long each step took and whether any request failed during the switch.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind testing-a-failover --dry-run</code></pre>
+<img src="shot-9.png" alt="Screenshot of the testing a failover page" width="800" height="450"><p><a href="/docs/9">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s10"><h2>Monitoring disk usage</h2>
+<p>Disk usage is tracked per volume. A volume above 80 percent sends a warning; above 90 percent it sends a critical alert and opens a ticket.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind monitoring-disk-usage --dry-run</code></pre>
+<img src="shot-10.png" alt="Screenshot of the monitoring disk usage page" width="800" height="450"><p><a href="/docs/10">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s11"><h2>Managing team access</h2>
+<p>Access is granted per project and per role. The members page lists who has which role, when it was granted, and who granted it.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind managing-team-access --dry-run</code></pre>
+<img src="shot-11.png" alt="Screenshot of the managing team access page" width="800" height="450"><p><a href="/docs/11">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s12"><h2>Reading a migration report</h2>
+<p>The report lists every table that changed between schema version 14 and 15, with row counts before and after. Tables that lost rows are marked in amber and link to the archived rows.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reading-a-migration-report --dry-run</code></pre>
+<img src="shot-12.png" alt="Screenshot of the reading a migration report page" width="800" height="450"><p><a href="/docs/12">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s13"><h2>Scheduling a nightly backup</h2>
+<p>Backups run at 02:00 local time and keep seven daily copies plus four weekly copies. A backup that fails twice in a row pages the on-call engineer and opens a ticket with the last error attached.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind scheduling-a-nightly-backup --dry-run</code></pre>
+<img src="shot-13.png" alt="Screenshot of the scheduling a nightly backup page" width="800" height="450"><p><a href="/docs/13">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s14"><h2>Rotating an access key</h2>
+<p>Keys expire after 90 days. The rotation page shows the key's age, the services that used it in the last 30 days, and a one-click rotation that updates each service in turn.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind rotating-an-access-key --dry-run</code></pre>
+<img src="shot-14.png" alt="Screenshot of the rotating an access key page" width="800" height="450"><p><a href="/docs/14">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s15"><h2>Checking replication lag</h2>
+<p>The lag chart plots seconds behind the primary for each replica. Lag above 30 seconds for more than five minutes triggers a warning; lag above 120 seconds triggers a page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind checking-replication-lag --dry-run</code></pre>
+<img src="shot-15.png" alt="Screenshot of the checking replication lag page" width="800" height="450"><p><a href="/docs/15">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s16"><h2>Reviewing a slow query</h2>
+<p>The query page shows the plan, the rows examined, and the index it used. Queries that examine more than ten times the rows they return are flagged for review.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reviewing-a-slow-query --dry-run</code></pre>
+<img src="shot-16.png" alt="Screenshot of the reviewing a slow query page" width="800" height="450"><p><a href="/docs/16">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s17"><h2>Auditing login attempts</h2>
+<p>Failed logins are grouped by address and account. Five failures in ten minutes lock the account for fifteen minutes and record the attempt in the audit log.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind auditing-login-attempts --dry-run</code></pre>
+<img src="shot-17.png" alt="Screenshot of the auditing login attempts page" width="800" height="450"><p><a href="/docs/17">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s18"><h2>Configuring alert routing</h2>
+<p>Alerts route by service and severity. A critical alert goes to the on-call phone; a warning goes to the team channel; an informational alert goes to the daily digest.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind configuring-alert-routing --dry-run</code></pre>
+<img src="shot-18.png" alt="Screenshot of the configuring alert routing page" width="800" height="450"><p><a href="/docs/18">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s19"><h2>Exporting audit history</h2>
+<p>Exports cover a date range you pick and include actor, action, target, and result. A completed export is stored for 30 days and can be downloaded again from the exports page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind exporting-audit-history --dry-run</code></pre>
+<img src="shot-19.png" alt="Screenshot of the exporting audit history page" width="800" height="450"><p><a href="/docs/19">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s20"><h2>Setting retention policy</h2>
+<p>Retention is set per table in days. Data older than the retention window is deleted by a nightly job, and the deletion is recorded with the row count removed.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind setting-retention-policy --dry-run</code></pre>
+<img src="shot-20.png" alt="Screenshot of the setting retention policy page" width="800" height="450"><p><a href="/docs/20">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s21"><h2>Testing a failover</h2>
+<p>A failover test moves traffic to the standby and back. The test records how long each step took and whether any request failed during the switch.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind testing-a-failover --dry-run</code></pre>
+<img src="shot-21.png" alt="Screenshot of the testing a failover page" width="800" height="450"><p><a href="/docs/21">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s22"><h2>Monitoring disk usage</h2>
+<p>Disk usage is tracked per volume. A volume above 80 percent sends a warning; above 90 percent it sends a critical alert and opens a ticket.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind monitoring-disk-usage --dry-run</code></pre>
+<img src="shot-22.png" alt="Screenshot of the monitoring disk usage page" width="800" height="450"><p><a href="/docs/22">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s23"><h2>Managing team access</h2>
+<p>Access is granted per project and per role. The members page lists who has which role, when it was granted, and who granted it.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind managing-team-access --dry-run</code></pre>
+<img src="shot-23.png" alt="Screenshot of the managing team access page" width="800" height="450"><p><a href="/docs/23">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s24"><h2>Reading a migration report</h2>
+<p>The report lists every table that changed between schema version 14 and 15, with row counts before and after. Tables that lost rows are marked in amber and link to the archived rows.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reading-a-migration-report --dry-run</code></pre>
+<img src="shot-24.png" alt="Screenshot of the reading a migration report page" width="800" height="450"><p><a href="/docs/24">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s25"><h2>Scheduling a nightly backup</h2>
+<p>Backups run at 02:00 local time and keep seven daily copies plus four weekly copies. A backup that fails twice in a row pages the on-call engineer and opens a ticket with the last error attached.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind scheduling-a-nightly-backup --dry-run</code></pre>
+<img src="shot-25.png" alt="Screenshot of the scheduling a nightly backup page" width="800" height="450"><p><a href="/docs/25">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s26"><h2>Rotating an access key</h2>
+<p>Keys expire after 90 days. The rotation page shows the key's age, the services that used it in the last 30 days, and a one-click rotation that updates each service in turn.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind rotating-an-access-key --dry-run</code></pre>
+<img src="shot-26.png" alt="Screenshot of the rotating an access key page" width="800" height="450"><p><a href="/docs/26">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s27"><h2>Checking replication lag</h2>
+<p>The lag chart plots seconds behind the primary for each replica. Lag above 30 seconds for more than five minutes triggers a warning; lag above 120 seconds triggers a page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind checking-replication-lag --dry-run</code></pre>
+<img src="shot-27.png" alt="Screenshot of the checking replication lag page" width="800" height="450"><p><a href="/docs/27">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s28"><h2>Reviewing a slow query</h2>
+<p>The query page shows the plan, the rows examined, and the index it used. Queries that examine more than ten times the rows they return are flagged for review.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reviewing-a-slow-query --dry-run</code></pre>
+<img src="shot-28.png" alt="Screenshot of the reviewing a slow query page" width="800" height="450"><p><a href="/docs/28">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s29"><h2>Auditing login attempts</h2>
+<p>Failed logins are grouped by address and account. Five failures in ten minutes lock the account for fifteen minutes and record the attempt in the audit log.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind auditing-login-attempts --dry-run</code></pre>
+<img src="shot-29.png" alt="Screenshot of the auditing login attempts page" width="800" height="450"><p><a href="/docs/29">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s30"><h2>Configuring alert routing</h2>
+<p>Alerts route by service and severity. A critical alert goes to the on-call phone; a warning goes to the team channel; an informational alert goes to the daily digest.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind configuring-alert-routing --dry-run</code></pre>
+<img src="shot-30.png" alt="Screenshot of the configuring alert routing page" width="800" height="450"><p><a href="/docs/30">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s31"><h2>Exporting audit history</h2>
+<p>Exports cover a date range you pick and include actor, action, target, and result. A completed export is stored for 30 days and can be downloaded again from the exports page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind exporting-audit-history --dry-run</code></pre>
+<img src="shot-31.png" alt="Screenshot of the exporting audit history page" width="800" height="450"><p><a href="/docs/31">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s32"><h2>Setting retention policy</h2>
+<p>Retention is set per table in days. Data older than the retention window is deleted by a nightly job, and the deletion is recorded with the row count removed.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind setting-retention-policy --dry-run</code></pre>
+<img src="shot-32.png" alt="Screenshot of the setting retention policy page" width="800" height="450"><p><a href="/docs/32">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s33"><h2>Testing a failover</h2>
+<p>A failover test moves traffic to the standby and back. The test records how long each step took and whether any request failed during the switch.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind testing-a-failover --dry-run</code></pre>
+<img src="shot-33.png" alt="Screenshot of the testing a failover page" width="800" height="450"><p><a href="/docs/33">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s34"><h2>Monitoring disk usage</h2>
+<p>Disk usage is tracked per volume. A volume above 80 percent sends a warning; above 90 percent it sends a critical alert and opens a ticket.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind monitoring-disk-usage --dry-run</code></pre>
+<img src="shot-34.png" alt="Screenshot of the monitoring disk usage page" width="800" height="450"><p><a href="/docs/34">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s35"><h2>Managing team access</h2>
+<p>Access is granted per project and per role. The members page lists who has which role, when it was granted, and who granted it.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind managing-team-access --dry-run</code></pre>
+<img src="shot-35.png" alt="Screenshot of the managing team access page" width="800" height="450"><p><a href="/docs/35">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s36"><h2>Reading a migration report</h2>
+<p>The report lists every table that changed between schema version 14 and 15, with row counts before and after. Tables that lost rows are marked in amber and link to the archived rows.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reading-a-migration-report --dry-run</code></pre>
+<img src="shot-36.png" alt="Screenshot of the reading a migration report page" width="800" height="450"><p><a href="/docs/36">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s37"><h2>Scheduling a nightly backup</h2>
+<p>Backups run at 02:00 local time and keep seven daily copies plus four weekly copies. A backup that fails twice in a row pages the on-call engineer and opens a ticket with the last error attached.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind scheduling-a-nightly-backup --dry-run</code></pre>
+<img src="shot-37.png" alt="Screenshot of the scheduling a nightly backup page" width="800" height="450"><p><a href="/docs/37">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s38"><h2>Rotating an access key</h2>
+<p>Keys expire after 90 days. The rotation page shows the key's age, the services that used it in the last 30 days, and a one-click rotation that updates each service in turn.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind rotating-an-access-key --dry-run</code></pre>
+<img src="shot-38.png" alt="Screenshot of the rotating an access key page" width="800" height="450"><p><a href="/docs/38">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s39"><h2>Checking replication lag</h2>
+<p>The lag chart plots seconds behind the primary for each replica. Lag above 30 seconds for more than five minutes triggers a warning; lag above 120 seconds triggers a page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind checking-replication-lag --dry-run</code></pre>
+<img src="shot-39.png" alt="Screenshot of the checking replication lag page" width="800" height="450"><p><a href="/docs/39">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s40"><h2>Reviewing a slow query</h2>
+<p>The query page shows the plan, the rows examined, and the index it used. Queries that examine more than ten times the rows they return are flagged for review.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reviewing-a-slow-query --dry-run</code></pre>
+<img src="shot-40.png" alt="Screenshot of the reviewing a slow query page" width="800" height="450"><p><a href="/docs/40">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s41"><h2>Auditing login attempts</h2>
+<p>Failed logins are grouped by address and account. Five failures in ten minutes lock the account for fifteen minutes and record the attempt in the audit log.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind auditing-login-attempts --dry-run</code></pre>
+<img src="shot-41.png" alt="Screenshot of the auditing login attempts page" width="800" height="450"><p><a href="/docs/41">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s42"><h2>Configuring alert routing</h2>
+<p>Alerts route by service and severity. A critical alert goes to the on-call phone; a warning goes to the team channel; an informational alert goes to the daily digest.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind configuring-alert-routing --dry-run</code></pre>
+<img src="shot-42.png" alt="Screenshot of the configuring alert routing page" width="800" height="450"><p><a href="/docs/42">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s43"><h2>Exporting audit history</h2>
+<p>Exports cover a date range you pick and include actor, action, target, and result. A completed export is stored for 30 days and can be downloaded again from the exports page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind exporting-audit-history --dry-run</code></pre>
+<img src="shot-43.png" alt="Screenshot of the exporting audit history page" width="800" height="450"><p><a href="/docs/43">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s44"><h2>Setting retention policy</h2>
+<p>Retention is set per table in days. Data older than the retention window is deleted by a nightly job, and the deletion is recorded with the row count removed.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind setting-retention-policy --dry-run</code></pre>
+<img src="shot-44.png" alt="Screenshot of the setting retention policy page" width="800" height="450"><p><a href="/docs/44">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s45"><h2>Testing a failover</h2>
+<p>A failover test moves traffic to the standby and back. The test records how long each step took and whether any request failed during the switch.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind testing-a-failover --dry-run</code></pre>
+<img src="shot-45.png" alt="Screenshot of the testing a failover page" width="800" height="450"><p><a href="/docs/45">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s46"><h2>Monitoring disk usage</h2>
+<p>Disk usage is tracked per volume. A volume above 80 percent sends a warning; above 90 percent it sends a critical alert and opens a ticket.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind monitoring-disk-usage --dry-run</code></pre>
+<img src="shot-46.png" alt="Screenshot of the monitoring disk usage page" width="800" height="450"><p><a href="/docs/46">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s47"><h2>Managing team access</h2>
+<p>Access is granted per project and per role. The members page lists who has which role, when it was granted, and who granted it.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind managing-team-access --dry-run</code></pre>
+<img src="shot-47.png" alt="Screenshot of the managing team access page" width="800" height="450"><p><a href="/docs/47">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s48"><h2>Reading a migration report</h2>
+<p>The report lists every table that changed between schema version 14 and 15, with row counts before and after. Tables that lost rows are marked in amber and link to the archived rows.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reading-a-migration-report --dry-run</code></pre>
+<img src="shot-48.png" alt="Screenshot of the reading a migration report page" width="800" height="450"><p><a href="/docs/48">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s49"><h2>Scheduling a nightly backup</h2>
+<p>Backups run at 02:00 local time and keep seven daily copies plus four weekly copies. A backup that fails twice in a row pages the on-call engineer and opens a ticket with the last error attached.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind scheduling-a-nightly-backup --dry-run</code></pre>
+<img src="shot-49.png" alt="Screenshot of the scheduling a nightly backup page" width="800" height="450"><p><a href="/docs/49">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s50"><h2>Rotating an access key</h2>
+<p>Keys expire after 90 days. The rotation page shows the key's age, the services that used it in the last 30 days, and a one-click rotation that updates each service in turn.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind rotating-an-access-key --dry-run</code></pre>
+<img src="shot-50.png" alt="Screenshot of the rotating an access key page" width="800" height="450"><p><a href="/docs/50">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s51"><h2>Checking replication lag</h2>
+<p>The lag chart plots seconds behind the primary for each replica. Lag above 30 seconds for more than five minutes triggers a warning; lag above 120 seconds triggers a page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind checking-replication-lag --dry-run</code></pre>
+<img src="shot-51.png" alt="Screenshot of the checking replication lag page" width="800" height="450"><p><a href="/docs/51">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s52"><h2>Reviewing a slow query</h2>
+<p>The query page shows the plan, the rows examined, and the index it used. Queries that examine more than ten times the rows they return are flagged for review.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reviewing-a-slow-query --dry-run</code></pre>
+<img src="shot-52.png" alt="Screenshot of the reviewing a slow query page" width="800" height="450"><p><a href="/docs/52">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s53"><h2>Auditing login attempts</h2>
+<p>Failed logins are grouped by address and account. Five failures in ten minutes lock the account for fifteen minutes and record the attempt in the audit log.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind auditing-login-attempts --dry-run</code></pre>
+<img src="shot-53.png" alt="Screenshot of the auditing login attempts page" width="800" height="450"><p><a href="/docs/53">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s54"><h2>Configuring alert routing</h2>
+<p>Alerts route by service and severity. A critical alert goes to the on-call phone; a warning goes to the team channel; an informational alert goes to the daily digest.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind configuring-alert-routing --dry-run</code></pre>
+<img src="shot-54.png" alt="Screenshot of the configuring alert routing page" width="800" height="450"><p><a href="/docs/54">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s55"><h2>Exporting audit history</h2>
+<p>Exports cover a date range you pick and include actor, action, target, and result. A completed export is stored for 30 days and can be downloaded again from the exports page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind exporting-audit-history --dry-run</code></pre>
+<img src="shot-55.png" alt="Screenshot of the exporting audit history page" width="800" height="450"><p><a href="/docs/55">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s56"><h2>Setting retention policy</h2>
+<p>Retention is set per table in days. Data older than the retention window is deleted by a nightly job, and the deletion is recorded with the row count removed.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind setting-retention-policy --dry-run</code></pre>
+<img src="shot-56.png" alt="Screenshot of the setting retention policy page" width="800" height="450"><p><a href="/docs/56">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s57"><h2>Testing a failover</h2>
+<p>A failover test moves traffic to the standby and back. The test records how long each step took and whether any request failed during the switch.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind testing-a-failover --dry-run</code></pre>
+<img src="shot-57.png" alt="Screenshot of the testing a failover page" width="800" height="450"><p><a href="/docs/57">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s58"><h2>Monitoring disk usage</h2>
+<p>Disk usage is tracked per volume. A volume above 80 percent sends a warning; above 90 percent it sends a critical alert and opens a ticket.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind monitoring-disk-usage --dry-run</code></pre>
+<img src="shot-58.png" alt="Screenshot of the monitoring disk usage page" width="800" height="450"><p><a href="/docs/58">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s59"><h2>Managing team access</h2>
+<p>Access is granted per project and per role. The members page lists who has which role, when it was granted, and who granted it.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind managing-team-access --dry-run</code></pre>
+<img src="shot-59.png" alt="Screenshot of the managing team access page" width="800" height="450"><p><a href="/docs/59">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s60"><h2>Reading a migration report</h2>
+<p>The report lists every table that changed between schema version 14 and 15, with row counts before and after. Tables that lost rows are marked in amber and link to the archived rows.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reading-a-migration-report --dry-run</code></pre>
+<img src="shot-60.png" alt="Screenshot of the reading a migration report page" width="800" height="450"><p><a href="/docs/60">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s61"><h2>Scheduling a nightly backup</h2>
+<p>Backups run at 02:00 local time and keep seven daily copies plus four weekly copies. A backup that fails twice in a row pages the on-call engineer and opens a ticket with the last error attached.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind scheduling-a-nightly-backup --dry-run</code></pre>
+<img src="shot-61.png" alt="Screenshot of the scheduling a nightly backup page" width="800" height="450"><p><a href="/docs/61">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s62"><h2>Rotating an access key</h2>
+<p>Keys expire after 90 days. The rotation page shows the key's age, the services that used it in the last 30 days, and a one-click rotation that updates each service in turn.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind rotating-an-access-key --dry-run</code></pre>
+<img src="shot-62.png" alt="Screenshot of the rotating an access key page" width="800" height="450"><p><a href="/docs/62">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s63"><h2>Checking replication lag</h2>
+<p>The lag chart plots seconds behind the primary for each replica. Lag above 30 seconds for more than five minutes triggers a warning; lag above 120 seconds triggers a page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind checking-replication-lag --dry-run</code></pre>
+<img src="shot-63.png" alt="Screenshot of the checking replication lag page" width="800" height="450"><p><a href="/docs/63">Open the retention settings</a></p>
+</section>
+<section class="doc-section" id="s64"><h2>Reviewing a slow query</h2>
+<p>The query page shows the plan, the rows examined, and the index it used. Queries that examine more than ten times the rows they return are flagged for review.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind reviewing-a-slow-query --dry-run</code></pre>
+<img src="shot-64.png" alt="Screenshot of the reviewing a slow query page" width="800" height="450"><p><a href="/docs/64">Read the migration guide</a></p>
+</section>
+<section class="doc-section" id="s65"><h2>Auditing login attempts</h2>
+<p>Failed logins are grouped by address and account. Five failures in ten minutes lock the account for fifteen minutes and record the attempt in the audit log.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind auditing-login-attempts --dry-run</code></pre>
+<img src="shot-65.png" alt="Screenshot of the auditing login attempts page" width="800" height="450"><p><a href="/docs/65">See pricing for teams</a></p>
+</section>
+<section class="doc-section" id="s66"><h2>Configuring alert routing</h2>
+<p>Alerts route by service and severity. A critical alert goes to the on-call phone; a warning goes to the team channel; an informational alert goes to the daily digest.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind configuring-alert-routing --dry-run</code></pre>
+<img src="shot-66.png" alt="Screenshot of the configuring alert routing page" width="800" height="450"><p><a href="/docs/66">Download the CLI</a></p>
+</section>
+<section class="doc-section" id="s67"><h2>Exporting audit history</h2>
+<p>Exports cover a date range you pick and include actor, action, target, and result. A completed export is stored for 30 days and can be downloaded again from the exports page.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind exporting-audit-history --dry-run</code></pre>
+<img src="shot-67.png" alt="Screenshot of the exporting audit history page" width="800" height="450"><p><a href="/docs/67">Open the backup settings</a></p>
+</section>
+<section class="doc-section" id="s68"><h2>Setting retention policy</h2>
+<p>Retention is set per table in days. Data older than the retention window is deleted by a nightly job, and the deletion is recorded with the row count removed.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind setting-retention-policy --dry-run</code></pre>
+<img src="shot-68.png" alt="Screenshot of the setting retention policy page" width="800" height="450"><p><a href="/docs/68">View the audit log</a></p>
+</section>
+<section class="doc-section" id="s69"><h2>Testing a failover</h2>
+<p>A failover test moves traffic to the standby and back. The test records how long each step took and whether any request failed during the switch.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind testing-a-failover --dry-run</code></pre>
+<img src="shot-69.png" alt="Screenshot of the testing a failover page" width="800" height="450"><p><a href="/docs/69">Check the status page</a></p>
+</section>
+<section class="doc-section" id="s70"><h2>Monitoring disk usage</h2>
+<p>Disk usage is tracked per volume. A volume above 80 percent sends a warning; above 90 percent it sends a critical alert and opens a ticket.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind monitoring-disk-usage --dry-run</code></pre>
+<img src="shot-70.png" alt="Screenshot of the monitoring disk usage page" width="800" height="450"><p><a href="/docs/70">Read the failover runbook</a></p>
+</section>
+<section class="doc-section" id="s71"><h2>Managing team access</h2>
+<p>Access is granted per project and per role. The members page lists who has which role, when it was granted, and who granted it.</p>
+<p>Example: a team with 40 engineers and 12 services typically spends about 20 minutes on this page the first time, then under 5 minutes on visits after that. The numbers come from the usage table for the last quarter, which you can open from the reports menu.</p>
+<pre><code>$ northwind managing-team-access --dry-run</code></pre>
+<img src="shot-71.png" alt="Screenshot of the managing team access page" width="800" height="450"><p><a href="/docs/71">Open the retention settings</a></p>
+</section>
+<footer><p>Northwind Operations Manual. Written by the platform team. Questions go to #platform-ops.</p></footer>
+</body>
+</html>

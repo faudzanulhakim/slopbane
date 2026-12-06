@@ -30,9 +30,31 @@ The test: could a competitor paste this sentence onto their page unchanged? If y
 
 ## Model-written words (`slop-word`) and stock phrases (`stock-phrase`)
 
-One occurrence is a finding. These words and phrases are the model's defaults, not the product's voice. Replace each with the fact it stands in for: the step count, the figure, the material, the place.
+These words and phrases are the model's defaults, not the product's voice. Replace each with the fact it stands in for: the step count, the figure, the material, the place.
 
-- Slop words (`slop-word`, purpose, 45 forms not covered by `buzzword`): delves, tapestry, testament to, realm, embark, beacon, multifaceted, paradigm, myriad, plethora, meticulous, meticulously, intricate, interplay, garner, elevates, elevated, elevating, unlocks, unleash, unleashes, empowers, empowering, harness, supercharged, turbocharge, revolutionize, revolutionise, transformative, holistic, next-level, world-class, best-in-class, game-changing, state-of-the-art, bespoke, synergy, reimagine, reimagined, reimagining, nestled, boasts, unparalleled, unrivaled, unrivalled. The 18 forms already in `buzzword` (delve, elevate, seamless, effortlessly, cutting-edge, revolutionary, game-changer, supercharge, unlock, empower, next-generation, next-gen, powerful, leverage, robust) stay with `buzzword`; `slop-word` never fires on them.
+**Dose, not one occurrence (2026-12-06).** The four copy purpose
+rules (`buzzword`, `slop-word`, `generic-cta`, `stock-phrase`) are
+purpose only above a dose bar measured on **visible copy** (matches
+inside `<script>`, `<style>`, `<svg>`, `<template>`, `<noscript>`,
+`<code>`, `<pre>` do not count). Below the bar they are advisory:
+still recorded and visible in the report, no longer blocking the
+gate alone. Bars (measured 2026-12-06 on the frozen corpus; each
+sits in the gap between production pages and slop fixtures):
+
+| rule | purpose iff | production (measured) | slop (measured) |
+| --- | --- | --- | --- |
+| `buzzword` | >=5 distinct forms OR density >=10 / 1,000 visible words | 2-4 forms, 2.5-2.8 / 1,000 | 5-8 forms, 43-147 / 1,000 |
+| `slop-word` | >=2 distinct forms OR density >=3 / 1,000 words | 1 form, 0.5-0.9 / 1,000 | 2 forms, 8.4 / 1,000 |
+| `generic-cta` | >=2 distinct forms (not raw count) | 1 form | 2 forms |
+| `stock-phrase` | >=2 distinct patterns OR density >=3 / 1,000 words | 0 | 1 pattern, 4.4 / 1,000 |
+
+Clusters, not isolated tells: one buzzword on a long page is a
+note, not a verdict. The trade-off is explicit -- a large page
+spreading buzzwords thinly (below the bar) reads advisory. The
+`slop-word` finding names the first form in **visible** copy; a
+form that exists only in a script/i18n payload never names it.
+
+- Slop words (`slop-word`, purpose above the dose bar, 45 forms not covered by `buzzword`): delves, tapestry, testament to, realm, embark, beacon, multifaceted, paradigm, myriad, plethora, meticulous, meticulously, intricate, interplay, garner, elevates, elevated, elevating, unlocks, unleash, unleashes, empowers, empowering, harness, supercharged, turbocharge, revolutionize, revolutionise, transformative, holistic, next-level, world-class, best-in-class, game-changing, state-of-the-art, bespoke, synergy, reimagine, reimagined, reimagining, nestled, boasts, unparalleled, unrivaled, unrivalled. The 18 forms already in `buzzword` (delve, elevate, seamless, effortlessly, cutting-edge, revolutionary, game-changer, supercharge, unlock, empower, next-generation, next-gen, powerful, leverage, robust) stay with `buzzword`; `slop-word` never fires on them.
 - Stock phrases (`stock-phrase`, purpose, 19 patterns): in today's digital / modern / ever-changing / busy world; unlock the potential; harness the power; the future of X is here / now; join thousands / millions / hundreds of; trusted by teams / businesses / companies / brands / people worldwide / everywhere / around the world; ready to transform / take your / elevate / level up; ever-evolving; one-stop shop; take it / your X / things to the next level; it's / this is / we're / we are not just a / an / another; not only ... but also; let's dive in; it's important / worth to note / noting; in / with just a few clicks; we've got you covered; the possibilities are endless; at your fingertips; X made simple / easy.
 - Chatbot residue (`copy-residue`, hard): Certainly! I hope this helps, as an AI, [insert ...], [NEED ...], {{token}}, Great question! A template token or a leftover instruction on the page is a delivery failure, not a style nit.
 - Brand words (`copy-brand-word`, advisory): the brand name itself holds a listed slop word (for example a studio called Elevate Pilates). One finding per brand, read as the name, not the copy. A name the brief gives stays; a coined name gets another name.

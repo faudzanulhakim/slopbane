@@ -48,6 +48,7 @@ The human report groups delivery first, then style; --json findings
 carry a "layer" field and --list-rules shows a layer column.
 """
 
+import bisect
 import json
 import os
 import re
@@ -91,11 +92,10 @@ RULES = [
     ("side-tab", "ui", "purpose", UI_EXT,
      r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]",
      "colored side stripe on a card or row"),
-    ("eyebrow-chip", "ui", "purpose", UI_EXT,
-     r"(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1",
+    ("eyebrow-chip", "ui", "purpose", UI_EXT, None,
      "pill or kicker parked above the headline"),
     ("numbered-sections", "ui", "advisory", COPY_EXT,
-     r">\s*0[123]\s*/|>\s*0[123]\s*</",
+     r">\s*0[123]\s*/\s*[^0-9<]|>\s*0[123]\s*</",
      "decorative 01 / 02 / 03 section numbers"),
     ("hero-metric", "ui", "advisory", COPY_EXT,
      r"(10K\+|99\.9%|500M\+|120\+|\d+K\+\s*(users|customers))",
@@ -142,11 +142,9 @@ RULES = [
     ("clickable-div", "ui", "hard", UI_EXT,
      r"<(div|span)[^>]*onClick",
      "clickable div or span instead of a button or link"),
-    ("img-no-alt", "a11y", "hard", UI_EXT,
-     r"<img(?![^>]*\balt\s*=)[^>]*>",
+    ("img-no-alt", "a11y", "hard", UI_EXT, None,
      "image without alt"),
-    ("img-no-size", "ui", "quality", UI_EXT,
-     r"<img(?![^>]*(width|height|aspect-ratio))[^>]*>",
+    ("img-no-size", "ui", "quality", UI_EXT, None,
      "image without width, height or aspect ratio"),
     ("outline-none", "a11y", "hard", UI_EXT,
      r"outline\s*:\s*(none|0)\b(?!.*focus)",
@@ -204,8 +202,7 @@ RULES = [
     ("generic-section-heading", "copy", "advisory", COPY_EXT,
      r"<h[23][^>]*>\s*(Our Features|What Our (Clients|Customers) Say|Frequently Asked Questions|Fitur Kami|Pertanyaan yang Sering Diajukan|Layanan Kami)\b",
      "stock section heading verbatim, name the section after its actual content"),
-    ("fake-proof", "copy", "hard", COPY_EXT,
-     r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b",
+    ("fake-proof", "copy", "hard", COPY_EXT, None,
      "compliance or performance claim, verify evidence"),
     ("lorem", "copy", "hard", COPY_EXT | CODE_EXT,
      r"lorem ipsum|dolor sit amet",
@@ -270,10 +267,10 @@ RULES = [
      r"perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style",
      "perspective-tilted product mockup, nobody screenshotted real software that way"),
     ("trusted-by", "copy", "advisory", COPY_EXT,
-     r"trusted by|as seen (on|in)|featured in|powered by \d|backed by",
+     r"trusted by|as seen (on|in)|featured in|powered by \d",
      "borrowed-credibility strip, name real customers with permission or cut it"),
     ("count-up-stats", "ui", "advisory", UI_EXT,
-     r"count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)",
+     r"\bcount-?up\b|CountUp|data-count|data-target\s*=\s*[\"']?\d|counter[-_]?(animate|animation)",
      "animated count-up stat, motion dressing up an unsourced number"),
     ("placeholder-avatar", "ui", "advisory", UI_EXT,
      r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar",
@@ -288,7 +285,7 @@ RULES = [
      r"(//|#|/\*).{0,40}[🌀-🫿☀-➿]",
      "emoji in a code comment, decoration where a reason belongs"),
     ("placeholder-identity", "copy", "purpose", COPY_EXT | CODE_EXT,
-     r"John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|Your Company|your_api_key|your-api-key|YOUR_API_KEY|api_key_here",
+     r"John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|your_api_key|your-api-key|YOUR_API_KEY|api_key_here",
      "placeholder identity shipped as a real person or company"),
     ("stock-icon-lib", "ui", "advisory", UI_EXT,
      r"heroicons|@heroicons|material-icons|MaterialIcons|font-?awesome|@fortawesome|react-icons/(fa|md|hi|io)|feather-icons|@mui/icons-material",
@@ -320,7 +317,7 @@ RULES = [
      r"Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about",
      "throat-clearing opener announcing the point instead of making it, cut to the point"),
     ("binary-contrast", "copy", "advisory", COPY_EXT,
-     r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ",
+     r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?(just )?(a|an|the|it'?s|its|this|that|these|those|your|our|my|his|her|their|one|some|any|no|each|every|all|both|either|neither|more|most|less|few|many|much) [A-Za-z]|not (just )?[A-Za-z][^.,;]{1,40},? but also [A-Za-z]|not only [A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ",
      "binary contrast formula (not X, it's Y), state Y directly"),
     ("neon-color", "ui", "purpose", UI_EXT,
      r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda|22d3ee|a3e635|4ade80|34d399|e879f9|f472b6|c084fc|a78bfa|facc15)\b",
@@ -792,29 +789,40 @@ def _slop_is_literal(form, after, before, kind):
     return False
 
 
-def slop_word_hits(text, lines):
-    """(line_no, snippet) for each line holding a surviving slop-word hit.
-    Whole-text scan: the 40-char after / 50-char before windows, the kind
-    gate and the brand spans all need the full file. One finding per line
-    (the engine dedups on (rule, line, snippet) with snippet = the line)."""
+def slop_word_hits(text, lines, spans=()):
+    """(hits, forms, occurrences) for surviving slop-word hits in visible
+    copy (M2). hits = [(line_no, snippet)] -- one finding per line (the
+    engine dedups on (rule, line, snippet) with snippet = the line);
+    forms = distinct normalized forms hit; occurrences = visible hits.
+    The 40-char after / 50-char before windows, the kind gate and the
+    brand spans all need the full file. Because the scan is per-form in
+    SLOP_45 order, the first hit named is the first form in visible copy
+    (M2 §4.3: stripe names 'reimagining', not 'empowers' from an i18n
+    payload in a script span)."""
     kind = page_kind(text)
     brands = brands_of(text, page_title(text))
-    spans = [s for occ in brand_spans(text, brands).values() for s in occ]
+    brand_occ = [s for occ in brand_spans(text, brands).values() for s in occ]
     hits = {}
+    forms = set()
+    occ = 0
     for form in SLOP_45:
         pat = r"\b" + re.escape(form).replace(" ", r"\s+") + r"\b"
         for m in re.finditer(pat, text, re.I):
             start, end = m.start(), m.end()
-            if any(s <= start < e for s, e in spans):
+            if spans and inside_spans(spans, start):
+                continue
+            if any(s <= start < e for s, e in brand_occ):
                 continue
             after = text[end:end + 40]
             before = text[max(0, start - 50):start]
             if _slop_is_literal(form, after, before, kind):
                 continue
+            forms.add(_normalize_form(form))
+            occ += 1
             line_no = text.count("\n", 0, start) + 1
             if line_no not in hits and 1 <= line_no <= len(lines):
                 hits[line_no] = lines[line_no - 1]
-    return sorted(hits.items())
+    return sorted(hits.items()), forms, occ
 
 
 def brand_word_hits(text, lines):
@@ -835,6 +843,513 @@ def brand_word_hits(text, lines):
     return hits
 
 
+# ---------------------------------------------------------------------------
+# Looseness calibration (2026-12-06) -- M1-M6 for large production pages.
+# Design: ~/workspace/slopbane-looseness-design-2026-12-06.md
+# Bars are calibrated from measured gaps on the frozen corpus; the gate
+# bars 10/25/40 are unchanged. Every helper is ported identically to
+# Rust/Go (same algorithm spec, same constants).
+# ---------------------------------------------------------------------------
+EXCLUDED_TAGS = {"script", "style", "svg", "template", "noscript", "code", "pre"}
+MARKUP_EXTS = {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md"}
+_TAG_RX = re.compile(r"</?([A-Za-z][A-Za-z0-9-]*)[^>]*>")
+# M3 density bars, per 100 opening tags in the whole text. The denominator
+# is the page's size (whole text, including script payloads); the numerator
+# is the pattern counted in visible markup only. Gaps measured 2026-12-06
+# (production max -> slop min): tailwind-defaults 31.20 -> 51.89
+# (vibe-sample); pill-everything 2.44 -> 3.33 (slop-sample);
+# arbitrary-values 2.69 -> 53 (absorbed selftest probe); glass-overuse
+# 0.21 -> 30 (dense fixture); accent-sprawl 0.33 -> 5.66 (vibe-sample).
+# Note: a per-visible-tag denominator does NOT separate tailwind-defaults
+# (tailwind 56.31 vs vibe-sample 52.88 -- the docs site is denser), which
+# is why the denominator is the whole-text tag count, the same "tags"
+# measure the div-soup rule already uses.
+DENSITY_BARS = {"tailwind-defaults": 40.0, "pill-everything": 3.0,
+                "arbitrary-values": 5.0, "glass-overuse": 1.0,
+                "accent-sprawl": 2.0}
+# M5 dose bars on visible copy: (distinct forms, density per 1000 words).
+# Gaps measured 2026-12-06. Buzzword density production max 2.8 -> slop
+# min 43.67; distinct forms production max 4 -> slop min 5. The design's
+# ">=3 forms" for buzzword is CORRECTED here: stripe carries 4 visible
+# buzzword forms, so >=3 would keep it purpose and the design's own
+# waterfall (buzzword 5 -> 1 on stripe) could not happen; see
+# loose-calibration-2026-12-06.md. Slop-word density 1.40 -> 8.73,
+# forms 1 -> 2. Stock-phrase density 0 -> 4.37 (vibe-sample).
+DOSE_BARS = {"buzzword": (5, 10.0), "slop-word": (2, 3.0),
+             "generic-cta": (2, None), "stock-phrase": (2, 3.0)}
+# M2: line-loop copy rules whose matches must lie in visible copy. The
+# dose rules (buzzword, generic-cta, stock-phrase) are span-filtered in
+# the dose branch of the line loop; slop-word, triad-copy, fake-proof,
+# placeholder-identity and trusted-by are span-filtered inside their
+# helpers. The full design list (13 rules) is therefore covered.
+COPY_SPAN_RULES = {"em-dash", "binary-contrast", "aphoristic-cadence",
+                   "ai-opener", "copy-residue", "placeholder-identity",
+                   "trusted-by"}
+# M4: h1 centering ancestor depth. Gap measured 2026-12-06: vibe-sample
+# distance 1 (parent section) -> tailwind distance 4. N=2 sits in the gap.
+CENTERED_HERO_DEPTH = 2
+# M1 triad-copy: a triad counts only when all three items are adjectives.
+# There is no portable "is an adjective" test in regex, so the list is
+# the test, shared identically in Python/Rust/Go. Vibe-sample's triad
+# ("powerful, intuitive, and scalable") counts; stripe's product lists
+# ("Payments, Terminal, Connect, Radar, and Stripe Sigma") do not.
+TRIAD_ADJECTIVES = {
+    "powerful", "intuitive", "scalable", "seamless", "effortless", "fast",
+    "simple", "smart", "modern", "secure", "reliable", "flexible",
+    "robust", "elegant", "beautiful", "intelligent", "dynamic", "agile",
+    "bold", "clean", "crisp", "sharp", "smooth", "sleek", "swift",
+    "rapid", "instant", "endless", "boundless", "limitless", "infinite",
+    "universal", "global", "complete", "comprehensive", "unified",
+    "integrated", "connected", "automated", "effortless", "frictionless",
+    "delightful", "magical", "brilliant", "stunning", "gorgeous",
+    "vibrant", "vivid", "rich", "deep", "light", "airy", "minimal",
+    "premium", "luxury", "exclusive", "elite", "superior", "ultimate",
+    "perfect", "ideal", "optimal", "best", "top", "leading", "first",
+    "new", "next", "future", "advanced", "cutting-edge", "state-of-the-art",
+    "revolutionary", "innovative", "groundbreaking", "transformative",
+    "disruptive", "next-gen", "next-generation", "ai-powered", "smart",
+    "adaptive", "responsive", "intuitive", "natural", "human", "friendly",
+    "warm", "inviting", "welcoming", "open", "transparent", "honest",
+    "trusted", "proven", "tested", "verified", "certified", "secure",
+    "safe", "private", "protected", "encrypted", "compliant",
+}
+# M6 eyebrow-chip: words that mark an eyebrow as carrying a statistic
+# rather than a generic label. Word-boundary matched, never substring
+# ("arr" would match "narrow", "array", "barrier").
+STAT_WORDS = ("gdp", "revenue", "growth", "percent", "percentage", "users",
+              "customers", "transactions", "volume", "businesses",
+              "countries", "payments", "uptime", "downloads")
+_INSTRUCTIONAL_VERBS = {"start", "enter", "add", "type", "provide", "create",
+                        "set", "choose", "select", "input", "write", "use"}
+
+
+def excluded_spans(text, tags=None):
+    """(start, end) spans whose content is not visible copy: script, style,
+    svg, template, noscript, code, pre. Stack scanner; unclosed tags run
+    to EOF; overlapping spans are merged. A match counts as visible iff
+    its START lies outside all spans (M2). Pass tags={"svg"} for the
+    svg-only spans pure-black-white needs (M1): a <style> block defining
+    the page's own colors IS content-surface context, only svg logo
+    fills are not."""
+    if tags is None:
+        tags = EXCLUDED_TAGS
+    spans = []
+    stack = []
+    for m in _TAG_RX.finditer(text):
+        tag = m.group(1).lower()
+        whole = m.group(0)
+        if whole.startswith("</"):
+            for j in range(len(stack) - 1, -1, -1):
+                if stack[j][1] == tag:
+                    spans.append((stack[j][0], m.end()))
+                    del stack[j:]
+                    break
+        elif tag in tags and not whole.rstrip().endswith("/>"):
+            stack.append((m.start(), tag))
+    for st, _tag in stack:
+        spans.append((st, len(text)))
+    spans.sort()
+    merged = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def hidden_spans(text):
+    """(start, end) spans of elements carrying aria-hidden="true" (M6
+    input-no-label: a control inside a hidden subtree is not
+    user-facing). Full-tag stack scanner; void and self-closing tags
+    never open a span."""
+    spans = []
+    stack = []
+    for m in _TAG_RX.finditer(text):
+        tag = m.group(1).lower()
+        whole = m.group(0)
+        if whole.startswith("</"):
+            for j in range(len(stack) - 1, -1, -1):
+                if stack[j][1] == tag:
+                    if stack[j][2]:
+                        spans.append((stack[j][0], m.end()))
+                    del stack[j:]
+                    break
+        elif tag not in VOID_TAGS and not whole.rstrip().endswith("/>"):
+            hid = bool(re.search(r'aria-hidden\s*=\s*["\']true["\']',
+                                 whole, re.I))
+            stack.append((m.start(), tag, hid))
+    for st, _tag, hid in stack:
+        if hid:
+            spans.append((st, len(text)))
+    spans.sort()
+    merged = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def inside_spans(spans, pos):
+    """True when pos lies inside any (start, end) span (binary search)."""
+    starts = [a for a, _ in spans]
+    i = bisect.bisect_right(starts, pos) - 1
+    return i >= 0 and spans[i][0] <= pos < spans[i][1]
+
+
+def visible_words(text, spans):
+    """Visible-word count (M5 density denominator): text outside spans,
+    tags and entities stripped, tokens containing a letter counted."""
+    out = []
+    prev = 0
+    for a, b in spans:
+        out.append(text[prev:a])
+        prev = b
+    out.append(text[prev:])
+    vis = "".join(out)
+    vis = re.sub(r"<[^>]+>", " ", vis)
+    vis = re.sub(r"&(?:#\d+|#x[0-9A-Fa-f]+|\w+);", " ", vis)
+    return sum(1 for w in vis.split() if re.search(r"[A-Za-z]", w))
+
+
+def tag_count(text):
+    """Opening-tag count in the whole text (M3 density denominator).
+    Deliberately the whole text, not markup-only: the denominator is the
+    page's size, the numerator is the pattern in visible markup."""
+    return len(re.findall(r"<[A-Za-z][A-Za-z0-9-]*", text))
+
+
+def count_outside(rx, text, spans):
+    """Matches of rx whose start lies outside all spans."""
+    return sum(1 for m in rx.finditer(text)
+               if not inside_spans(spans, m.start()))
+
+
+def set_outside(rx, text, spans):
+    """Group-1 values of rx matches whose start lies outside all spans."""
+    out = set()
+    for m in rx.finditer(text):
+        if not inside_spans(spans, m.start()):
+            out.add(m.group(1))
+    return out
+
+
+def _element_spans(text):
+    """(start, end, tag, whole-opening-tag) for every non-void element,
+    via a stack scanner. Used for ancestor lookups (M4, M6 demo)."""
+    elems = []
+    stack = []
+    for m in _TAG_RX.finditer(text):
+        tag = m.group(1).lower()
+        whole = m.group(0)
+        if whole.startswith("</"):
+            for j in range(len(stack) - 1, -1, -1):
+                if stack[j][1] == tag:
+                    elems.append((stack[j][0], m.end(), tag, stack[j][2]))
+                    del stack[j:]
+                    break
+        elif tag not in VOID_TAGS and not whole.rstrip().endswith("/>"):
+            stack.append((m.start(), tag, whole))
+    for st, tag, whole in stack:
+        elems.append((st, len(text), tag, whole))
+    return elems
+
+
+_CENTER_SIG = re.compile(
+    r"text-center|justify-center|mx-auto|text-align\s*:\s*center", re.I)
+
+
+def h1_centering_distances(text):
+    """For each <h1>, the distance (ancestor levels) to the nearest
+    ancestor whose own tag carries a centering signal, or None. The
+    h1's own tag counts as distance 0 (M4)."""
+    elems = _element_spans(text)
+    out = []
+    for m in re.finditer(r"<h1\b[^>]*>", text, re.I):
+        h1_start = m.start()
+        h1_tag = m.group(0)
+        if _CENTER_SIG.search(h1_tag):
+            out.append((h1_start, 0))
+            continue
+        ancs = [e for e in elems if e[0] < h1_start < e[1]]
+        ancs.sort(key=lambda e: e[0], reverse=True)
+        dist = None
+        for k, e in enumerate(ancs, 1):
+            if _CENTER_SIG.search(e[3]):
+                dist = k
+                break
+        out.append((h1_start, dist))
+    return out
+
+
+_CARD_TOKEN = re.compile(r"(?:^|\s)(?:[\w-]*-)?card(?:--[\w-]+)?(?:\s|$)", re.I)
+
+
+def card_component_elements(text):
+    """(tag_start, tag_end, line_no) of opening tags whose class holds a
+    card-component token: 'card', 'bento-card',
+    'modular-solutions-bento-card', 'card--featured'. BEM sub-elements
+    ('bento-card__text', 'card-header', 'card-body',
+    'modular-solutions-bento__card-padding') are NOT components (M1)."""
+    out = []
+    for m in re.finditer(r"<([A-Za-z][A-Za-z0-9-]*)[^>]*>", text):
+        cm = re.search(r"class\s*=\s*[\"']([^\"']*)[\"']", m.group(0), re.I)
+        if not cm:
+            continue
+        if _CARD_TOKEN.search(" " + cm.group(1) + " "):
+            out.append((m.start(), m.end(),
+                        text.count("\n", 0, m.start()) + 1))
+    return out
+
+
+def nested_card_pairs(text):
+    """Adjacent same-line card-component pairs (M1 nested-cards): two
+    component elements where only whitespace lies between the outer
+    tag's '>' and the inner tag's '<', on the same line. True nesting,
+    not the substring 'card' in a class name."""
+    elems = card_component_elements(text)
+    pairs = 0
+    for (s1, e1, l1), (s2, e2, l2) in zip(elems, elems[1:]):
+        if l1 == l2 and text[e1:s2].strip() == "":
+            pairs += 1
+    return pairs
+
+
+def your_company_hits(text, lines, spans):
+    """(line_no, snippet) for a standalone 'Your Company' placeholder.
+    Skipped inside instructional phrases ('Start your company', 'Enter
+    your company website') and inside excluded spans (M1 + M2)."""
+    hits = {}
+    for m in re.finditer(r"\bYour Company\b", text, re.I):
+        if inside_spans(spans, m.start()):
+            continue
+        before = text[max(0, m.start() - 30):m.start()]
+        after = text[m.end():m.end() + 30]
+        bw = re.findall(r"[A-Za-z]+", before)
+        if bw and bw[-1].lower() in _INSTRUCTIONAL_VERBS:
+            continue
+        aw = re.findall(r"[A-Za-z]+", after)
+        if aw and aw[0].lower() == "website":
+            continue
+        line_no = text.count("\n", 0, m.start()) + 1
+        if line_no not in hits and 1 <= line_no <= len(lines):
+            hits[line_no] = lines[line_no - 1]
+    return sorted(hits.items())
+
+
+def backed_by_hits(text, lines, spans):
+    """(line_no, snippet) for 'backed by [Name]' where the object is a
+    proper noun or a number ('backed by Google', 'backed by 10,000').
+    'backed by a robust compliance framework' (generic noun) does not
+    fire. The case-sensitive object test is impossible in the shared
+    case-insensitive regex, hence a helper (M1)."""
+    hits = {}
+    for m in re.finditer(r"\bbacked by\s+", text, re.I):
+        if inside_spans(spans, m.start()):
+            continue
+        wm = re.match(r"([A-Za-z0-9][\w.,]*)", text[m.end():m.end() + 40])
+        if not wm:
+            continue
+        word = wm.group(1)
+        if word[0].isupper() or word[0].isdigit():
+            line_no = text.count("\n", 0, m.start()) + 1
+            if line_no not in hits and 1 <= line_no <= len(lines):
+                hits[line_no] = lines[line_no - 1]
+    return sorted(hits.items())
+
+
+_FAKE_PROOF_RX = re.compile(
+    r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b",
+    re.I)
+_ATTRIBUTION_RX = re.compile(r"[A-Z][a-z]+ [A-Z][a-z]+,\s*[A-Z]")
+
+
+def _quote_spans(text):
+    """(start, end) spans of <q>...</q> and <blockquote>...</blockquote>
+    regions (M6 fake-proof)."""
+    spans = []
+    for tag in ("q", "blockquote"):
+        stack = []
+        for m in re.finditer(r"</?" + tag + r"\b[^>]*>", text, re.I):
+            if m.group(0).startswith("</"):
+                if stack:
+                    spans.append((stack.pop(), m.end()))
+            else:
+                stack.append(m.start())
+        for st in stack:
+            spans.append((st, len(text)))
+    spans.sort()
+    merged = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def fake_proof_hits(text, lines, spans):
+    """(line_no, snippet) for compliance/performance claims in the site's
+    own voice. Skipped inside excluded spans (M2) and inside an
+    attributed quote (M6): a <q>/<blockquote> whose following 1500 chars
+    name an author (two capitalized words, comma, capital letter --
+    'Dax Dasilva, Founder and CEO, Lightspeed'). An unattributed quote
+    still fires: the claim is then the site's own voice."""
+    quotes = _quote_spans(text)
+    hits = {}
+    for m in _FAKE_PROOF_RX.finditer(text):
+        if inside_spans(spans, m.start()):
+            continue
+        skip = False
+        for qs, qe in quotes:
+            if qs <= m.start() < qe:
+                # Strip tags before testing: the role often sits in its
+                # own element ('Dax Dasilva, <span>Founder and CEO, ...'),
+                # so the capital after the comma is behind a '<'.
+                tail = re.sub(r"<[^>]+>", " ",
+                              text[qs:qe + 1500])
+                if _ATTRIBUTION_RX.search(tail):
+                    skip = True
+                break
+        if skip:
+            continue
+        line_no = text.count("\n", 0, m.start()) + 1
+        if line_no not in hits and 1 <= line_no <= len(lines):
+            hits[line_no] = lines[line_no - 1]
+    return sorted(hits.items())
+
+
+_EYEBROW_RX = re.compile(
+    r"<([A-Za-z][A-Za-z0-9]*)[^>]*class\s*=\s*[\"'][^\"']*(?:eyebrow|kicker)[^\"']*[\"'][^>]*>"
+    r"([\s\S]*?)</\1>", re.I)
+_STAT_WORD_RX = re.compile(
+    r"\b(" + "|".join(STAT_WORDS) + r")\b", re.I)
+
+
+def eyebrow_hits(text, lines, spans):
+    """(line_no, snippet, content) for eyebrow/kicker elements. content
+    is True when the eyebrow carries a statistic (a digit, %, $, a stat
+    word, or a child with a value/metric/number class) -- advisory; a
+    generic label ('AI Powered Beta', 'New') stays purpose (M6). The
+    legacy rounded-full + uppercase + <h1> shape is kept as a second
+    alternative and always counts as a generic label."""
+    hits = {}
+    for m in _EYEBROW_RX.finditer(text):
+        if inside_spans(spans, m.start()):
+            continue
+        inner_text = _squash(_decode_entities(
+            re.sub(r"<[^>]+>", " ", m.group(2))))
+        content = bool(re.search(r"\d|%|\$", inner_text))
+        if not content and _STAT_WORD_RX.search(inner_text):
+            content = True
+        if not content and re.search(
+                r"class\s*=\s*[\"'][^\"']*(value|metric|number|stat)",
+                m.group(2), re.I):
+            content = True
+        line_no = text.count("\n", 0, m.start()) + 1
+        if line_no not in hits and 1 <= line_no <= len(lines):
+            hits[line_no] = (lines[line_no - 1], content)
+    for m in re.finditer(
+            r"rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1", text, re.I):
+        if inside_spans(spans, m.start()):
+            continue
+        line_no = text.count("\n", 0, m.start()) + 1
+        if line_no not in hits and 1 <= line_no <= len(lines):
+            hits[line_no] = (lines[line_no - 1], False)
+    return sorted((ln, sn, ct) for ln, (sn, ct) in hits.items())
+
+
+def _font_contexts(text):
+    """Font-loading contexts (M1 stock-font-pair): font-family declaration
+    values, @font-face blocks, and <link> tags mentioning 'font' (href
+    '+' and '%20' normalized to spaces so 'Plus+Jakarta+Sans' reads as
+    'Plus Jakarta Sans'). A pair fires only when each name appears, with
+    word boundaries, in one of these contexts."""
+    ctx = []
+    for m in re.finditer(r"font-family\s*:\s*([^;}{]+)", text, re.I):
+        ctx.append(m.group(1))
+    for m in re.finditer(r"@font-face\s*\{[^}]*\}", text, re.I | re.S):
+        ctx.append(m.group(0))
+    for m in re.finditer(r"<link\b[^>]*>", text, re.I):
+        if "font" in m.group(0).lower():
+            ctx.append(re.sub(r"\+|%20", " ", m.group(0)))
+    return ctx
+
+
+def _font_pair_hits(text, spans):
+    """(fa, fb) stock font pairs present in font-loading contexts (M1).
+    Word boundaries on both names, so 'inter' no longer matches inside
+    'pointer' / 'internationally' / 'Internet', and 'sora' no longer
+    matches inside 'Sorani'."""
+    stock_pairs = [
+        ("ibm plex sans", "ibm plex mono"),
+        ("archivo", "ibm plex mono"), ("space grotesk", "inter"),
+        ("poppins", "inter"), ("plus jakarta sans", "inter"),
+        ("playfair display", "inter"), ("montserrat", "open sans"),
+        ("sora", "inter"), ("manrope", "inter"),
+    ]
+    ctx = " ".join(_font_contexts(text)).lower()
+    out = []
+    for fa, fb in stock_pairs:
+        if (re.search(r"\b" + re.escape(fa) + r"\b", ctx)
+                and re.search(r"\b" + re.escape(fb) + r"\b", ctx)):
+            out.append((fa, fb))
+    return out
+
+
+_DEMO_SIG = re.compile(r"clip\s*:|compare|comparison|before-after|slider",
+                       re.I)
+
+
+def img_in_demo_context(text, img_start):
+    """True when an <img> sits in a before/after comparison demo (M6
+    img-no-alt): the img's own tag carries a clip/compare signal, or an
+    ancestor within 3 levels does, or an ancestor within 3 levels whose
+    subtree holds >= 2 <img> tags and a clip/compare signal (the second
+    image of a slider pair, which carries no signal of its own)."""
+    # own tag
+    lt = text.rfind("<img", 0, img_start + 4)
+    gt = text.find(">", img_start)
+    own = text[lt:gt + 1] if lt != -1 and gt != -1 else ""
+    if _DEMO_SIG.search(own):
+        return True
+    elems = _element_spans(text)
+    ancs = [e for e in elems if e[0] < img_start < e[1]]
+    ancs.sort(key=lambda e: e[0], reverse=True)
+    for e in ancs[:3]:
+        if _DEMO_SIG.search(e[3]):
+            return True
+        sub = text[e[0]:e[1]]
+        if len(re.findall(r"<img\b", sub, re.I)) >= 2 and _DEMO_SIG.search(sub):
+            return True
+    return False
+
+
+def _normalize_form(s):
+    """Dose form identity (M5): lowercase, hyphens to spaces, whitespace
+    collapsed, surrounding punctuation stripped. 'AI-powered' and
+    'AI Powered' are one form."""
+    s = (s or "").lower().replace("-", " ")
+    s = re.sub(r"\s+", " ", s).strip(" \t.,;:!?()[]{}\"'<>")
+    return s
+
+
+def dose_severity(rule_id, forms, occurrences, words):
+    """'purpose' when the dose is above the bar, else 'advisory' (M5).
+    forms = distinct normalized visible forms; occurrences = visible
+    matches; words = visible words. A rule with no bar on a leg ignores
+    that leg (generic-cta has no density leg)."""
+    forms_bar, density_bar = DOSE_BARS[rule_id]
+    if len(forms) >= forms_bar:
+        return "purpose"
+    if density_bar is not None and words > 0:
+        if occurrences / words * 1000 >= density_bar:
+            return "purpose"
+    return "advisory"
+
+
 def scan_file(path):
     ext = os.path.splitext(path)[1].lower()
     try:
@@ -846,8 +1361,9 @@ def scan_file(path):
     off = disabled_rules(text)
     findings = []
 
-    def add(rule, line_no, snippet):
-        rid, cat, sev = rule[0], rule[1], rule[2]
+    def add(rule, line_no, snippet, sev=None):
+        rid, cat, sev0 = rule[0], rule[1], rule[2]
+        sev = sev or sev0
         if rid in off:
             return
         findings.append({
@@ -857,6 +1373,24 @@ def scan_file(path):
             "snippet": snippet.strip()[:160],
         })
 
+    # Line start offsets (for mapping a per-line match back to a whole-text
+    # position, so M2 span-exclusion can test it).
+    line_starts = []
+    _pos = 0
+    for _ln in lines:
+        line_starts.append(_pos)
+        _nl = text.find("\n", _pos)
+        _pos = len(text) if _nl == -1 else _nl + 1
+    # M2: spans whose content is not visible copy (markup files only).
+    spans = excluded_spans(text) if ext in MARKUP_EXTS else []
+    # M1 pure-black-white needs svg-only spans: a <style> block defining
+    # the page's own colors IS content-surface context (the absorbed
+    # probe's fixture relies on this); only svg logo fills are excluded.
+    svg_spans = excluded_spans(text, {"svg"}) if ext in MARKUP_EXTS else []
+    hidden = hidden_spans(text) if ext in MARKUP_EXTS else []
+    # M5: dose rules are collected here and resolved after the loop, so
+    # the saas-2026-cluster support check still sees buzzword.
+    dose_hits = {rid: {} for rid in DOSE_BARS if rid != "slop-word"}
     for rule in RULES:
         rid, cat, sev, scopes, pattern, msg = rule
         if ext not in scopes:
@@ -864,18 +1398,108 @@ def scan_file(path):
         if pattern is None:
             continue
         rx = re.compile(pattern, re.IGNORECASE)
+        if rid in dose_hits:
+            for i, line in enumerate(lines, 1):
+                for m in rx.finditer(line):
+                    if spans and inside_spans(spans, line_starts[i - 1] + m.start()):
+                        continue
+                    if rid == "stock-phrase":
+                        form = _normalize_form(m.group(0))
+                    else:
+                        form = _normalize_form(
+                            m.group(1) if m.lastindex else m.group(0))
+                    dose_hits[rid].setdefault(i, []).append(form)
+            continue
+        if rid in COPY_SPAN_RULES:
+            for i, line in enumerate(lines, 1):
+                for m in rx.finditer(line):
+                    if not spans or not inside_spans(
+                            spans, line_starts[i - 1] + m.start()):
+                        add(rule, i, line)
+                        break
+            continue
         for i, line in enumerate(lines, 1):
             if rx.search(line):
                 add(rule, i, line)
 
     # File-level heuristics
     by_id = {r[0]: r for r in RULES}
+    # M5 dose resolution (line-loop dose rules): purpose above the bar,
+    # advisory below. Resolved here, before the UI_EXT block, so the
+    # saas-2026-cluster support check still sees buzzword.
+    if ext in COPY_EXT:
+        _words = visible_words(text, spans)
+        for _rid, _per_line in dose_hits.items():
+            if not _per_line:
+                continue
+            _forms = set()
+            _occ = 0
+            for _fl in _per_line.values():
+                _forms.update(_fl)
+                _occ += len(_fl)
+            _sev = dose_severity(_rid, _forms, _occ, _words)
+            for _ln, _fl in sorted(_per_line.items()):
+                add(by_id[_rid], _ln, lines[_ln - 1], sev=_sev)
+    # Per-tag checks (M1/M6): img-no-alt and img-no-size have no line
+    # pattern; they need tag-level context (alt, aria-hidden, sizing
+    # classes, demo container), so they are evaluated per <img> tag.
     if ext in UI_EXT:
-        blur = len(re.findall(r"backdrop-(blur|filter)|backdrop-filter\s*:\s*blur", text, re.I))
-        if blur > 2:
+        for _m in re.finditer(r"<img\b[^>]*>", text, re.I):
+            _tag = _m.group(0)
+            _ln = text.count("\n", 0, _m.start()) + 1
+            _line = lines[_ln - 1] if _ln - 1 < len(lines) else _tag
+            _tlow = _tag.lower()
+            # img-no-alt (hard): no alt attribute, not decorative-marked
+            # (aria-hidden / role=presentation), not in a demo/comparison
+            # slider. An img WITH alt (even alt="") never fires.
+            if not re.search(r"\balt\s*=", _tag, re.I):
+                if not re.search(r'aria-hidden\s*=\s*["\']true["\']', _tag, re.I) \
+                        and not re.search(r'role\s*=\s*["\']presentation["\']', _tag, re.I):
+                    if not img_in_demo_context(text, _m.start()):
+                        add(by_id["img-no-alt"], _ln, _line)
+            # img-no-size (quality): no width/height/aspect (attribute,
+            # CSS sizing class, or style), not decorative-marked
+            # (alt="" or aria-hidden or role=presentation), not in a
+            # demo/comparison slider. Deviations D-A/D-B, see the
+            # calibration log: the design's M1 CSS-sizing alone leaves 6
+            # imgs on tailwind; the demo clause and the alt=""-alone
+            # marker close the gap on principled a11y grounds (empty alt
+            # IS the standard decorative marker; a slider widget sizes
+            # its own images via its container).
+            _sized = bool(re.search(r"\b(width|height|aspect-ratio)\s*=", _tlow))
+            if not _sized:
+                _cm = re.search(r"class\s*=\s*[\"']([^\"']*)[\"']", _tag, re.I)
+                if _cm:
+                    for _tok in _cm.group(1).split():
+                        if re.match(r"^(h|w|min-h|min-w|max-h|max-w|size|aspect)-", _tok):
+                            _sized = True
+                            break
+                if not _sized and re.search(
+                        r"style\s*=\s*[\"'][^\"']*(width|height)\s*:",
+                        _tag, re.I):
+                    _sized = True
+            _decorative = bool(re.search(r"\balt\s*=\s*[\"']\s*[\"']", _tag)) \
+                or "aria-hidden" in _tlow \
+                or "role=\"presentation\"" in _tlow \
+                or "role='presentation'" in _tlow
+            if not _sized and not _decorative \
+                    and not img_in_demo_context(text, _m.start()):
+                add(by_id["img-no-size"], _ln, _line)
+    if ext in UI_EXT:
+        # M3: counting rules fire only when the absolute count reaches the
+        # old threshold AND the density (markup-only count per 100 opening
+        # tags) reaches the calibrated bar. Density bars in DENSITY_BARS.
+        _tags = tag_count(text)
+        _dens = (lambda n: n / _tags * 100) if _tags else (lambda n: 0.0)
+        blur = count_outside(
+            re.compile(r"backdrop-(blur|filter)|backdrop-filter\s*:\s*blur", re.I),
+            text, spans)
+        if blur > 2 and _dens(blur) >= DENSITY_BARS["glass-overuse"]:
             add(by_id["glass-overuse"], 1, f"{blur} backdrop blur surfaces")
-        pills = len(re.findall(r"rounded-full|border-radius\s*:\s*(9999px|50%)", text))
-        if pills >= 6:
+        pills = count_outside(
+            re.compile(r"rounded-full|border-radius\s*:\s*(9999px|50%)"),
+            text, spans)
+        if pills >= 6 and _dens(pills) >= DENSITY_BARS["pill-everything"]:
             add(by_id["pill-everything"], 1, f"{pills} pill radius uses")
         card_hits = [(m.group(2), m.start()) for m in re.finditer(
             r'class(Name)?\s*=\s*["\']([^"\']*(?:card|Card)[^"\']*)["\']', text)]
@@ -886,10 +1510,17 @@ def scan_file(path):
                 if distinct_card_content(text, positions):
                     continue
                 add(by_id["identical-cards"], 1, f"class '{cls[:60]}' x{n}")
-        if re.search(r"(card[^\n]{0,200}){2,}", text) and text.count("card") >= 8:
-            # crude nesting signal, flagged once
-            if re.search(r"<\w+[^>]*card[^>]*>\s*<\w+[^>]*card", text, re.I):
-                add(by_id["nested-cards"], 1, "card element directly inside a card element")
+        # M1 nested-cards: a card component nested directly inside another
+        # card component (same line, adjacent tags). BEM sub-elements and
+        # the substring 'card' in a class name no longer count.
+        if nested_card_pairs(text) >= 1:
+            add(by_id["nested-cards"], 1, "card element directly inside a card element")
+        # M6 eyebrow-chip: an eyebrow carrying a statistic is advisory;
+        # a generic label stays purpose. Runs before the saas-2026-cluster
+        # support check, which reads 'eyebrow-chip' from fired findings.
+        for _ln, _snippet, _content in eyebrow_hits(text, lines, spans):
+            add(by_id["eyebrow-chip"], _ln, _snippet,
+                sev="advisory" if _content else "purpose")
         fades = len(re.findall(r"fade[-_ ]?up|FadeUp|data-aos", text, re.I))
         if fades >= 5:
             add(by_id["fade-up-everywhere"], 1, f"{fades} fade-up entrances")
@@ -932,31 +1563,61 @@ def scan_file(path):
         sizes = distinct_vals("font-size")
         if len(sizes) >= 8:
             add(by_id["font-size-sprawl"], 1, f"{len(sizes)} distinct font-size values")
-        tw_colors = len(re.findall(
+        tw_colors = count_outside(re.compile(
             r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-"
-            r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",
-            text))
-        if tw_colors >= 8:
+            r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b"),
+            text, spans)
+        if tw_colors >= 8 and _dens(tw_colors) >= DENSITY_BARS["tailwind-defaults"]:
             add(by_id["tailwind-defaults"], 1, f"{tw_colors} default Tailwind color utilities")
-        lucide = set(re.findall(
-            r"\b(Sparkles|Zap|Shield|Rocket|Star|Check|ArrowRight|Play|Heart|Globe|Lock|Users|BarChart3?|Settings|Search|Menu|ChevronRight|Clock|Award|Target|TrendingUp|Layers|Database|Cloud|Bell|Calendar|Mail|Phone|MapPin|CreditCard|ShoppingCart|Truck|RefreshCw|Headphones|ThumbsUp|BadgeCheck|Wand2|Bot|Cpu)\b",
-            text))
+        # M1 lucide-stock: a name counts only in icon-component context --
+        # a <Name> component tag, a NameIcon suffix, an import, a data-icon
+        # attribute, or inside an <svg> opening tag that also names the
+        # lucide library. Bare English words ('Bot abuse', 'Check all your
+        # details') no longer count. The component/import checks stay
+        # case-sensitive, as the original rule was.
+        _lucide_names = {"Sparkles", "Zap", "Shield", "Rocket", "Star", "Check",
+                         "ArrowRight", "Play", "Heart", "Globe", "Lock", "Users",
+                         "BarChart3", "BarChart", "Settings", "Search", "Menu",
+                         "ChevronRight", "Clock", "Award", "Target", "TrendingUp",
+                         "Layers", "Database", "Cloud", "Bell", "Calendar",
+                         "Mail", "Phone", "MapPin", "CreditCard", "ShoppingCart",
+                         "Truck", "RefreshCw", "Headphones", "ThumbsUp",
+                         "BadgeCheck", "Wand2", "Bot", "Cpu"}
+        _svg_tags = [m.group(0) for m in re.finditer(r"<svg\b[^>]*>", text, re.I)
+                     if "lucide" in m.group(0).lower()]
+        lucide = set()
+        for _name in _lucide_names:
+            _ctx_rx = re.compile(
+                r"<" + _name + r"\b|" + _name + r"Icon\b|import[^\n;]*\b" + _name + r"\b|"
+                r"data-icon\s*=\s*[\"'][^\"']*" + _name)
+            for _m in _ctx_rx.finditer(text):
+                if not inside_spans(spans, _m.start()):
+                    lucide.add(_name)
+                    break
+            if _name in lucide:
+                continue
+            for _svg in _svg_tags:
+                if _name.lower() in _svg.lower():
+                    lucide.add(_name)
+                    break
         if len(lucide) >= 4:
             add(by_id["lucide-stock"], 1, f"{len(lucide)} stock lucide icons: {', '.join(sorted(lucide)[:6])}")
-        low = text.lower()
-        if "text-center" in low and "justify-center" in low and "<h1" in low:
+        # M4 centered-hero: the h1 itself or an ancestor within
+        # CENTERED_HERO_DEPTH levels must carry a centering signal. A
+        # 'text-center' scattered elsewhere in the file no longer counts.
+        _centered = any(
+            dist is not None and dist <= CENTERED_HERO_DEPTH
+            for _pos, dist in h1_centering_distances(text))
+        if _centered:
             add(by_id["centered-hero"], 1, "text-center + justify-center + h1")
-        stock_pairs = [
-            ("ibm plex sans", "ibm plex mono"),
-            ("archivo", "ibm plex mono"), ("space grotesk", "inter"),
-            ("poppins", "inter"), ("plus jakarta sans", "inter"),
-            ("playfair display", "inter"), ("montserrat", "open sans"),
-            ("sora", "inter"), ("manrope", "inter"),
-        ]
-        for fa, fb in stock_pairs:
-            if fa in low and fb in low:
-                add(by_id["stock-font-pair"], 1, f"stock pairing: {fa} + {fb}")
-                break
+        # M1 stock-font-pair: word boundaries on both names, and both must
+        # appear in a font-loading context (font-family, @font-face, font
+        # <link>). 'inter' inside 'pointer' / 'internationally' no longer
+        # counts; 'sora' inside 'Sorani' no longer counts.
+        for fa, fb in _font_pair_hits(text, spans):
+            add(by_id["stock-font-pair"], 1, f"stock pairing: {fa} + {fb}")
+            break
+        low = text.lower()
         cream = any(h in low for h in ("#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"))
         ink = any(h in low for h in ("#1a1a18", "#111111", "#171717", "#1a1a1a", "#000000"))
         red = any(h in low for h in ("#c1271b", "#dc2626", "#e11d48", "#ff3b30", "#d92b2b"))
@@ -1001,18 +1662,35 @@ def scan_file(path):
             add(by_id["otp-boxes"], 1, f"{otp} single-character OTP boxes")
         if re.search(r"@keyframes|animation\s*:", text, re.I) and "prefers-reduced-motion" not in low:
             add(by_id["no-reduced-motion"], 1, "animations with no prefers-reduced-motion path")
-        pure_black = re.search(r"#000000\b|#000\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)", text, re.I)
-        pure_white = re.search(r"#ffffff\b|#fff\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)", text, re.I)
-        if pure_black and pure_white:
+        # M1 pure-black-white: #000/#fff count only in content-surface
+        # context. Matches inside an <svg> span (logo fills like
+        # fill="var(--customerLogoColor, #000)") or inside a fill=
+        # attribute value are logo ink, not a chosen black/white surface.
+        # A <style> block is NOT excluded: it defines the page's own
+        # colors, which is exactly content-surface context (2026-12-06:
+        # excluding it broke the absorbed-rules probe, whose #000/#fff
+        # live in a <style> block).
+        _bw_black = [m for m in re.finditer(
+            r"#000000\b|#000\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)", text, re.I)
+            if not inside_spans(svg_spans, m.start())
+            and not re.search(r"fill\s*=\s*[\"'][^\"']*$",
+                              text[max(0, m.start() - 80):m.start()], re.I)]
+        _bw_white = [m for m in re.finditer(
+            r"#ffffff\b|#fff\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)", text, re.I)
+            if not inside_spans(svg_spans, m.start())
+            and not re.search(r"fill\s*=\s*[\"'][^\"']*$",
+                              text[max(0, m.start() - 80):m.start()], re.I)]
+        if _bw_black and _bw_white:
             add(by_id["pure-black-white"], 1, "pure #000 and pure #fff in one surface")
-        fams = set(re.findall(
+        fams = set_outside(re.compile(
             r"\b(?:text|bg|border|ring|from|via|to|fill|stroke)-"
-            r"(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b",
-            text))
-        if len(fams) >= 4:
+            r"(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b"),
+            text, spans)
+        if len(fams) >= 4 and _dens(len(fams)) >= DENSITY_BARS["accent-sprawl"]:
             add(by_id["accent-sprawl"], 1, f"{len(fams)} accent families: {', '.join(sorted(fams))}")
-        arbitrary = len(re.findall(r"-\[\d+(\.\d+)?(px|rem|em|%)\]", text))
-        if arbitrary >= 8:
+        arbitrary = count_outside(
+            re.compile(r"-\[\d+(\.\d+)?(px|rem|em|%)\]"), text, spans)
+        if arbitrary >= 8 and _dens(arbitrary) >= DENSITY_BARS["arbitrary-values"]:
             add(by_id["arbitrary-values"], 1, f"{arbitrary} arbitrary pixel values")
         webgl = ("getcontext" in low and "webgl" in low) or "webglrenderer" in low
         if webgl and "requestanimationframe" in low and "prefers-reduced-motion" not in low and "matchmedia" not in low:
@@ -1088,6 +1766,13 @@ def scan_file(path):
                 if m.group(1).lower() == "input" and re.search(
                         r"type\s*=\s*[\"'](hidden|submit|button|reset|image)[\"']", tlow):
                     continue
+                # M6 input-no-label: a non-user-facing control does not
+                # fire -- an internal tabindex="-1" input, or a control
+                # inside an aria-hidden subtree.
+                if re.search(r"tabindex\s*=\s*[\"']-1[\"']", tlow):
+                    continue
+                if hidden and inside_spans(hidden, m.start()):
+                    continue
                 if "aria-label" in tlow:
                     continue
                 idm = re.search(r"\bid\s*=\s*[\"']([^\"']+)[\"']", tag, re.I)
@@ -1099,13 +1784,39 @@ def scan_file(path):
                 add(by_id["input-no-label"], line_no,
                     lines[line_no - 1] if line_no - 1 < len(lines) else tag)
     if ext in COPY_EXT:
-        triads = len(re.findall(r"\b\w+,\s+\w+,\s+and\s+\w+\b", text))
+        # M1 triad-copy: count only triads whose three items are all
+        # adjectives (TRIAD_ADJECTIVES), in visible copy only (M2).
+        triads = 0
+        for _m in re.finditer(
+                r"\b([A-Za-z][\w-]*),\s+([A-Za-z][\w-]*),\s+and\s+([A-Za-z][\w-]*)\b",
+                text):
+            if spans and inside_spans(spans, _m.start()):
+                continue
+            if all(_w.lower() in TRIAD_ADJECTIVES
+                   for _w in (_m.group(1), _m.group(2), _m.group(3))):
+                triads += 1
         if triads >= 3:
             add(by_id["triad-copy"], 1, f"{triads} adjective triads")
-        for line_no, snippet in slop_word_hits(text, lines):
-            add(by_id["slop-word"], line_no, snippet)
+        # M2+M5 slop-word: hits in visible copy only; purpose above the
+        # dose bar, advisory below.
+        _slop_hits, _slop_forms, _slop_occ = slop_word_hits(text, lines, spans)
+        if _slop_hits:
+            _words = visible_words(text, spans)
+            _sev = dose_severity("slop-word", _slop_forms, _slop_occ, _words)
+            for line_no, snippet in _slop_hits:
+                add(by_id["slop-word"], line_no, snippet, sev=_sev)
         for line_no, snippet in brand_word_hits(text, lines):
             add(by_id["copy-brand-word"], line_no, snippet)
+        # M1 placeholder-identity ('Your Company' helper) and trusted-by
+        # ('backed by' helper): the line-loop regex covers the other
+        # alternatives; the helpers cover the context-sensitive ones.
+        for line_no, snippet in your_company_hits(text, lines, spans):
+            add(by_id["placeholder-identity"], line_no, snippet)
+        for line_no, snippet in backed_by_hits(text, lines, spans):
+            add(by_id["trusted-by"], line_no, snippet)
+        # M6 fake-proof: claims in the site's own voice only.
+        for line_no, snippet in fake_proof_hits(text, lines, spans):
+            add(by_id["fake-proof"], line_no, snippet)
     if ext in {".jsx", ".tsx", ".js", ".ts"}:
         if "useEffect" in text and "fetch(" in text and "AbortController" not in text:
             add(by_id["useeffect-fetch"], 1, "useEffect + fetch( with no AbortController")

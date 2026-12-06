@@ -326,6 +326,13 @@ def main():
         # Distinct cards: one component rendered with different content
         # (stripe.com case-study cards: distinct link, image, title,
         # description each). identical-cards must stay silent here.
+        # (2026-12-06 looseness slice: expected score was 17 = nested-cards
+        # purpose 5 + img-no-size quality 3 x 4 imgs; both are now silent
+        # on this fixture by design -- the cards are siblings, not nested
+        # (M1 nested-cards), and the imgs carry alt="" (D-B decorative
+        # marker for img-no-size). Both were false positives on
+        # distinct-content sibling cards; the probe's purpose --
+        # identical-cards silent -- is unchanged, score is now 0.)
         ic_neg = os.path.join(td, "cards-distinct.html")
         open(ic_neg, "w").write(
             "<html><body>\n"
@@ -334,7 +341,7 @@ def main():
             "<a class=\"case-study-card\" href=\"/customers/runway\"><div class=\"case-study-card__media\"><picture><img class=\"case-study-card__image\" src=\"https://images.stripeassets.com/runway.png\" alt=\"\"></picture></div><div class=\"case-study-card__title\"><h3>Runway protects developer time with no-code solutions from Stripe</h3><p>Read Runway's story</p></div></a>\n"
             "<a class=\"case-study-card\" href=\"/customers/ramp\"><div class=\"case-study-card__media\"><picture><img class=\"case-study-card__image\" src=\"https://images.stripeassets.com/ramp.png\" alt=\"\"></picture></div><div class=\"case-study-card__title\"><h3>Ramp scales finance automation for thousands of businesses</h3><p>Read Ramp's story</p></div></a>\n"
             "</body></html>\n")
-        check_parity("parity: identical-cards silent on distinct-content cards", ic_neg, 17)
+        check_parity("parity: identical-cards silent on distinct-content cards", ic_neg, 0)
 
     # 4f. 2026 SaaS cluster + severity layers (slice 2026-12-04): the
     # cluster rule needs the full palette core (cream + terracotta +
@@ -1386,6 +1393,281 @@ print("rounds OK")
                       rg is not None
                       and "  PASS  copy_lint (copy catalog + budgets)" in rg.stdout,
                       (rg.stdout[-160:] if rg else "timeout"))
+
+    # 4j. looseness calibration (slice 2026-12-06): M1-M6. Each probe
+    # pins one mechanism: the FP no longer fires AND the genuine
+    # pattern still fires. check_parity pins score + finding identity
+    # in Python, Go and Rust. Dose bars are the IMPLEMENTED bars
+    # (buzzword purpose iff >=5 distinct visible forms OR density
+    # >=10/1,000 visible words -- the design's ">=3 forms" was wrong:
+    # stripe has 4 visible forms, so >=3 cannot separate; see the
+    # calibration log, deviation D-1). Fuzz parity is the existing
+    # probe at #20 (fuzz_parity.py, "0 mismatch"), not duplicated here.
+    with tempfile.TemporaryDirectory() as td:
+        def j_ids(cmd, path):
+            r = run(cmd + ["--json", path])
+            try:
+                data = json.loads(r.stdout)
+                return {f["rule"] for res in data["results"] for f in res["findings"]}
+            except Exception:
+                return {"parse-error"}
+
+        def j_sev(cmd, path, rule):
+            r = run(cmd + ["--json", path])
+            try:
+                data = json.loads(r.stdout)
+                return {f["severity"] for res in data["results"]
+                        for f in res["findings"] if f["rule"] == rule}
+            except Exception:
+                return {"parse-error"}
+
+        def j_count(cmd, path, rule):
+            r = run(cmd + ["--json", path])
+            try:
+                data = json.loads(r.stdout)
+                return sum(1 for res in data["results"] for f in res["findings"]
+                           if f["rule"] == rule)
+            except Exception:
+                return -1
+
+        def j_snip(cmd, path, rule):
+            r = run(cmd + ["--json", path])
+            try:
+                data = json.loads(r.stdout)
+                return [f["snippet"] for res in data["results"] for f in res["findings"]
+                        if f["rule"] == rule]
+            except Exception:
+                return ["parse-error"]
+
+        def _long_clean(inject):
+            # 50 varied paragraphs, ~1,500 visible words, for the M5
+            # dose probes. inject maps a paragraph index to the phrase
+            # that replaces "the migration report" there.
+            paras = []
+            for i in range(50):
+                paras.append(
+                    f"<p>Section {i}: the migration report lists every table that changed "
+                    f"between schema version {i} and {i+1}, with row counts before and after. "
+                    f"Tables that lost rows are marked and link to the archived rows for review.</p>")
+            for idx, rep in inject.items():
+                paras[idx] = paras[idx].replace("the migration report", rep)
+            return "<html><body><h1>Manual</h1>" + "".join(paras) + "</body></html>\n"
+
+        def _w(name, html):
+            p = os.path.join(td, name)
+            open(p, "w").write(html)
+            return p
+
+        # -- M1 count-up-stats: bare data-target="true" (scroll-snap)
+        # is not a count-up; a real count-up still fires.
+        check_parity("4j M1 count-up-stats silent on data-target scroll-snap",
+                     _w("m1-countup-neg.html",
+                        '<html><body><div data-target="true" class="snap">x</div>'
+                        '<p>Scroll to the section you need.</p></body></html>\n'), 0)
+        check_parity("4j M1 count-up-stats fires on a real count-up",
+                     _w("m1-countup-pos.html",
+                        '<html><body><span class="count-up" data-count="500">0</span></body></html>\n'), 1)
+        # -- M1 binary-contrast: colloquial denial ("not exactly X, but
+        # [instruction]") is not the "not X, but Y" formula; a determiner
+        # Y still fires. (The neg fixture also fires buzzword on
+        # "cutting edge" -- that is correct, the probe pins the score.)
+        check_parity("4j M1 binary-contrast silent on colloquial denial",
+                     _w("m1-binary-neg.html",
+                        "<html><body><p>It is not exactly cutting edge, but just throw a screen "
+                        "size in front of literally any utility to apply it at a specific "
+                        "breakpoint.</p></body></html>\n"), 5)
+        check_parity("4j M1 binary-contrast fires on not-just-X-but-Y",
+                     _w("m1-binary-pos.html",
+                        "<html><body><p>It is not just a tool, but a platform for the whole team.</p></body></html>\n"), 2)
+        # -- M1 placeholder-identity: instructional phrases are not
+        # placeholders; a standalone "Your Company" still fires.
+        check_parity("4j M1 placeholder-identity silent on Start/Enter your company",
+                     _w("m1-placeholder-neg.html",
+                        '<html><body><p>Start your company today. Enter your company website below.</p></body></html>\n'), 0)
+        check_parity("4j M1 placeholder-identity fires on standalone Your Company",
+                     _w("m1-placeholder-pos.html",
+                        '<html><body><label>Company <input type="text" placeholder="Your Company"></label></body></html>\n'), 5)
+        # -- M1 lucide-stock: bare English words are not icon usage;
+        # four component-tag icons still fire.
+        check_parity("4j M1 lucide-stock silent on plain English words",
+                     _w("m1-lucide-neg.html",
+                        "<html><body><p>Bot abuse is blocked. Check all your details before you submit.</p></body></html>\n"), 0)
+        check_parity("4j M1 lucide-stock fires on four component-tag icons",
+                     _w("m1-lucide-pos.html",
+                        "<html><body><Bot size={20}/><Rocket size={20}/><Sparkles size={20}/><Zap size={20}/></body></html>\n"), 6)
+        # -- M1 stock-font-pair: substrings inside ordinary words are
+        # not font names; a loaded stock pair still fires.
+        check_parity("4j M1 stock-font-pair silent on Sorani/internationally/Internet",
+                     _w("m1-font-neg.html",
+                        "<html><body><p>Sorani is spoken internationally. The Internet connects us all.</p></body></html>\n"), 0)
+        check_parity("4j M1 stock-font-pair fires on a loaded stock pair",
+                     _w("m1-font-pos.html",
+                        "<html><head><style>body{font-family:'Archivo',sans-serif}"
+                        ".m{font-family:'IBM Plex Mono',monospace}</style></head>"
+                        "<body><p>x</p></body></html>\n"), 1)
+        # -- M1 pure-black-white: svg logo fills are not a chosen
+        # surface; #000/#fff in the page's own <style> still fires
+        # (a <style> block IS content-surface context -- 2026-12-06
+        # fix, the absorbed-rules probe relies on it).
+        check_parity("4j M1 pure-black-white silent on svg logo fills",
+                     _w("m1-pbw-neg.html",
+                        '<html><body><svg><path fill="var(--customerLogoColor, #000)" d="M0 0"/>'
+                        '<path fill="#fff" d="M0 0"/></svg></body></html>\n'), 0)
+        check_parity("4j M1 pure-black-white fires on #000/#fff in own style",
+                     _w("m1-pbw-pos.html",
+                        "<html><head><style>.a{color:#000;background:#fff}</style></head>"
+                        "<body><p>x</p></body></html>\n"), 1)
+        # -- M1 triad-copy: product/navigation lists are not adjective
+        # triads; three genuine adjective triads still fire.
+        check_parity("4j M1 triad-copy silent on product lists",
+                     _w("m1-triad-neg.html",
+                        "<html><body><p>Payments, Terminal, Connect, Radar, and Stripe Sigma.</p></body></html>\n"), 0)
+        check_parity("4j M1 triad-copy fires on three adjective triads",
+                     _w("m1-triad-pos.html",
+                        "<html><body>"
+                        "<p>Our editor is powerful, intuitive, and scalable.</p>"
+                        "<p>The dashboard is fast, flexible, and reliable.</p>"
+                        "<p>Support is friendly, responsive, and trusted.</p>"
+                        "</body></html>\n"), 6)
+        # -- M1 nested-cards: a BEM sub-element inside a card component
+        # is not card-in-card nesting; real nesting still fires.
+        check_parity("4j M1 nested-cards silent on BEM sub-elements",
+                     _w("m1-nested-neg.html",
+                        '<html><body><button class="modular-solutions-bento-card">'
+                        '<div class="modular-solutions-bento-card__text">x</div></button></body></html>\n'), 1)
+        check_parity("4j M1 nested-cards fires on real card-in-card nesting",
+                     _w("m1-nested-pos.html",
+                        '<html><body>\n<div class="card"><div class="card">x</div></div>\n'
+                        "<p>card one</p>\n<p>card two</p>\n<p>card three</p>\n"
+                        "<p>card four</p>\n<p>card five</p>\n<p>card six</p>\n</body></html>\n"), 5)
+        # -- M1 numbered-sections: date strings are not section
+        # numbering; "01/ Getting started" still fires.
+        check_parity("4j M1 numbered-sections silent on date strings",
+                     _w("m1-numbered-neg.html",
+                        "<html><body><dl><dt>Date</dt><dd><span>03/28</span></dd></dl></body></html>\n"), 0)
+        check_parity("4j M1 numbered-sections fires on section numbering",
+                     _w("m1-numbered-pos.html",
+                        "<html><body><h2>01/ Getting started</h2><h2>02/ Configuration</h2></body></html>\n"), 1)
+        # -- M1 trusted-by: "backed by" needs a brand/number object;
+        # "Trusted by 10K+ users" still fires.
+        check_parity("4j M1 trusted-by silent on backed-by-a-framework",
+                     _w("m1-trusted-neg.html",
+                        "<html><body><p>Our service is backed by a robust compliance framework.</p></body></html>\n"), 5)
+        check_parity("4j M1 trusted-by fires on Trusted by 10K+ users",
+                     _w("m1-trusted-pos.html",
+                        "<html><body><p>Trusted by 10K+ users</p></body></html>\n"), 2)
+        # -- M1 img-no-size: CSS-class sizing counts as sized; an
+        # <img> with no sizing at all still fires.
+        check_parity("4j M1 img-no-size silent on CSS-class sizing",
+                     _w("m1-imgsize-neg.html",
+                        '<html><body><img src="a.png" alt="A chart" class="h-48 w-full"></body></html>\n'), 0)
+        check_parity("4j M1 img-no-size fires on an unsized img",
+                     _w("m1-imgsize-pos.html",
+                        '<html><body><img src="a.png" alt="A chart"></body></html>\n'), 3)
+        # -- M2 visible copy: copy rules must not fire on content that
+        # exists only in <script>; file-level counts must not count it.
+        check_parity("4j M2 copy rules silent on script-only copy",
+                     os.path.join(examples, "script-only-copy.html"), 0)
+        _sw = _w("m2-slopword-name.html",
+                 '<html><body><p>Our world-class support team answers within the hour.</p>\n'
+                 '<script>const t = "empowers every team";</script></body></html>\n')
+        check("4j M2 slop-word names the visible form, not the script form",
+              j_snip(det, _sw, "slop-word")
+              and all("world-class" in s for s in j_snip(det, _sw, "slop-word"))
+              and all("empowers" not in s for s in j_snip(det, _sw, "slop-word")),
+              str(j_snip(det, _sw, "slop-word")))
+        check_parity("4j M2 file-level counts ignore script payloads",
+                     _w("m2-script-counts.html",
+                        "<html><head><style>.a{color:#3b82f6}</style></head><body><p>Clean copy.</p>"
+                        "<script>const c = 'bg-blue-500 text-red-500 border-green-500 ring-purple-500 "
+                        "bg-amber-500 text-cyan-500 border-rose-500 ring-emerald-500';</script></body></html>\n"), 0)
+        # -- M3 density: counting rules stay silent on a large clean
+        # page and still fire on a small dense one.
+        check_parity("4j M3 counting rules silent on large-clean",
+                     os.path.join(examples, "large-clean.html"), 0)
+        check("4j M3 counting rules still fire on dense vibe-sample",
+              "tailwind-defaults" in j_ids(det, os.path.join(examples, "vibe-sample.html"))
+              and "accent-sprawl" in j_ids(det, os.path.join(examples, "vibe-sample.html"))
+              and j_sev(det, os.path.join(examples, "vibe-sample.html"), "tailwind-defaults") == {"purpose"})
+        # -- M4 locality: centered-hero needs a centering ancestor of
+        # the h1 itself, not classes scattered through the file.
+        check_parity("4j M4 centered-hero silent when h1 is not centered",
+                     _w("m4-hero-neg.html",
+                        '<html><body><div class="text-center">x</div><div class="justify-center">y</div>'
+                        "<h1>Title</h1><p>text</p></body></html>\n"), 0)
+        check_parity("4j M4 centered-hero fires when the h1 container is centered",
+                     _w("m4-hero-pos.html",
+                        '<html><body><div class="text-center justify-center"><h1>Hi</h1></div></body></html>\n'), 1)
+        # -- M5 dose: below the bar the copy purpose rules are advisory,
+        # above it they stay purpose. Bars are the implemented ones
+        # (buzzword >=5 forms or >=10/1,000 words; slop-word >=2 forms
+        # or >=3/1,000; generic-cta >=2 forms).
+        check_parity("4j M5 buzzword advisory on 2 forms in 1,500 words",
+                     _w("m5-buzzword-low.html",
+                        _long_clean({10: "the cutting edge migration report",
+                                     20: "the seamless migration report"})), 1)
+        check("4j M5 buzzword purpose on 5 dense forms",
+              j_sev(det, _w("m5-buzzword-high.html",
+                            "<html><body><p>Revolutionary, seamless, cutting edge, effortless, game-changing.</p></body></html>\n"),
+                    "buzzword") == {"purpose"})
+        check_parity("4j M5 slop-word advisory on 1 form in 1,500 words",
+                     _w("m5-slopword-low.html",
+                        _long_clean({10: "the world-class migration report"})), 1)
+        check("4j M5 slop-word purpose on vibe-sample (2 forms, 8.4/1,000)",
+              j_sev(det, os.path.join(examples, "vibe-sample.html"), "slop-word") == {"purpose"})
+        check_parity("4j M5 generic-cta advisory on one repeated form",
+                     _w("m5-cta-one.html",
+                        '<html><body><a href="/a">Get Started</a><a href="/b">Get Started</a>'
+                        '<a href="/c">Get Started</a></body></html>\n'), 1)
+        check_parity("4j M5 generic-cta purpose on two distinct forms",
+                     _w("m5-cta-two.html",
+                        '<html><body><a href="/a">Get Started</a><a href="/b">Learn More</a></body></html>\n'), 5)
+        check("4j M5 dose guardrail: slop-sample and vibe-sample stay 100",
+              score(det, os.path.join(examples, "slop-sample.html")) == 100
+              and score(det, os.path.join(examples, "vibe-sample.html")) == 100)
+        # -- M6 context: hard rules scope to real content, not
+        # decorative / internal / attributed / statistical cases.
+        check_parity("4j M6 img-no-alt silent on a marked decorative image",
+                     _w("m6-alt-deco.html",
+                        '<html><body><img src="deco.png" aria-hidden="true"></body></html>\n'), 0)
+        check_parity("4j M6 img-no-alt hard on a content image without alt",
+                     _w("m6-alt-content.html",
+                        '<html><body><img src="hero.png"></body></html>\n'), 13)
+        check_parity("4j M6 input-no-label silent on a tabindex=-1 input",
+                     _w("m6-input-neg.html",
+                        '<html><body><input type="text" tabindex="-1"></body></html>\n'), 0)
+        check_parity("4j M6 input-no-label hard on a real form input",
+                     _w("m6-input-pos.html",
+                        '<html><body><input type="text" placeholder="Name"></body></html>\n'), 10)
+        check("4j M6 fake-proof silent on an attributed quote, hard in own voice",
+              score(det, os.path.join(examples, "testimonial-quote.html")) == 10
+              and j_count(det, os.path.join(examples, "testimonial-quote.html"), "fake-proof") == 1
+              and j_sev(det, os.path.join(examples, "testimonial-quote.html"), "fake-proof") == {"hard"})
+        check_parity("4j M6 img-no-size silent on a decorative image",
+                     _w("m6-imgsize-deco.html",
+                        '<html><body><img src="deco.png" alt="" aria-hidden="true"></body></html>\n'), 0)
+        check_parity("4j M6 eyebrow-chip advisory on a statistics eyebrow",
+                     os.path.join(examples, "eyebrow-stat.html"), 1)
+        check("4j M6 eyebrow-chip purpose on a generic label",
+              j_sev(det, os.path.join(examples, "eyebrow-label.html"), "eyebrow-chip") == {"purpose"})
+        # -- Guardrails: the frozen corpus must not move; the new
+        # fixtures must behave as designed. (Render-only-slop render
+        # score 18 is pinned by the ship_gate rendered-DOM probe.)
+        check("4j guardrail: clean fixtures stay 0, slop stays 100, midband 1, dark-instrument 5",
+              score(det, os.path.join(examples, "clean-sample.html")) == 0
+              and score(det, os.path.join(examples, "clean-modern.html")) == 0
+              and score(det, os.path.join(examples, "vibe-fixed.html")) == 0
+              and score(det, os.path.join(examples, "slop-sample.html")) == 100
+              and score(det, os.path.join(examples, "vibe-sample.html")) == 100
+              and score(det, os.path.join(examples, "zero-tell-midband.html")) == 1
+              and score(det, os.path.join(examples, "dark-instrument-sample.html")) == 5
+              and score(det, os.path.join(examples, "modern-popular.html")) == 1
+              and score(det, os.path.join(examples, "tidiness-messy.html")) == 0
+              and score(det, os.path.join(examples, "render-only-slop.html")) == 0)
+        check_parity("4j guardrail: large-slop still FAILs",
+                     os.path.join(examples, "large-slop.html"), 100)
+        check_parity("4j guardrail: large-clean detector PASS",
+                     os.path.join(examples, "large-clean.html"), 0)
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:

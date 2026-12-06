@@ -78,34 +78,6 @@ fn rx(p: &str) -> Regex {
     Regex::new(&format!("(?i){p}")).expect("bad regex")
 }
 
-fn img_rx() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| rx(r"<img"))
-}
-
-fn img_tag_lacks_attr(line: &str, attr: &Regex) -> bool {
-    // Mirror Python's <img(?![^>]*\battr\s*=)[^>]*>: fire iff some <img>
-    // tag on the line closes without the attribute inside that tag.
-    // An attribute on another element on the same line does not count.
-    for m in img_rx().find_iter(line) {
-        let after = &line[m.end()..];
-        match after.find('>') {
-            Some(end) => {
-                if !attr.is_match(&after[..end]) {
-                    return true;
-                }
-            }
-            // Unterminated tag: Python needs the closing `>` too.
-            None => return false,
-        }
-    }
-    false
-}
-
-fn has_img_no_attr(line: &str) -> bool {
-    img_tag_lacks_attr(line, &alt_rx())
-}
-
 fn video_segments(line: &str) -> Vec<&str> {
     let bytes = line.as_bytes();
     let needle = b"<video";
@@ -143,8 +115,8 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "shadow-sprawl", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "many distinct box-shadow values, no elevation scale", check: None },
             Rule { id: "font-size-sprawl", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "many distinct font-size values, no type scale", check: None },
             Rule { id: "side-tab", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"border-(left|right)\s*:\s*[2-9]px|border-l-[248]", message: "colored side stripe on a card or row", check: None },
-            Rule { id: "eyebrow-chip", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(eyebrow|kicker)[^<]{0,40}</|rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1", message: "pill or kicker parked above the headline", check: None },
-            Rule { id: "numbered-sections", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*0[123]\s*/|>\s*0[123]\s*</", message: "decorative 01 / 02 / 03 section numbers", check: None },
+            Rule { id: "eyebrow-chip", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "pill or kicker parked above the headline", check: None },
+            Rule { id: "numbered-sections", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*0[123]\s*/\s*[^0-9<]|>\s*0[123]\s*</", message: "decorative 01 / 02 / 03 section numbers", check: None },
             Rule { id: "hero-metric", category: "ui", severity: "advisory", scopes: COPY_EXT, pattern: r"(10K\+|99\.9%|500M\+|120\+|\d+K\+\s*(users|customers))", message: "hero metric or stat without a source in the file", check: None },
             Rule { id: "identical-cards", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "same card class repeated 4+ times with icon, heading, text shape", check: None },
             Rule { id: "nested-cards", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: "", message: "card inside a card (same container class nested)", check: None },
@@ -172,10 +144,8 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "grid-background", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"background-image\s*:[^;]*(linear-gradient\([^)]*1px[^)]*\)\s*,?\s*){2}|bg-grid|dot-grid", message: "grid or dot pattern background", check: None },
             Rule { id: "dead-control", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r#"href\s*=\s*["']#["']|href\s*=\s*["']javascript:void|onClick\s*=\s*\{\s*\(\s*\)\s*=>\s*\{\s*\}\s*\}|onclick\s*=\s*["']\s*["']"#, message: "link or button that does nothing", check: None },
             Rule { id: "clickable-div", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r"<(div|span)[^>]*onClick", message: "clickable div or span instead of a button or link", check: None },
-            Rule { id: "img-no-alt", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "image without alt", check: Some(|line: &str| has_img_no_attr(line)) },
-            Rule { id: "img-no-size", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "image without width, height or aspect ratio", check: Some(|line: &str| {
-                img_tag_lacks_attr(line, &img_size_rx())
-            }) },
+            Rule { id: "img-no-alt", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "image without alt", check: None },
+            Rule { id: "img-no-size", category: "ui", severity: "quality", scopes: UI_EXT, pattern: "", message: "image without width, height or aspect ratio", check: None },
             Rule { id: "outline-none", category: "a11y", severity: "hard", scopes: UI_EXT, pattern: "", message: "focus outline removed", check: Some(|line: &str| {
                 // Mirror Python's (?!.*focus): "focus" only counts AFTER
                 // the outline declaration on the line, not before it.
@@ -207,7 +177,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "why-us-heading", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r">\s*(Kenapa (kami|memilih|pilih)|Why (choose us|us))\b", message: "generic why-us heading, name the brand or the specific reason instead", check: None },
             Rule { id: "fake-strikethrough", category: "copy", severity: "quality", scopes: COPY_EXT, pattern: r"(<s>|<del>)[^<]{0,40}(Rp|\$|€)|harga-coret|was-price|old-price", message: "strikethrough was-price, discounts must be computed not faked", check: None },
             Rule { id: "generic-section-heading", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"<h[23][^>]*>\s*(Our Features|What Our (Clients|Customers) Say|Frequently Asked Questions|Fitur Kami|Pertanyaan yang Sering Diajukan|Layanan Kami)\b", message: "stock section heading verbatim, name the section after its actual content", check: None },
-            Rule { id: "fake-proof", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b", message: "compliance or performance claim, verify evidence", check: None },
+            Rule { id: "fake-proof", category: "copy", severity: "hard", scopes: COPY_EXT, pattern: "", message: "compliance or performance claim, verify evidence", check: None },
             Rule { id: "lorem", category: "copy", severity: "hard", scopes: COPY_OR_CODE, pattern: r"lorem ipsum|dolor sit amet", message: "lorem ipsum placeholder shipped as content", check: None },
             Rule { id: "aphoristic-cadence", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"\b(Not just|More than just|It'?s not about|This is where|Welcome to the future)\b", message: "aphoristic AI sentence cadence", check: None },
             Rule { id: "ai-opener", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"(In today's fast-paced|Whether you're|Say goodbye to|Unlock the power|Look no further|Welcome to the future of|Everything you need to|Designed with you in mind|Built for (modern )?teams|to the next level)", message: "AI sentence opener, interchangeable with any product", check: None },
@@ -231,13 +201,13 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "inline-style", category: "code", severity: "advisory", scopes: JSX_EXT, pattern: "", message: "inline style objects sprawl, no design system", check: None },
             Rule { id: "gradient-blob", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"(blur-(2xl|3xl)|filter:\s*blur\()[^>]{0,100}(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))|(rounded-full|bg-(purple|blue|pink|violet|fuchsia|indigo))[^>]{0,100}(blur-(2xl|3xl)|filter:\s*blur\()|filter\s*:\s*blur\((4[0-9]|[5-9][0-9]|[0-9]{3,})px\)", message: "blurred gradient blob behind the hero, decoration instead of content", check: None },
             Rule { id: "tilted-mockup", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"perspective\s*:|rotate[XY]\s*\(|rotate-\[|skew-[xy]-|transform-style", message: "perspective-tilted product mockup, nobody screenshotted real software that way", check: None },
-            Rule { id: "trusted-by", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"trusted by|as seen (on|in)|featured in|powered by \d|backed by", message: "borrowed-credibility strip, name real customers with permission or cut it", check: None },
-            Rule { id: "count-up-stats", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"count-?up|CountUp|data-count|data-target=|counter[-_ ]?(animate|animation)", message: "animated count-up stat, motion dressing up an unsourced number", check: None },
+            Rule { id: "trusted-by", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"trusted by|as seen (on|in)|featured in|powered by \d", message: "borrowed-credibility strip, name real customers with permission or cut it", check: None },
+            Rule { id: "count-up-stats", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"\bcount-?up\b|CountUp|data-count|data-target\s*=\s*["']?\d|counter[-_]?(animate|animation)"#, message: "animated count-up stat, motion dressing up an unsourced number", check: None },
             Rule { id: "placeholder-avatar", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"ui-avatars\.com|pravatar|dicebear|robohash|i\.pravatar", message: "generated placeholder avatar shipped as a real person", check: None },
             Rule { id: "ai-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#|/\*)\s*(This (function|component|method|class|hook|file)|The (function|component) (handles|renders|returns|creates|is responsible)|Helper (function|method) to|Here we|First, we|Finally,|Note: this|Ensure that|This will|This allows|This ensures|Initialize the|Set up the|Define the|Create the|Fetch the|Handle the)", message: "AI narration comment explaining what the code already says, delete it or state the why", check: None },
             Rule { id: "commented-code", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"^\s*(//|#)\s*(const|let|var|function|return|import|export|if\s*\(|for\s*\(|while\s*\(|class\s+\w+|def\s+\w+)", message: "commented-out code left in the file, version control remembers it", check: None },
             Rule { id: "emoji-comment", category: "code", severity: "advisory", scopes: CODE_EXT, pattern: r"(//|#|/\*).{0,40}[🌀-🫿☀-➿]", message: "emoji in a code comment, decoration where a reason belongs", check: None },
-            Rule { id: "placeholder-identity", category: "copy", severity: "purpose", scopes: COPY_OR_CODE, pattern: r"John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|Your Company|your_api_key|your-api-key|YOUR_API_KEY|api_key_here", message: "placeholder identity shipped as a real person or company", check: None },
+            Rule { id: "placeholder-identity", category: "copy", severity: "purpose", scopes: COPY_OR_CODE, pattern: r"John Doe|Jane Doe|example\.(com|org)|user@example|test@test|Acme (Corp|Inc)|Company Name|your_api_key|your-api-key|YOUR_API_KEY|api_key_here", message: "placeholder identity shipped as a real person or company", check: None },
             Rule { id: "stock-icon-lib", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"heroicons|@heroicons|material-icons|MaterialIcons|font-?awesome|@fortawesome|react-icons/(fa|md|hi|io)|feather-icons|@mui/icons-material", message: "stock icon library as the visual identity, draw one family for this product", check: None },
             Rule { id: "scaffold-title", category: "ui", severity: "hard", scopes: UI_EXT, pattern: r"<title>\s*(Vite \+ React|Create Next App|My App|React App|Vite App|Document|Untitled)\s*</title>|Web site created using create-react-app|Generated by create next app", message: "scaffold default title or meta shipped unchanged, the first thing a source view shows", check: None },
             Rule { id: "scaffold-favicon", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"rel="icon"[^>]*href="[^"]*(vite|react|next)\.svg"|href="[^"]*(vite|react|next)\.svg"[^>]*rel="icon""#, message: "framework default favicon, ship the product's own mark", check: None },
@@ -248,7 +218,7 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "serif-accent-word", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r#"italic[^"]{0,40}font-serif|font-serif[^"]{0,40}italic|Instrument Serif[^<]{0,80}italic"#, message: "one italic serif accent word in a sans page, the current generated hero move", check: None },
             Rule { id: "gradient-avatar", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: r"(avatar|initials)[^>]{0,100}bg-gradient|bg-gradient[^>]{0,100}(avatar|initials)", message: "gradient-letter testimonial avatar, invented people with generated faces", check: None },
             Rule { id: "throat-clearing", category: "copy", severity: "purpose", scopes: COPY_EXT, pattern: r"Here'?s (the thing|what|this|that|why|the problem)|The (uncomfortable )?truth is|Let me be clear|It turns out|Let that sink in|Full stop\.|Make no mistake|Can we talk about", message: "throat-clearing opener announcing the point instead of making it, cut to the point", check: None },
-            Rule { id: "binary-contrast", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ", message: "binary contrast formula (not X, it's Y), state Y directly", check: None },
+            Rule { id: "binary-contrast", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"isn'?t (just )?(the problem|about|a|an|the) [^.,;]{1,40}[.,] (It'?s|But) |not (just )?[A-Za-z][^.,;]{1,40},? but (also )?(just )?(a|an|the|it'?s|its|this|that|these|those|your|our|my|his|her|their|one|some|any|no|each|every|all|both|either|neither|more|most|less|few|many|much) [A-Za-z]|not (just )?[A-Za-z][^.,;]{1,40},? but also [A-Za-z]|not only [A-Za-z][^.,;]{1,40},? but (also )?[A-Za-z]|It'?s not [^.,;]{1,40}\. It'?s ", message: "binary contrast formula (not X, it's Y), state Y directly", check: None },
             Rule { id: "neon-color", category: "ui", severity: "purpose", scopes: UI_EXT, pattern: r"#(00ff41|39ff14|00ff00|7fff00|00ffff|ff00ff|ff10f0|ffff00|ff073a|ccff00|00e5ff|ffea00|76ff03|18ffff|ff4081|e040fb|7c4dff|64ffda|22d3ee|a3e635|4ade80|34d399|e879f9|f472b6|c084fc|a78bfa|facc15)\b", message: "neon color, the fastest visual tell of generated UI; saturation is not identity", check: None },
             Rule { id: "emoji-bullet", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r"(^|\n|<li[^>]*>)\s*(✅|🚀|💡|🔥|⭐|👉|📌|🎯|💪|✨|🔹|✔️|➡️)", message: "emoji used as a list bullet, decoration where structure belongs", check: None },
             Rule { id: "arrow-link", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: r">[^<]{2,40}\s*(→|➜|⟶)\s*</a>", message: "arrow parked after link text, the generated link costume; the words should carry it", check: None },
@@ -378,7 +348,6 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "gradient-text" => &["background-clip", "bg-clip"],
         "glow-shadow" => &["box-shadow", "shadow-["],
         "side-tab" => &["border-"],
-        "eyebrow-chip" => &["eyebrow", "kicker", "rounded-full"],
         "numbered-sections" => &["0"],
         "hero-metric" => &["+", "%"],
         "sparkle-icon" => &["sparkles", "wand", "magic", "bot", "cpu", "zap", "star", "diamond", "rocket", "orb"],
@@ -393,8 +362,6 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "grid-background" => &["background-image", "bg-grid", "dot-grid"],
         "dead-control" => &["href", "onclick"],
         "clickable-div" => &["onclick"],
-        "img-no-alt" => &["<img"],
-        "img-no-size" => &["<img"],
         "outline-none" => &["outline"],
         "gray-on-color" => &["text-"],
         "em-dash" => &["—"],
@@ -405,7 +372,6 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "why-us-heading" => &["kenapa", "why choose", "why us"],
         "fake-strikethrough" => &["<s>", "<del>", "harga-coret", "was-price", "old-price"],
         "generic-section-heading" => &["our features", "what our", "frequently asked", "fitur kami", "pertanyaan yang sering", "layanan kami"],
-        "fake-proof" => &["soc 2", "iso 27001", "hipaa", "gdpr", "enterprise-grade", "bank-level", "faster"],
         "lorem" => &["lorem", "dolor"],
         "aphoristic-cadence" => &["not just", "more than just", "not about", "this is where", "welcome to the future"],
         "banner-comment" => &["===", "---", "###", "/***"],
@@ -419,8 +385,8 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "patch-script" => &[".replace("],
         "gradient-blob" => &["blur"],
         "tilted-mockup" => &["perspective", "rotate", "skew", "transform-style"],
-        "trusted-by" => &["trusted by", "as seen", "featured in", "powered by", "backed by"],
-        "count-up-stats" => &["count", "counter"],
+        "trusted-by" => &["trusted by", "as seen", "featured in", "powered by"],
+        "count-up-stats" => &["count", "counter", "data-target"],
         "placeholder-avatar" => &["avatar", "pravatar", "dicebear", "robohash"],
         "ai-comment" => &["this function", "this component", "this method", "this class", "this hook", "this file", "the function", "the component", "helper", "here we", "first, we", "finally,", "note: this", "ensure that", "this will", "this allows", "this ensures", "initialize the", "set up the", "define the", "create the", "fetch the", "handle the"],
         "buzzword-comment" => &["leverage", "robust", "seamless", "utilize", "delve", "streamline", "cutting-edge", "state-of-the-art"],
@@ -428,7 +394,7 @@ fn prefilter(id: &str) -> &'static [&'static str] {
         "stub-implementation" => &["todo", "notimplementederror", "pass"],
         "commented-code" => &["//", "#"],
         "emoji-comment" => &["//", "#", "/*"],
-        "placeholder-identity" => &["john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your company", "your_api_key", "your-api-key", "api_key_here"],
+        "placeholder-identity" => &["john doe", "jane doe", "example.", "user@example", "test@test", "acme", "company name", "your_api_key", "your-api-key", "api_key_here"],
         "stock-icon-lib" => &["heroicon", "material-icon", "materialicon", "fontawesome", "font-awesome", "fortawesome", "react-icons", "feather-icons", "mui/icons"],
         "scaffold-title" => &["<title>", "create-react-app", "create next app"],
         "scaffold-favicon" => &["vite.svg", "react.svg", "next.svg"],
@@ -599,16 +565,6 @@ fn distinct_card_content(text: &str, positions: &[usize]) -> bool {
     }
     sigs.len() == positions.len()
 }
-fn nested_rx() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| rx(r"<\w+[^>]*card[^>]*>\s*<\w+[^>]*card"))
-}
-fn nested_pair_rx() -> &'static Regex {
-    // Case-sensitive, like Python's re.search(r"(card[^\n]{0,200}){2,}", text):
-    // two "card" hits on one line. Deliberately no (?i) here.
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(card[^\n]{0,200}){2,}").unwrap())
-}
 fn fade_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"fade[-_ ]?up|FadeUp|data-aos"))
@@ -657,10 +613,6 @@ fn alt_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"\balt\s*="))
 }
-fn img_size_rx() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| rx(r"(width|height|aspect-ratio)"))
-}
 fn outline_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| rx(r"outline\s*:\s*(none|0)\b"))
@@ -673,17 +625,13 @@ fn tw_color_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|placeholder|outline|decoration|accent|caret|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b").unwrap())
 }
-fn lucide_rx() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"\b(Sparkles|Zap|Shield|Rocket|Star|Check|ArrowRight|Play|Heart|Globe|Lock|Users|BarChart3?|Settings|Search|Menu|ChevronRight|Clock|Award|Target|TrendingUp|Layers|Database|Cloud|Bell|Calendar|Mail|Phone|MapPin|CreditCard|ShoppingCart|Truck|RefreshCw|Headphones|ThumbsUp|BadgeCheck|Wand2|Bot|Cpu)\b").unwrap())
-}
 fn tag_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"</?([a-zA-Z][a-zA-Z0-9-]*)").unwrap())
 }
 fn triad_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"\b\w+,\s+\w+,\s+and\s+\w+\b").unwrap())
+    R.get_or_init(|| Regex::new(r"\b([A-Za-z][\w-]*),\s+([A-Za-z][\w-]*),\s+and\s+([A-Za-z][\w-]*)\b").unwrap())
 }
 fn saas_grad_purple_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -728,6 +676,140 @@ fn pure_white_rx() -> &'static Regex {
 fn accent_fam_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"\b(?:text|bg|border|ring|from|via|to|fill|stroke)-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b").unwrap())
+}
+// Looseness calibration (2026-12-06) regexes.
+fn tag_full_rx() -> &'static Regex {
+    // Python's _TAG_RX: </?([A-Za-z][A-Za-z0-9-]*)[^>]*>
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"</?([A-Za-z][A-Za-z0-9-]*)[^>]*>").unwrap())
+}
+fn aria_hidden_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"aria-hidden\s*=\s*["']true["']"#))
+}
+fn role_presentation_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"role\s*=\s*["']presentation["']"#))
+}
+fn class_attr_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"class\s*=\s*["']([^"']*)["']"#))
+}
+fn img_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)<img\b[^>]*>").unwrap())
+}
+fn size_class_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"^(h|w|min-h|min-w|max-h|max-w|size|aspect)-").unwrap())
+}
+fn style_size_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"style\s*=\s*["'][^"']*(width|height)\s*:"#))
+}
+fn width_height_attr_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\b(width|height|aspect-ratio)\s*="))
+}
+fn alt_empty_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"\balt\s*=\s*["']\s*["']"#).unwrap())
+}
+fn center_sig_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"text-center|justify-center|mx-auto|text-align\s*:\s*center"))
+}
+fn h1_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<h1\b[^>]*>"))
+}
+fn card_token_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)(?:^|\s)(?:[\w-]*-)?card(?:--[\w-]+)?(?:\s|$)").unwrap())
+}
+fn open_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<([A-Za-z][A-Za-z0-9-]*)[^>]*>").unwrap())
+}
+fn fake_proof_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\b(SOC 2|ISO 27001|HIPAA|GDPR compliant|enterprise-grade|bank-level|300% faster|10x faster)\b"))
+}
+fn attribution_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"[A-Z][a-z]+ [A-Z][a-z]+,\s*[A-Z]").unwrap())
+}
+fn eyebrow_open_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"<([A-Za-z][A-Za-z0-9-]*)[^>]*class\s*=\s*["'][^"']*(?:eyebrow|kicker)[^"']*["'][^>]*>"#))
+}
+fn eyebrow_legacy_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"rounded-full[^>]{0,120}uppercase[^>]{0,200}<h1"))
+}
+fn stat_word_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\b(gdp|revenue|growth|percent|percentage|users|customers|transactions|volume|businesses|countries|payments|uptime|downloads)\b"))
+}
+fn stat_class_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"class\s*=\s*["'][^"']*(value|metric|number|stat)"#))
+}
+fn digit_or_symbol_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\d|%|\$").unwrap())
+}
+fn font_family_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"font-family\s*:\s*([^;}{]+)"))
+}
+fn font_face_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?is)@font-face\s*\{[^}]*\}").unwrap())
+}
+fn link_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<link\b[^>]*>"))
+}
+fn demo_sig_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"clip\s*:|compare|comparison|before-after|slider"))
+}
+fn img_count_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"<img\b"))
+}
+fn your_company_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\bYour Company\b"))
+}
+fn backed_by_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r"\bbacked by\s+"))
+}
+fn backed_word_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"^([A-Za-z0-9][\w.,]*)").unwrap())
+}
+fn word_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"[A-Za-z]+").unwrap())
+}
+fn fill_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"fill\s*=\s*["'][^"']*$"#))
+}
+fn tag_count_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"<[A-Za-z][A-Za-z0-9-]*").unwrap())
+}
+fn svg_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)<svg\b[^>]*>").unwrap())
+}
+fn tabindex_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| rx(r#"tabindex\s*=\s*["']-1["']"#))
 }
 fn arbitrary_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -1258,14 +1340,16 @@ fn phrase_rx(form: &str) -> Option<Regex> {
     Regex::new(&pat).ok()
 }
 
-fn slop_word_hits(text: &str, lines: &[&str]) -> Vec<(usize, String)> {
+fn slop_word_hits(text: &str, lines: &[&str], spans: &[(usize, usize)]) -> (Vec<(usize, String)>, HashSet<String>, usize) {
     let kind = page_kind(text);
     let title = page_title(text);
     let brands = brands_of(text, &title);
-    let spans = brand_spans(text, &brands);
+    let spans_map = brand_spans(text, &brands);
     let flat: Vec<(usize, usize)> =
-        spans.values().flat_map(|v| v.iter().copied()).collect();
+        spans_map.values().flat_map(|v| v.iter().copied()).collect();
     let mut hits: BTreeMap<usize, String> = BTreeMap::new();
+    let mut forms: HashSet<String> = HashSet::new();
+    let mut occ = 0usize;
     for form in SLOP_45 {
         let rx = match phrase_rx(form) {
             Some(r) => r,
@@ -1274,6 +1358,9 @@ fn slop_word_hits(text: &str, lines: &[&str]) -> Vec<(usize, String)> {
         for m in rx.find_iter(text) {
             let start = m.start();
             let end = m.end();
+            if inside_spans(spans, start) {
+                continue;
+            }
             if flat.iter().any(|(s, e)| *s <= start && start < *e) {
                 continue;
             }
@@ -1282,13 +1369,15 @@ fn slop_word_hits(text: &str, lines: &[&str]) -> Vec<(usize, String)> {
             if slop_is_literal(form, &after, &before, &kind) {
                 continue;
             }
+            forms.insert(normalize_form(form));
+            occ += 1;
             let line_no = text[..start].matches('\n').count() + 1;
             if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
                 hits.insert(line_no, lines[line_no - 1].to_string());
             }
         }
     }
-    hits.into_iter().collect()
+    (hits.into_iter().collect(), forms, occ)
 }
 
 fn brand_word_hits(text: &str) -> Vec<(usize, String)> {
@@ -1318,6 +1407,541 @@ fn brand_word_hits(text: &str) -> Vec<(usize, String)> {
         }
     }
     hits
+}
+
+// ---------------------------------------------------------------------------
+// Looseness calibration (2026-12-06) -- M1-M6 for large production pages.
+// Bars are calibrated from measured gaps on the frozen corpus; the gate
+// bars 10/25/40 are unchanged. Every helper mirrors slopbane.py exactly
+// (same algorithm spec, same constants).
+// ---------------------------------------------------------------------------
+const EXCLUDED_TAGS: &[&str] = &["script", "style", "svg", "template", "noscript", "code", "pre"];
+const MARKUP_EXTS: &[&str] = &[".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".md"];
+const VOID_TAGS: &[&str] = &[
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
+const COPY_SPAN_RULES: &[&str] = &[
+    "em-dash", "binary-contrast", "aphoristic-cadence", "ai-opener", "copy-residue",
+    "placeholder-identity", "trusted-by",
+];
+// M4: h1 centering ancestor depth. Gap measured 2026-12-06: vibe-sample
+// distance 1 (parent section) -> tailwind distance 4. N=2 sits in the gap.
+const CENTERED_HERO_DEPTH: usize = 2;
+// M3 density bars, per 100 opening tags in the whole text.
+fn density_bar(id: &str) -> f64 {
+    match id {
+        "tailwind-defaults" => 40.0,
+        "pill-everything" => 3.0,
+        "arbitrary-values" => 5.0,
+        "glass-overuse" => 1.0,
+        "accent-sprawl" => 2.0,
+        _ => 0.0,
+    }
+}
+// M5 dose bars on visible copy: (distinct forms, density per 1000 words).
+// Buzzword forms bar is 5, NOT 3: stripe carries 4 visible forms.
+fn dose_bar(id: &str) -> (usize, Option<f64>) {
+    match id {
+        "buzzword" => (5, Some(10.0)),
+        "slop-word" => (2, Some(3.0)),
+        "generic-cta" => (2, None),
+        "stock-phrase" => (2, Some(3.0)),
+        _ => (usize::MAX, None),
+    }
+}
+// M1 triad-copy: a triad counts only when all three items are adjectives.
+const TRIAD_ADJECTIVES: &[&str] = &[
+    "powerful", "intuitive", "scalable", "seamless", "effortless", "fast", "simple", "smart",
+    "modern", "secure", "reliable", "flexible", "robust", "elegant", "beautiful", "intelligent",
+    "dynamic", "agile", "bold", "clean", "crisp", "sharp", "smooth", "sleek", "swift", "rapid",
+    "instant", "endless", "boundless", "limitless", "infinite", "universal", "global", "complete",
+    "comprehensive", "unified", "integrated", "connected", "automated", "frictionless",
+    "delightful", "magical", "brilliant", "stunning", "gorgeous", "vibrant", "vivid", "rich",
+    "deep", "light", "airy", "minimal", "premium", "luxury", "exclusive", "elite", "superior",
+    "ultimate", "perfect", "ideal", "optimal", "best", "top", "leading", "first", "new", "next",
+    "future", "advanced", "cutting-edge", "state-of-the-art", "revolutionary", "innovative",
+    "groundbreaking", "transformative", "disruptive", "next-gen", "next-generation", "ai-powered",
+    "adaptive", "responsive", "natural", "human", "friendly", "warm", "inviting", "welcoming",
+    "open", "transparent", "honest", "trusted", "proven", "tested", "verified", "certified",
+    "safe", "private", "protected", "encrypted", "compliant",
+];
+const INSTRUCTIONAL_VERBS: &[&str] = &[
+    "start", "enter", "add", "type", "provide", "create", "set", "choose", "select", "input",
+    "write", "use",
+];
+
+fn merge_spans(mut spans: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    spans.sort();
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in spans {
+        if let Some(last) = merged.last_mut() {
+            if a <= last.1 {
+                last.1 = last.1.max(b);
+                continue;
+            }
+        }
+        merged.push((a, b));
+    }
+    merged
+}
+
+fn excluded_spans(text: &str, tags: &[&str]) -> Vec<(usize, usize)> {
+    // (start, end) spans whose content is not visible copy: script, style,
+    // svg, template, noscript, code, pre. Stack scanner; unclosed tags run
+    // to EOF; overlapping spans are merged. Pass tags=&["svg"] for the
+    // svg-only spans pure-black-white needs (M1): a <style> block defining
+    // the page's own colors IS content-surface context, only svg logo
+    // fills are not.
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut stack: Vec<(usize, String)> = Vec::new();
+    for m in tag_full_rx().find_iter(text) {
+        let whole = m.as_str();
+        let tag = tag_full_rx().captures(whole).map(|c| c[1].to_lowercase()).unwrap_or_default();
+        if whole.starts_with("</") {
+            if let Some(j) = stack.iter().rposition(|(_, t)| *t == tag) {
+                spans.push((stack[j].0, m.end()));
+                stack.truncate(j);
+            }
+        } else if tags.contains(&tag.as_str()) && !whole.trim_end().ends_with("/>") {
+            stack.push((m.start(), tag));
+        }
+    }
+    for (st, _) in stack {
+        spans.push((st, text.len()));
+    }
+    merge_spans(spans)
+}
+
+fn hidden_spans(text: &str) -> Vec<(usize, usize)> {
+    // (start, end) spans of elements carrying aria-hidden="true".
+    // Full-tag stack scanner; void and self-closing tags never open a span.
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut stack: Vec<(usize, String, bool)> = Vec::new();
+    for m in tag_full_rx().find_iter(text) {
+        let whole = m.as_str();
+        let tag = tag_full_rx().captures(whole).map(|c| c[1].to_lowercase()).unwrap_or_default();
+        if whole.starts_with("</") {
+            if let Some(j) = stack.iter().rposition(|(_, t, _)| *t == tag) {
+                if stack[j].2 {
+                    spans.push((stack[j].0, m.end()));
+                }
+                stack.truncate(j);
+            }
+        } else if !VOID_TAGS.contains(&tag.as_str()) && !whole.trim_end().ends_with("/>") {
+            let hid = aria_hidden_rx().is_match(whole);
+            stack.push((m.start(), tag, hid));
+        }
+    }
+    for (st, _, hid) in stack {
+        if hid {
+            spans.push((st, text.len()));
+        }
+    }
+    merge_spans(spans)
+}
+
+fn inside_spans(spans: &[(usize, usize)], pos: usize) -> bool {
+    // True when pos lies inside any (start, end) span (binary search).
+    let i = spans.partition_point(|(a, _)| *a <= pos);
+    if i == 0 {
+        return false;
+    }
+    let (a, b) = spans[i - 1];
+    a <= pos && pos < b
+}
+
+fn visible_words(text: &str, spans: &[(usize, usize)]) -> usize {
+    // Visible-word count (M5 density denominator): text outside spans,
+    // tags and entities stripped, tokens containing a letter counted.
+    let mut out = String::new();
+    let mut prev = 0;
+    for (a, b) in spans {
+        out.push_str(&text[prev..*a]);
+        prev = *b;
+    }
+    out.push_str(&text[prev..]);
+    let vis = strip_tag_rx().replace_all(&out, " ");
+    let vis = entity_rx().replace_all(&vis, " ");
+    vis.split_whitespace()
+        .filter(|w| w.chars().any(|c| c.is_ascii_alphabetic()))
+        .count()
+}
+
+fn tag_count(text: &str) -> usize {
+    // Opening-tag count in the whole text (M3 density denominator).
+    tag_count_rx().find_iter(text).count()
+}
+
+fn count_outside(re: &Regex, text: &str, spans: &[(usize, usize)]) -> usize {
+    re.find_iter(text).filter(|m| !inside_spans(spans, m.start())).count()
+}
+
+fn set_outside(re: &Regex, text: &str, spans: &[(usize, usize)]) -> HashSet<String> {
+    re.captures_iter(text)
+        .filter(|c| {
+            let m = c.get(0).unwrap();
+            !inside_spans(spans, m.start())
+        })
+        .filter_map(|c| c.get(1).map(|g| g.as_str().to_string()))
+        .collect()
+}
+
+struct ElemSpan {
+    start: usize,
+    end: usize,
+    tag: String,
+    open: String,
+}
+
+fn element_spans(text: &str) -> Vec<ElemSpan> {
+    // (start, end, tag, whole-opening-tag) for every non-void element,
+    // via a stack scanner. Used for ancestor lookups (M4, M6 demo).
+    let mut elems: Vec<ElemSpan> = Vec::new();
+    let mut stack: Vec<(usize, String, String)> = Vec::new();
+    for m in tag_full_rx().find_iter(text) {
+        let whole = m.as_str();
+        let tag = tag_full_rx().captures(whole).map(|c| c[1].to_lowercase()).unwrap_or_default();
+        if whole.starts_with("</") {
+            if let Some(j) = stack.iter().rposition(|(_, t, _)| *t == tag) {
+                let (st, _, open) = stack[j].clone();
+                elems.push(ElemSpan { start: st, end: m.end(), tag, open });
+                stack.truncate(j);
+            }
+        } else if !VOID_TAGS.contains(&tag.as_str()) && !whole.trim_end().ends_with("/>") {
+            stack.push((m.start(), tag, whole.to_string()));
+        }
+    }
+    for (st, tag, open) in stack {
+        elems.push(ElemSpan { start: st, end: text.len(), tag, open });
+    }
+    elems
+}
+
+fn h1_centering_distances(text: &str) -> Vec<(usize, Option<usize>)> {
+    // For each <h1>, the distance (ancestor levels) to the nearest
+    // ancestor whose own tag carries a centering signal, or None. The
+    // h1's own tag counts as distance 0 (M4).
+    let elems = element_spans(text);
+    let mut out = Vec::new();
+    for m in h1_rx().find_iter(text) {
+        let h1_start = m.start();
+        let h1_tag = m.as_str();
+        if center_sig_rx().is_match(h1_tag) {
+            out.push((h1_start, Some(0)));
+            continue;
+        }
+        let mut ancs: Vec<&ElemSpan> = elems
+            .iter()
+            .filter(|e| e.start < h1_start && h1_start < e.end)
+            .collect();
+        ancs.sort_by_key(|e| std::cmp::Reverse(e.start));
+        let mut dist = None;
+        for (k, e) in ancs.iter().enumerate() {
+            if center_sig_rx().is_match(&e.open) {
+                dist = Some(k + 1);
+                break;
+            }
+        }
+        out.push((h1_start, dist));
+    }
+    out
+}
+
+fn card_component_elements(text: &str) -> Vec<(usize, usize, usize)> {
+    // (tag_start, tag_end, line_no) of opening tags whose class holds a
+    // card-component token. BEM sub-elements are NOT components (M1).
+    let mut out = Vec::new();
+    for m in open_tag_rx().find_iter(text) {
+        let tag = m.as_str();
+        let cls = match class_attr_rx().captures(tag) {
+            Some(caps) => caps.get(1).map(|g| g.as_str()).unwrap_or("").to_string(),
+            None => continue,
+        };
+        let padded = format!(" {cls} ");
+        if card_token_rx().is_match(&padded) {
+            out.push((m.start(), m.end(), line_of(text, m.start())));
+        }
+    }
+    out
+}
+
+fn nested_card_pairs(text: &str) -> usize {
+    // Adjacent same-line card-component pairs (M1 nested-cards): two
+    // component elements where only whitespace lies between the outer
+    // tag's '>' and the inner tag's '<', on the same line.
+    let elems = card_component_elements(text);
+    let mut pairs = 0;
+    for w in elems.windows(2) {
+        let (_, e1, l1) = w[0];
+        let (s2, _, l2) = w[1];
+        if l1 == l2 && text[e1..s2].trim().is_empty() {
+            pairs += 1;
+        }
+    }
+    pairs
+}
+
+fn your_company_hits(text: &str, lines: &[&str], spans: &[(usize, usize)]) -> Vec<(usize, String)> {
+    // (line_no, snippet) for a standalone 'Your Company' placeholder.
+    // Skipped inside instructional phrases and inside excluded spans.
+    let mut hits: BTreeMap<usize, String> = BTreeMap::new();
+    for m in your_company_rx().find_iter(text) {
+        if inside_spans(spans, m.start()) {
+            continue;
+        }
+        let before = chars_before(text, m.start(), 30);
+        let after = chars_after(text, m.end(), 30);
+        let bw: Vec<&str> = word_rx().find_iter(&before).map(|x| x.as_str()).collect();
+        if let Some(last) = bw.last() {
+            if INSTRUCTIONAL_VERBS.contains(&last.to_lowercase().as_str()) {
+                continue;
+            }
+        }
+        let aw: Vec<&str> = word_rx().find_iter(&after).map(|x| x.as_str()).collect();
+        if let Some(first) = aw.first() {
+            if first.to_lowercase() == "website" {
+                continue;
+            }
+        }
+        let line_no = line_of(text, m.start());
+        if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
+            hits.insert(line_no, lines[line_no - 1].to_string());
+        }
+    }
+    hits.into_iter().collect()
+}
+
+fn backed_by_hits(text: &str, lines: &[&str], spans: &[(usize, usize)]) -> Vec<(usize, String)> {
+    // (line_no, snippet) for 'backed by [Name]' where the object is a
+    // proper noun or a number. A generic noun object does not fire (M1).
+    let mut hits: BTreeMap<usize, String> = BTreeMap::new();
+    for m in backed_by_rx().find_iter(text) {
+        if inside_spans(spans, m.start()) {
+            continue;
+        }
+        let tail = chars_after(text, m.end(), 40);
+        let word = match backed_word_rx().captures(&tail) {
+            Some(caps) => caps[1].to_string(),
+            None => continue,
+        };
+        let first = word.chars().next().unwrap_or(' ');
+        if first.is_uppercase() || first.is_ascii_digit() {
+            let line_no = line_of(text, m.start());
+            if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
+                hits.insert(line_no, lines[line_no - 1].to_string());
+            }
+        }
+    }
+    hits.into_iter().collect()
+}
+
+fn quote_spans(text: &str) -> Vec<(usize, usize)> {
+    // (start, end) spans of <q>...</q> and <blockquote>...</blockquote>
+    // regions (M6 fake-proof).
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for tag in ["q", "blockquote"] {
+        let qrx = Regex::new(&format!(r"(?i)</?{}\b[^>]*>", tag)).unwrap();
+        let mut stack: Vec<usize> = Vec::new();
+        for m in qrx.find_iter(text) {
+            if m.as_str().starts_with("</") {
+                if let Some(st) = stack.pop() {
+                    spans.push((st, m.end()));
+                }
+            } else {
+                stack.push(m.start());
+            }
+        }
+        for st in stack {
+            spans.push((st, text.len()));
+        }
+    }
+    merge_spans(spans)
+}
+
+fn fake_proof_hits(text: &str, lines: &[&str], spans: &[(usize, usize)]) -> Vec<(usize, String)> {
+    // (line_no, snippet) for compliance/performance claims in the site's
+    // own voice. Skipped inside excluded spans and inside an attributed
+    // quote (M6). The tail is tag-stripped before the attribution test.
+    let quotes = quote_spans(text);
+    let mut hits: BTreeMap<usize, String> = BTreeMap::new();
+    for m in fake_proof_rx().find_iter(text) {
+        if inside_spans(spans, m.start()) {
+            continue;
+        }
+        let mut skip = false;
+        for (qs, qe) in &quotes {
+            if *qs <= m.start() && m.start() < *qe {
+                let tail: String = text[*qs..]
+                    .chars()
+                    .take(text[*qs..*qe].chars().count() + 1500)
+                    .collect();
+                let stripped = strip_tag_rx().replace_all(&tail, " ");
+                if attribution_rx().is_match(&stripped) {
+                    skip = true;
+                }
+                break;
+            }
+        }
+        if skip {
+            continue;
+        }
+        let line_no = line_of(text, m.start());
+        if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
+            hits.insert(line_no, lines[line_no - 1].to_string());
+        }
+    }
+    hits.into_iter().collect()
+}
+
+fn eyebrow_hits(text: &str, lines: &[&str], spans: &[(usize, usize)]) -> Vec<(usize, String, bool)> {
+    // (line_no, snippet, content) for eyebrow/kicker elements. content
+    // is True when the eyebrow carries a statistic -- advisory; a generic
+    // label stays purpose (M6). The legacy rounded-full + uppercase +
+    // <h1> shape is kept as a second alternative, always a generic label.
+    let mut hits: BTreeMap<usize, (String, bool)> = BTreeMap::new();
+    let mut pos = 0;
+    while let Some(caps) = eyebrow_open_rx().captures_at(text, pos) {
+        let whole = caps.get(0).unwrap();
+        let tag = caps.get(1).unwrap().as_str().to_lowercase();
+        let close_rx = Regex::new(&format!(r"(?i)</{}\s*>", regex::escape(&tag))).unwrap();
+        match close_rx.find_at(text, whole.end()) {
+            Some(cm) => {
+                if !inside_spans(spans, whole.start()) {
+                    let inner = &text[whole.end()..cm.start()];
+                    let inner_text =
+                        squash(&decode_entities(&strip_tag_rx().replace_all(inner, " ")));
+                    let mut content = digit_or_symbol_rx().is_match(&inner_text);
+                    if !content && stat_word_rx().is_match(&inner_text) {
+                        content = true;
+                    }
+                    if !content && stat_class_rx().is_match(inner) {
+                        content = true;
+                    }
+                    let line_no = line_of(text, whole.start());
+                    if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
+                        hits.insert(line_no, (lines[line_no - 1].to_string(), content));
+                    }
+                }
+                pos = cm.end();
+            }
+            None => {
+                pos = whole.start() + 1;
+            }
+        }
+    }
+    for m in eyebrow_legacy_rx().find_iter(text) {
+        if inside_spans(spans, m.start()) {
+            continue;
+        }
+        let line_no = line_of(text, m.start());
+        if !hits.contains_key(&line_no) && line_no >= 1 && line_no <= lines.len() {
+            hits.insert(line_no, (lines[line_no - 1].to_string(), false));
+        }
+    }
+    hits.into_iter().map(|(ln, (sn, ct))| (ln, sn, ct)).collect()
+}
+
+fn font_contexts(text: &str) -> Vec<String> {
+    // Font-loading contexts (M1 stock-font-pair): font-family declaration
+    // values, @font-face blocks, and <link> tags mentioning 'font'.
+    let mut ctx = Vec::new();
+    for caps in font_family_rx().captures_iter(text) {
+        ctx.push(caps[1].to_string());
+    }
+    for m in font_face_rx().find_iter(text) {
+        ctx.push(m.as_str().to_string());
+    }
+    for m in link_tag_rx().find_iter(text) {
+        let tag = m.as_str();
+        if tag.to_lowercase().contains("font") {
+            ctx.push(tag.replace('+', " ").replace("%20", " "));
+        }
+    }
+    ctx
+}
+
+fn font_pair_hits(text: &str) -> Vec<(&'static str, &'static str)> {
+    // (fa, fb) stock font pairs present in font-loading contexts (M1).
+    // Word boundaries on both names.
+    let stock_pairs: [(&str, &str); 9] = [
+        ("ibm plex sans", "ibm plex mono"),
+        ("archivo", "ibm plex mono"),
+        ("space grotesk", "inter"),
+        ("poppins", "inter"),
+        ("plus jakarta sans", "inter"),
+        ("playfair display", "inter"),
+        ("montserrat", "open sans"),
+        ("sora", "inter"),
+        ("manrope", "inter"),
+    ];
+    let ctx = font_contexts(text).join(" ").to_lowercase();
+    let mut out = Vec::new();
+    for (fa, fb) in stock_pairs {
+        let ra = Regex::new(&format!(r"\b{}\b", regex::escape(fa))).unwrap();
+        let rb = Regex::new(&format!(r"\b{}\b", regex::escape(fb))).unwrap();
+        if ra.is_match(&ctx) && rb.is_match(&ctx) {
+            out.push((fa, fb));
+        }
+    }
+    out
+}
+
+fn img_in_demo_context(text: &str, img_start: usize) -> bool {
+    // True when an <img> sits in a before/after comparison demo (M6):
+    // the img's own tag carries a clip/compare signal, or an ancestor
+    // within 3 levels does, or an ancestor within 3 levels whose subtree
+    // holds >= 2 <img> tags and a clip/compare signal.
+    let prefix_end = (img_start + 4).min(text.len());
+    let lt = text[..prefix_end].rfind("<img");
+    let gt = text[img_start..].find('>').map(|i| img_start + i);
+    let own = match (lt, gt) {
+        (Some(l), Some(g)) => &text[l..g + 1],
+        _ => "",
+    };
+    if demo_sig_rx().is_match(own) {
+        return true;
+    }
+    let elems = element_spans(text);
+    let mut ancs: Vec<&ElemSpan> = elems
+        .iter()
+        .filter(|e| e.start < img_start && img_start < e.end)
+        .collect();
+    ancs.sort_by_key(|e| std::cmp::Reverse(e.start));
+    for e in ancs.iter().take(3) {
+        if demo_sig_rx().is_match(&e.open) {
+            return true;
+        }
+        let sub = &text[e.start..e.end];
+        if img_count_rx().find_iter(sub).count() >= 2 && demo_sig_rx().is_match(sub) {
+            return true;
+        }
+    }
+    false
+}
+
+fn normalize_form(s: &str) -> String {
+    // Dose form identity (M5): lowercase, hyphens to spaces, whitespace
+    // collapsed, surrounding punctuation stripped.
+    let lower = s.to_lowercase().replace('-', " ");
+    let collapsed = ws_rx().replace_all(&lower, " ").into_owned();
+    collapsed
+        .trim_matches(|c: char| " \t.,;:!?()[]{}\"'<>".contains(c))
+        .to_string()
+}
+
+fn dose_severity(rule_id: &str, forms: &HashSet<String>, occurrences: usize, words: usize) -> &'static str {
+    // 'purpose' when the dose is above the bar, else 'advisory' (M5).
+    let (forms_bar, density_bar) = dose_bar(rule_id);
+    if forms.len() >= forms_bar {
+        return "purpose";
+    }
+    if let Some(db) = density_bar {
+        if words > 0 && occurrences as f64 / words as f64 * 1000.0 >= db {
+            return "purpose";
+        }
+    }
+    "advisory"
 }
 
 fn scan_file(path: &str, data: &[u8]) -> FileResult {
@@ -1358,9 +1982,98 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             snippet: s,
         });
     };
+    // Second add closure with a severity override (M5 dose resolution):
+    // the existing add closure cannot take a severity.
+    let add_sev = |r: &Rule, line_no: usize, snippet: &str, sev: &str, findings: &mut Vec<Finding>| {
+        if off.contains(r.id) {
+            return;
+        }
+        let s = truncate160(snippet.trim());
+        findings.push(Finding {
+            rule: r.id.to_string(),
+            category: r.category.to_string(),
+            severity: sev.to_string(),
+            layer: layer_of(sev).to_string(),
+            line: line_no,
+            message: r.message.to_string(),
+            snippet: s,
+        });
+    };
+    // Line start offsets (for mapping a per-line match back to a whole-text
+    // position, so M2 span-exclusion can test it).
+    let mut line_starts: Vec<usize> = Vec::new();
+    let mut _pos = 0usize;
+    for ln in &lines {
+        line_starts.push(_pos);
+        _pos += ln.len() + 1;
+    }
+    // M2: spans whose content is not visible copy (markup files only).
+    let spans: Vec<(usize, usize)> = if MARKUP_EXTS.contains(&ext.as_str()) {
+        excluded_spans(&text, EXCLUDED_TAGS)
+    } else {
+        Vec::new()
+    };
+    // M1 pure-black-white needs svg-only spans: a <style> block defining
+    // the page's own colors IS content-surface context (the absorbed
+    // probe's fixture relies on this); only svg logo fills are excluded.
+    let svg_spans: Vec<(usize, usize)> = if MARKUP_EXTS.contains(&ext.as_str()) {
+        excluded_spans(&text, &["svg"])
+    } else {
+        Vec::new()
+    };
+    let hidden: Vec<(usize, usize)> = if MARKUP_EXTS.contains(&ext.as_str()) {
+        hidden_spans(&text)
+    } else {
+        Vec::new()
+    };
+    // M5: dose rules are collected here and resolved after the loop, so
+    // the saas-2026-cluster support check still sees buzzword.
+    let mut dose_hits: BTreeMap<&'static str, BTreeMap<usize, Vec<String>>> = BTreeMap::new();
+    for rid in ["buzzword", "generic-cta", "stock-phrase"] {
+        dose_hits.insert(rid, BTreeMap::new());
+    }
     let res = rule_regexes();
     for (ri, r) in rules().iter().enumerate() {
         if !r.scopes.contains(&ext.as_str()) || (res[ri].is_none() && r.check.is_none()) {
+            continue;
+        }
+        if dose_hits.contains_key(r.id) {
+            if let Some(re) = &res[ri] {
+                for (i, line) in lines.iter().enumerate() {
+                    if !line_passes_prefilter(r.id, &lowers[i]) {
+                        continue;
+                    }
+                    for caps in re.captures_iter(line) {
+                        let m = caps.get(0).unwrap();
+                        if inside_spans(&spans, line_starts[i] + m.start()) {
+                            continue;
+                        }
+                        let form = if r.id == "stock-phrase" {
+                            normalize_form(m.as_str())
+                        } else {
+                            let g = caps.get(1).map(|g| g.as_str()).unwrap_or(m.as_str());
+                            normalize_form(g)
+                        };
+                        dose_hits.get_mut(r.id).unwrap().entry(i + 1).or_default().push(form);
+                    }
+                }
+            }
+            continue;
+        }
+        if COPY_SPAN_RULES.contains(&r.id) {
+            if let Some(re) = &res[ri] {
+                for (i, line) in lines.iter().enumerate() {
+                    if !line_passes_prefilter(r.id, &lowers[i]) {
+                        continue;
+                    }
+                    for m in re.find_iter(line) {
+                        if !inside_spans(&spans, line_starts[i] + m.start()) {
+                            add(r, i + 1, line, &mut findings);
+                            break;
+                        }
+                    }
+                }
+            }
             continue;
         }
         for (i, line) in lines.iter().enumerate() {
@@ -1379,13 +2092,90 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             }
         }
     }
+    // M5 dose resolution (line-loop dose rules): purpose above the bar,
+    // advisory below. Resolved here, before the UI_EXT block, so the
+    // saas-2026-cluster support check still sees buzzword.
+    if COPY_EXT.contains(&ext.as_str()) {
+        let words = visible_words(&text, &spans);
+        for (rid, per_line) in &dose_hits {
+            if per_line.is_empty() {
+                continue;
+            }
+            let mut forms: HashSet<String> = HashSet::new();
+            let mut occ = 0usize;
+            for fl in per_line.values() {
+                forms.extend(fl.iter().cloned());
+                occ += fl.len();
+            }
+            let sev = dose_severity(rid, &forms, occ, words);
+            for (ln, _) in per_line {
+                add_sev(rule_by_id(rid), *ln, lines[ln - 1], sev, &mut findings);
+            }
+        }
+    }
     if UI_EXT.contains(&ext.as_str()) {
-        let blur = blur_rx().find_iter(&text).count();
-        if blur > 2 {
+        // Per-tag checks (M1/M6): img-no-alt and img-no-size have no line
+        // pattern; they need tag-level context (alt, aria-hidden, sizing
+        // classes, demo container), so they are evaluated per <img> tag.
+        for m in img_tag_rx().find_iter(&text) {
+            let tag = m.as_str();
+            let ln = line_of(&text, m.start());
+            let line = if ln - 1 < lines.len() { lines[ln - 1] } else { tag };
+            let tlow = tag.to_lowercase();
+            // img-no-alt (hard): no alt attribute, not decorative-marked
+            // (aria-hidden / role=presentation), not in a demo/comparison
+            // slider. An img WITH alt (even alt="") never fires.
+            if !alt_rx().is_match(tag) {
+                if !aria_hidden_rx().is_match(tag) && !role_presentation_rx().is_match(tag)
+                    && !img_in_demo_context(&text, m.start())
+                {
+                    add(rule_by_id("img-no-alt"), ln, line, &mut findings);
+                }
+            }
+            // img-no-size (quality): no width/height/aspect (attribute,
+            // CSS sizing class, or style), not decorative-marked
+            // (alt="" or aria-hidden or role=presentation), not in a
+            // demo/comparison slider.
+            let mut sized = width_height_attr_rx().is_match(&tlow);
+            if !sized {
+                if let Some(cm) = class_attr_rx().captures(tag) {
+                    let cls = cm.get(1).map(|g| g.as_str()).unwrap_or("");
+                    for tok in cls.split_whitespace() {
+                        if size_class_rx().is_match(tok) {
+                            sized = true;
+                            break;
+                        }
+                    }
+                }
+                if !sized && style_size_rx().is_match(tag) {
+                    sized = true;
+                }
+            }
+            let decorative = alt_empty_rx().is_match(tag)
+                || tlow.contains("aria-hidden")
+                || tlow.contains("role=\"presentation\"")
+                || tlow.contains("role='presentation'");
+            if !sized && !decorative && !img_in_demo_context(&text, m.start()) {
+                add(rule_by_id("img-no-size"), ln, line, &mut findings);
+            }
+        }
+        // M3: counting rules fire only when the absolute count reaches the
+        // old threshold AND the density (markup-only count per 100 opening
+        // tags) reaches the calibrated bar.
+        let tags_n = tag_count(&text);
+        let dens = |n: usize| -> f64 {
+            if tags_n > 0 {
+                n as f64 / tags_n as f64 * 100.0
+            } else {
+                0.0
+            }
+        };
+        let blur = count_outside(blur_rx(), &text, &spans);
+        if blur > 2 && dens(blur) >= density_bar("glass-overuse") {
             add(rule_by_id("glass-overuse"), 1, &format!("{blur} backdrop blur surfaces"), &mut findings);
         }
-        let pills = pill_rx().find_iter(&text).count();
-        if pills >= 6 {
+        let pills = count_outside(pill_rx(), &text, &spans);
+        if pills >= 6 && dens(pills) >= density_bar("pill-everything") {
             add(rule_by_id("pill-everything"), 1, &format!("{pills} pill radius uses"), &mut findings);
         }
         let mut hits: Vec<(String, usize)> = Vec::new();
@@ -1413,8 +2203,23 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
                 add(rule_by_id("identical-cards"), 1, &format!("class '{cls}' x{v}"), &mut findings);
             }
         }
-        if nested_pair_rx().is_match(&text) && text.matches("card").count() >= 8 && nested_rx().is_match(&text) {
+        // M1 nested-cards: a card component nested directly inside another
+        // card component (same line, adjacent tags). BEM sub-elements and
+        // the substring 'card' in a class name no longer count.
+        if nested_card_pairs(&text) >= 1 {
             add(rule_by_id("nested-cards"), 1, "card element directly inside a card element", &mut findings);
+        }
+        // M6 eyebrow-chip: an eyebrow carrying a statistic is advisory;
+        // a generic label stays purpose. Runs before the saas-2026-cluster
+        // support check, which reads 'eyebrow-chip' from fired findings.
+        for (ln, snippet, content) in eyebrow_hits(&text, &lines, &spans) {
+            add_sev(
+                rule_by_id("eyebrow-chip"),
+                ln,
+                &snippet,
+                if content { "advisory" } else { "purpose" },
+                &mut findings,
+            );
         }
         let fades = fade_rx().find_iter(&text).count();
         if fades >= 5 {
@@ -1479,13 +2284,50 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         if sizes.len() >= 8 {
             add(rule_by_id("font-size-sprawl"), 1, &format!("{} distinct font-size values", sizes.len()), &mut findings);
         }
-        let tw_colors = tw_color_rx().find_iter(&text).count();
-        if tw_colors >= 8 {
+        let tw_colors = count_outside(tw_color_rx(), &text, &spans);
+        if tw_colors >= 8 && dens(tw_colors) >= density_bar("tailwind-defaults") {
             add(rule_by_id("tailwind-defaults"), 1, &format!("{tw_colors} default Tailwind color utilities"), &mut findings);
         }
+        // M1 lucide-stock: a name counts only in icon-component context --
+        // a <Name> component tag, a NameIcon suffix, an import, a data-icon
+        // attribute, or inside an <svg> opening tag that also names the
+        // lucide library. Bare English words no longer count. The
+        // component/import checks stay case-sensitive, as the original
+        // rule was.
+        const LUCIDE_NAMES: &[&str] = &[
+            "Sparkles", "Zap", "Shield", "Rocket", "Star", "Check", "ArrowRight", "Play", "Heart",
+            "Globe", "Lock", "Users", "BarChart3", "BarChart", "Settings", "Search", "Menu",
+            "ChevronRight", "Clock", "Award", "Target", "TrendingUp", "Layers", "Database",
+            "Cloud", "Bell", "Calendar", "Mail", "Phone", "MapPin", "CreditCard", "ShoppingCart",
+            "Truck", "RefreshCw", "Headphones", "ThumbsUp", "BadgeCheck", "Wand2", "Bot", "Cpu",
+        ];
+        let svg_tags: Vec<&str> = svg_tag_rx()
+            .find_iter(&text)
+            .map(|m| m.as_str())
+            .filter(|t| t.to_lowercase().contains("lucide"))
+            .collect();
         let mut lucide_set: HashSet<String> = HashSet::new();
-        for cap in lucide_rx().captures_iter(&text) {
-            lucide_set.insert(cap[1].to_string());
+        for name in LUCIDE_NAMES {
+            let ctx_rx = Regex::new(&format!(
+                r#"<{name}\b|{name}Icon\b|import[^\n;]*\b{name}\b|data-icon\s*=\s*["'][^"']*{name}"#
+            ))
+            .unwrap();
+            for m in ctx_rx.find_iter(&text) {
+                if !inside_spans(&spans, m.start()) {
+                    lucide_set.insert(name.to_string());
+                    break;
+                }
+            }
+            if lucide_set.contains(*name) {
+                continue;
+            }
+            let lower_name = name.to_lowercase();
+            for svg in &svg_tags {
+                if svg.to_lowercase().contains(&lower_name) {
+                    lucide_set.insert(name.to_string());
+                    break;
+                }
+            }
         }
         if lucide_set.len() >= 4 {
             let mut names: Vec<String> = lucide_set.iter().cloned().collect();
@@ -1501,25 +2343,20 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
             );
         }
         let low = text.to_lowercase();
-        if low.contains("text-center") && low.contains("justify-center") && low.contains("<h1") {
+        // M4 centered-hero: the h1 itself or an ancestor within
+        // CENTERED_HERO_DEPTH levels must carry a centering signal.
+        let centered = h1_centering_distances(&text)
+            .iter()
+            .any(|(_, d)| matches!(d, Some(v) if *v <= CENTERED_HERO_DEPTH));
+        if centered {
             add(rule_by_id("centered-hero"), 1, "text-center + justify-center + h1", &mut findings);
         }
-        let stock_pairs: [(&str, &str); 9] = [
-            ("ibm plex sans", "ibm plex mono"),
-            ("archivo", "ibm plex mono"),
-            ("space grotesk", "inter"),
-            ("poppins", "inter"),
-            ("plus jakarta sans", "inter"),
-            ("playfair display", "inter"),
-            ("montserrat", "open sans"),
-            ("sora", "inter"),
-            ("manrope", "inter"),
-        ];
-        for (a, b) in stock_pairs {
-            if low.contains(a) && low.contains(b) {
-                add(rule_by_id("stock-font-pair"), 1, &format!("stock pairing: {a} + {b}"), &mut findings);
-                break;
-            }
+        // M1 stock-font-pair: word boundaries on both names, and both must
+        // appear in a font-loading context (font-family, @font-face, font
+        // <link>).
+        for (a, b) in font_pair_hits(&text) {
+            add(rule_by_id("stock-font-pair"), 1, &format!("stock pairing: {a} + {b}"), &mut findings);
+            break;
         }
         let contains_any = |hs: &[&str]| hs.iter().any(|h| low.contains(h));
         let cream = contains_any(&["#f7f5ef", "#f5f1e8", "#faf7f0", "#f6f1e7", "#f8f5ee", "#fff8ec"]);
@@ -1582,17 +2419,32 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         if keyframes_rx().is_match(&text) && !low.contains("prefers-reduced-motion") {
             add(rule_by_id("no-reduced-motion"), 1, "animations with no prefers-reduced-motion path", &mut findings);
         }
-        if pure_black_rx().is_match(&text) && pure_white_rx().is_match(&text) {
+        // M1 pure-black-white: #000/#fff count only in content-surface
+        // context. Matches inside an <svg> span or inside a fill=
+        // attribute value are logo ink, not a chosen black/white surface.
+        // A <style> block is NOT excluded: it defines the page's own
+        // colors, which is exactly content-surface context (2026-12-06:
+        // excluding it broke the absorbed-rules probe, whose #000/#fff
+        // live in a <style> block).
+        let bw_black = pure_black_rx().find_iter(&text).any(|m| {
+            !inside_spans(&svg_spans, m.start())
+                && !fill_rx().is_match(&chars_before(&text, m.start(), 80))
+        });
+        let bw_white = pure_white_rx().find_iter(&text).any(|m| {
+            !inside_spans(&svg_spans, m.start())
+                && !fill_rx().is_match(&chars_before(&text, m.start(), 80))
+        });
+        if bw_black && bw_white {
             add(rule_by_id("pure-black-white"), 1, "pure #000 and pure #fff in one surface", &mut findings);
         }
-        let fam_set: HashSet<String> = accent_fam_rx().captures_iter(&text).map(|c| c[1].to_string()).collect();
-        if fam_set.len() >= 4 {
+        let fam_set: HashSet<String> = set_outside(accent_fam_rx(), &text, &spans);
+        if fam_set.len() >= 4 && dens(fam_set.len()) >= density_bar("accent-sprawl") {
             let mut fams: Vec<String> = fam_set.iter().cloned().collect();
             fams.sort();
             add(rule_by_id("accent-sprawl"), 1, &format!("{} accent families: {}", fam_set.len(), fams.join(", ")), &mut findings);
         }
-        let arbitrary = arbitrary_rx().find_iter(&text).count();
-        if arbitrary >= 8 {
+        let arbitrary = count_outside(arbitrary_rx(), &text, &spans);
+        if arbitrary >= 8 && dens(arbitrary) >= density_bar("arbitrary-values") {
             add(rule_by_id("arbitrary-values"), 1, &format!("{arbitrary} arbitrary pixel values"), &mut findings);
         }
         let webgl = (low.contains("getcontext") && low.contains("webgl")) || low.contains("webglrenderer");
@@ -1686,6 +2538,15 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
                 if kind == "input" && skip_type_rx().is_match(&tlow) {
                     continue;
                 }
+                // M6 input-no-label: a non-user-facing control does not
+                // fire -- an internal tabindex="-1" input, or a control
+                // inside an aria-hidden subtree.
+                if tabindex_rx().is_match(&tlow) {
+                    continue;
+                }
+                if !hidden.is_empty() && inside_spans(&hidden, whole.start()) {
+                    continue;
+                }
                 if tlow.contains("aria-label") {
                     continue;
                 }
@@ -1704,15 +2565,47 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         }
     }
     if COPY_EXT.contains(&ext.as_str()) {
-        let triads = triad_rx().find_iter(&text).count();
+        // M1 triad-copy: count only triads whose three items are all
+        // adjectives (TRIAD_ADJECTIVES), in visible copy only (M2).
+        let mut triads = 0usize;
+        for caps in triad_rx().captures_iter(&text) {
+            let m = caps.get(0).unwrap();
+            if inside_spans(&spans, m.start()) {
+                continue;
+            }
+            let words: Vec<String> = (1..=3).map(|i| caps[i].to_lowercase()).collect();
+            if words.iter().all(|w| TRIAD_ADJECTIVES.contains(&w.as_str())) {
+                triads += 1;
+            }
+        }
         if triads >= 3 {
             add(rule_by_id("triad-copy"), 1, &format!("{triads} adjective triads"), &mut findings);
         }
-        for (line_no, snippet) in slop_word_hits(&text, &lines) {
-            add(rule_by_id("slop-word"), line_no, &snippet, &mut findings);
+        // M2+M5 slop-word: hits in visible copy only; purpose above the
+        // dose bar, advisory below.
+        let (slop_hits, slop_forms, slop_occ) = slop_word_hits(&text, &lines, &spans);
+        if !slop_hits.is_empty() {
+            let words = visible_words(&text, &spans);
+            let sev = dose_severity("slop-word", &slop_forms, slop_occ, words);
+            for (line_no, snippet) in slop_hits {
+                add_sev(rule_by_id("slop-word"), line_no, &snippet, sev, &mut findings);
+            }
         }
         for (line_no, snippet) in brand_word_hits(&text) {
             add(rule_by_id("copy-brand-word"), line_no, &snippet, &mut findings);
+        }
+        // M1 placeholder-identity ('Your Company' helper) and trusted-by
+        // ('backed by' helper): the line-loop regex covers the other
+        // alternatives; the helpers cover the context-sensitive ones.
+        for (line_no, snippet) in your_company_hits(&text, &lines, &spans) {
+            add(rule_by_id("placeholder-identity"), line_no, &snippet, &mut findings);
+        }
+        for (line_no, snippet) in backed_by_hits(&text, &lines, &spans) {
+            add(rule_by_id("trusted-by"), line_no, &snippet, &mut findings);
+        }
+        // M6 fake-proof: claims in the site's own voice only.
+        for (line_no, snippet) in fake_proof_hits(&text, &lines, &spans) {
+            add(rule_by_id("fake-proof"), line_no, &snippet, &mut findings);
         }
     }
     if EFFECT_EXT.contains(&ext.as_str()) {

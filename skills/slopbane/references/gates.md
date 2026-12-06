@@ -98,6 +98,99 @@ Calibration (measured 2026-12-05, `scripts/copy_lint.py` over the frozen fixture
 
 Detector totals on the same corpus before and after the four new rules: 105 → 136 findings (examples/); tailwindcss.com 57 → 62, stripe.com 52 → 57 (reported only). The double-brace token placeholder stays a FAIL pattern: zero false positives on the frozen framework snapshots. The catalog is English only; Indonesian copy passes the English word/phrase rules by default. That pass says nothing about the copy's cleanliness, since the catalog does not read Indonesian.
 
+## Looseness calibration (detector, 2026-12-06)
+
+The gate bars are **10 / 25 / 40 and do not change**. What changed in
+2026-12-06 is how the detector measures, so real production pages stop
+failing on misfires while slop still fails. Every change below is a
+rule/measurement fix justified by a measured misfire on the frozen
+snapshots (tailwindcss.com, stripe.com, 2026-12-04); no bar was raised
+and no score was normalized by page size. The full calibration log
+(with measured gaps, BEFORE/AFTER tables and deviations) lives in
+`~/workspace/slopbane-verify/loose-calibration-2026-12-06.md`.
+
+- **Visible copy only (M2).** Copy rules (`buzzword`, `slop-word`,
+  `em-dash`, `binary-contrast`, `aphoristic-cadence`, `ai-opener`,
+  `triad-copy`, `stock-phrase`, `copy-residue`, `generic-cta`,
+  `fake-proof`, `placeholder-identity`, `trusted-by`) fire only on
+  matches whose start lies outside `<script>`, `<style>`, `<svg>`,
+  `<template>`, `<noscript>`, `<code>` and `<pre>` spans. Source line
+  numbers are preserved (matches are skipped, never re-extracted).
+  `slop-word` names the first form in **visible** copy, not the first
+  form in the raw file (a form that exists only in an i18n payload
+  no longer names the finding). File-level counts use the same spans.
+  JS-injected copy is the rendered-DOM gate's job (step 2b), not a
+  hole here: a page clean on disk that injects slop at runtime still
+  fails on the render.
+- **Density gates for counting rules (M3).** `tailwind-defaults`,
+  `pill-everything`, `arbitrary-values`, `glass-overuse`,
+  `accent-sprawl` fire only when the absolute count reaches the old
+  threshold **and** the density reaches the bar (markup-only count
+  per 100 opening tags, whole text). Bars (measured 2026-12-06, in
+  the gaps): tailwind-defaults 40, pill-everything 3,
+  arbitrary-values 5, glass-overuse 1, accent-sprawl 2. A large page
+  that reuses a design system densely is not slop; a small dense
+  page still fires.
+- **Locality for file-level conjunctions (M4).** `centered-hero`
+  (and similar conjunctions) checks co-location: the centering
+  signal must be on the `<h1>` itself or an ancestor within 2
+  levels, not scattered anywhere in the file.
+- **Dose logic for copy purpose rules (M5).** `buzzword`,
+  `slop-word`, `generic-cta`, `stock-phrase` are purpose only above
+  the dose bar, advisory below (still recorded and visible, no
+  longer blocking alone). Dose is measured on visible copy. Bars
+  (measured 2026-12-06, in the gaps): `buzzword` purpose iff >=5
+  distinct forms OR density >=10 per 1,000 visible words;
+  `slop-word` purpose iff >=2 distinct forms OR density >=3 per
+  1,000 words; `generic-cta` purpose iff >=2 distinct forms;
+  `stock-phrase` purpose iff >=2 distinct patterns OR density >=3
+  per 1,000 words. The trade-off is explicit: a large page spreading
+  buzzwords thinly (below the bar) reads advisory, not purpose. The
+  gate measures slop density, not the existence of one word.
+- **Context scoping (M6).** `img-no-alt` (hard) skips marked
+  decorative images (`aria-hidden="true"`, `role="presentation"`,
+  deliberate empty alt) and images inside a demo/comparison
+  (before/after slider with clear demo context); content images
+  without alt stay hard. `input-no-label` (hard) skips non-user-facing
+  inputs (`tabindex="-1"`, inside `aria-hidden`, `type="hidden"`);
+  real form inputs without labels stay hard. `fake-proof` (hard)
+  skips claims inside a fully-attributed quote (`<q>`/`<blockquote>`
+  + author name + role/company in the same card); claims in the
+  site's own voice stay hard. A polished fake testimonial with a
+  complete fake attribution passes this rule; that is a recorded
+  limitation, not a hidden one. `img-no-size` skips decorative
+  images and images whose sizing comes from CSS classes
+  (`h-… w-…`, `aspect-…`) or a demo container. `eyebrow-chip`
+  is advisory when the eyebrow carries content (numbers, %, units,
+  statistics keywords) and purpose only for a generic label
+  ("AI Powered Beta", "New", "Introducing").
+- **Misfiring patterns fixed (M1).** `count-up-stats` needs count-up
+  semantics (bare `data-target=` no longer matches; word boundary
+  so "count-up" cannot match inside "account-updater").
+  `binary-contrast` needs the "not X, but Y" formula with Y a claim,
+  not colloquial denial. `placeholder-identity` fires on standalone
+  placeholders only, not instructional phrases ("Start your company").
+  `lucide-stock` needs icon-component context (`<Name`, `NameIcon`,
+  import, `data-icon`, `<svg>`). `stock-font-pair` needs word
+  boundaries plus font-loading context (`font-family`, `@font-face`,
+  font link). `pure-black-white` excludes svg logo fills and
+  `fill=` values; a `<style>` block defining the page's own colors
+  IS content-surface context. `triad-copy` counts only triads whose
+  three items are all adjectives. `nested-cards` needs real
+  card-in-card component nesting, not the substring "card" in class
+  names. `numbered-sections` needs section-numbering context, not
+  date strings ("03/28"). `trusted-by`'s "backed by" branch needs a
+  brand/company/number object. `img-no-size` recognises CSS-class
+  sizing.
+
+Result on the frozen snapshots (detector): tailwindcss.com 62 -> 7,
+stripe.com 57 -> 9 (0 hard, 0 purpose, detector PASS). Slop-sample
+and vibe-sample stay 100/FAIL; all clean fixtures stay 0. Deep scan
+is NOT calibrated in this slice (tailwind vibe 31, stripe vibe 40,
+stripe genericness 43 -- still FAIL), so `ship_gate` on the two
+snapshots still FAILs; that is a separate slice, reported honestly,
+not hidden behind a raised bar.
+
 ## Stop hook gate (inside ship_gate.py + hooks/hook_stop_gate.py)
 
 The ship gate also runs as a tripwire when the agent stops, so a build cannot end a session without the gate ever speaking. Two routes share one engine (`ship_gate.py` + `scripts/gate_state.py`):
