@@ -5,6 +5,14 @@ A DESIGN.md may declare three dials, each 1-3:
 
     Dial: ENERGY 2 / RHYTHM 3 / MOTION 1
 
+and any of five levers, one per line:
+
+    Lever: one focal point per screen
+    Lever: one deliberate accent
+    Lever: whitespace as structure
+    Lever: hierarchical contrast
+    Lever: identity motif
+
 The dials are a direction record, not a vibe: the gate measures the
 build against what was declared, per dial, with the same tools the
 other gates already use:
@@ -12,16 +20,23 @@ other gates already use:
   RHYTHM - section variety, reused from deep_scan.analyze_structure:
            the four uniformity findings (metronome sections, uniform
            section rhythm, stamped section headers, flat background)
-           plus the count of distinct section kinds.
+           plus the count of distinct section kinds, plus spacing and
+           layout variety from the dial_motion.mjs section summary
+           (distinct padding-top values, distinct display values,
+           full-bleed sections with a constrained child).
   MOTION  - motion actually shipped, from dial_motion.mjs on the
            rendered page: transitions, animations, scroll-driven
            motion (animation-timeline scroll/view or fixed
-           background). Parallax/pin driven by JS scroll listeners
-           cannot be counted from computed style and is NOT measured.
+           background), sticky pins, scroll-snap containers, and
+           distinct animation names. Parallax/pin driven by JS scroll
+           listeners cannot be counted from computed style and is NOT
+           measured.
   ENERGY  - type hierarchy and deliberate accent, from the rendered
            styles inventory (render_dump.mjs): max/modal font-size
-           ratio, focal singleness (elements at the max size), and
-           saturated colors used on 1-5 elements.
+           ratio, hierarchy steps (distinct sizes above the modal
+           size), focal singleness (elements at the max size), and
+           accent discipline (distinct hues among saturated colors
+           used on 1-5 elements).
 
 Only declared dials are checked; an undeclared dial is SKIPped
 per-dial, never defaulted. No Dial line at all means the whole step
@@ -29,6 +44,23 @@ is SKIPped with a note - a build without declared dials is not
 failed for it, and no silent default is invented. A malformed Dial
 line (value outside 1-3, or not a number) is a FAIL: a broken
 direction record is an error, like a wrong token.
+
+Levers are self-chosen strictness: declaring a lever opts into a
+tighter check on that signal, and a declared lever that is broken
+is a broken promise, like a dial mismatch. focal and accent FAIL
+in v1; whitespace and hierarchy are WARN-only in v1; motif is a
+declared direction with no measurement and is never failed. An
+unknown lever is recorded in the output, never failed. A lever
+whose signal cannot be measured (no render) is SKIPped, never
+failed. Lever findings waive as LEVER-FOCAL / LEVER-ACCENT /
+LEVER-WHITESPACE / LEVER-HIERARCHY (step 2c).
+
+Dials as counterweight (2026-12-06): a build whose three dials are
+all declared AND all PASS (not SKIP) with no lever FAIL may use
+that as an alternative leg for the evidence-mass requirement in
+ship_gate step 5b1 - the only credit dials give, and it never moves
+any detector/deep_scan/divergence/convergence bar. See
+references/gates.md and ship_gate.py block 5b1.
 
 Calibration (measured 2026-12-05, 15 fixtures, rendered path; see
 references/gates.md for the full table):
@@ -53,6 +85,37 @@ references/gates.md for the full table):
   so ENERGY 3 FAILs only on a flat ratio and otherwise warns.
   vibe-sample could not be rendered (Tailwind CDN stall, known flake);
   its RHYTHM was measured source-only: 6 kinds, 0 uniformity.
+Calibration 2026-12-06 (dials as counterweight; measured
+2026-12-06, 35-file corpus, render path; dials declared 3/3/3 on
+every fixture so each bar is measured on both sides; see
+references/gates.md for the full table). ENERGY 3 ratio bar 2.5:
+FAIL side flat 1.50, tidiness-messy 1.00, dark-instrument 1.00,
+clean-modern 2.27, clean-sample 2.00, slop-sample 2.00; PASS side
+bold 3.50, vibe-fixed 2.59, saas-2026 3.25, modern-popular 3.25,
+midband 2.59, saas-landing 3.50, fintech-soft 3.00. ENERGY steps
+WARN (steps < 2): only one-step (steps 1, ratio 4.0) on the WARN
+side vs 2-4 on the PASS side — stays WARN-only, the gap rests on
+one fixture. ENERGY hues WARN (hues 0 or >= 3): sprawl 4,
+rich/agency-dark/copy-lint-sample 0 vs 1-2 on nine PASS fixtures
+— stays WARN-only. Accent lever FAIL kept: discipline band 1-2
+(nine fixtures), 0-side three fixtures, >= 3-side sprawl (4
+hues, unambiguous sprawl; no fixture at 3). RHYTHM 3 refined bar
+(kinds <= 2 AND paddingBuckets <= 2): two-kinds (pb 4) PASS vs
+two-kinds-flat (pb 1) FAIL, gap pb 2-4; every other kinds <= 2
+fixture measures pb 0-2 and FAILs. MOTION 3 FAIL (scroll 0 AND
+animations < 5): only rich (scroll 2) and varied (animations 5)
+PASS; sticky fixture pins 2, scrollDriven 0, scrollLinked 2 —
+pins are not choreography. MOTION variety WARN (animations >= 3,
+one name): only rich (7 animations, 1 name). MOTION scroll-link
+WARN (animations >= 5, scrollLinked 0): no corpus fixture
+triggers it — it stays WARN-only, untriggered. Render flake:
+vibe-sample failed to render in this run (Tailwind CDN stall,
+known); its RHYTHM source-only is 6 kinds, 0 uniformity
+(2026-12-05). deep_scan on the corpus is unchanged by this
+slice (the render_dump inventory change was reverted — the
+padding signal comes from the motion section summary, not the
+inventory — because the new inventory lines moved deep_scan
+scores on 3/26 corpus files).
 
 Usage: dial_check.py <project> [--html <source.html>]
        [--rendered <rendered.html>] [--styles <rendered-styles.txt>]
@@ -73,6 +136,12 @@ from deep_scan import analyze_structure, section_kinds
 
 DIAL_RX = re.compile(r"(?im)^\s*[-*]?\s*dial:\s*(.+)$")
 DIAL_VALUE_RX = re.compile(r"(ENERGY|RHYTHM|MOTION)\s+(\S+)", re.I)
+LEVER_RX = re.compile(r"(?im)^\s*[-*]?\s*lever:\s*(.+)$")
+# Lever names are normalized by keyword so the full phrase and the
+# short name both work: "one focal point per screen" and "focal".
+LEVER_ALIASES = (("focal", "focal"), ("accent", "accent"),
+                 ("whitespace", "whitespace"), ("hierarch", "hierarchy"),
+                 ("motif", "motif"))
 UNIFORMITY_KEYS = ("metronome sections", "uniform section rhythm",
                    "stamped section headers", "flat background")
 SIZE_RX = re.compile(r"^font-size:\s*([\d.]+)px\s*[—–-]\s*(\d+)\s+elements?", re.M)
@@ -103,11 +172,49 @@ def parse_dials(text):
     return dials, ""
 
 
-def measure_rhythm(html_text):
+def parse_levers(text):
+    """Return (levers, unknown). levers is the list of known lever
+    names declared, in order; unknown is the raw text of Lever lines
+    that match no known lever (recorded, never failed)."""
+    levers = []
+    unknown = []
+    for m in LEVER_RX.finditer(text):
+        val = m.group(1).strip()
+        hit = None
+        for key, name in LEVER_ALIASES:
+            if key in val.lower():
+                hit = name
+                break
+        if hit:
+            if hit not in levers:
+                levers.append(hit)
+        else:
+            unknown.append(val)
+    return levers, unknown
+
+
+def measure_rhythm(html_text, sections=None, viewport_width=None):
+    """Return a dict of RHYTHM signals. kinds/uniformity come from the
+    HTML (source or rendered); padding_buckets / display_mix /
+    full_bleed come from the dial_motion.mjs section summary and are
+    None without a render (source-only mode: spacing/layout signals
+    are skipped with a note, never guessed)."""
     kinds = section_kinds(html_text)
     _, findings = analyze_structure([("build.html", html_text)])
     uni = {k for k in UNIFORMITY_KEYS if any(k in f for f in findings)}
-    return len(set(kinds)), uni
+    out = {"distinct_kinds": len(set(kinds)), "uniformity": sorted(uni),
+           "padding_buckets": None, "display_mix": None, "full_bleed": None}
+    if sections is not None:
+        out["padding_buckets"] = len({s.get("paddingTop") for s in sections})
+        out["display_mix"] = len({s.get("display") for s in sections})
+        if viewport_width:
+            out["full_bleed"] = sum(
+                1 for s in sections
+                if (s.get("width") or 0) >= 0.95 * viewport_width
+                and s.get("hasConstrainedChild"))
+        else:
+            out["full_bleed"] = 0
+    return out
 
 
 def _parse_color(value):
@@ -123,9 +230,21 @@ def _parse_color(value):
     return None
 
 
+def _hue_bin(rgb):
+    """Hue bucket (30 degrees) of an RGB triple, for accent discipline:
+    near-identical hues must not count as different accents."""
+    r, g, b = rgb
+    h, _, _ = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    return int(h * 12) % 12
+
+
 def measure_energy(styles_text):
-    """Return (ratio, focal_count, accent_count) from a rendered-styles
-    inventory, or None when the inventory has no font-size data."""
+    """Return a dict of ENERGY signals from a rendered-styles
+    inventory, or None when the inventory has no font-size data.
+    steps = distinct font sizes above the modal size (a real scale
+    has several; one giant headline + body has one). hues = distinct
+    hue bins among the accent colors (one deliberate accent is 1-2
+    hues; five different hues is sprawl, not an accent)."""
     sizes = {}
     for m in SIZE_RX.finditer(styles_text):
         sizes[float(m.group(1))] = int(m.group(2))
@@ -135,6 +254,7 @@ def measure_energy(styles_text):
     top = max(sizes)
     ratio = top / modal if modal else 0.0
     focal = sizes[top]
+    steps = len([s for s in sizes if s > modal])
     colors = []
     for m in COLOR_RX.finditer(styles_text):
         rgb = _parse_color(m.group(1))
@@ -152,13 +272,16 @@ def measure_energy(styles_text):
     modal_color = max(colors, key=lambda c: c[1])[0] if colors else None
     modal_bg = max(backgrounds, key=lambda c: c[1])[0] if backgrounds else None
     accents = 0
+    accent_hues = set()
     for value, count, (r, g, b) in colors + backgrounds:
         if value in (modal_color, modal_bg) or not 1 <= count <= 5:
             continue
         _, sat, _ = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
         if sat > 0.35:
             accents += 1
-    return ratio, focal, accents
+            accent_hues.add(_hue_bin((r, g, b)))
+    return {"ratio": round(ratio, 2), "steps": steps, "focal_count": focal,
+            "accent_count": accents, "accent_hues": len(accent_hues)}
 
 
 def main():
@@ -186,7 +309,8 @@ def main():
     dials, malformed = parse_dials(text)
     if malformed:
         return fail(malformed)
-    if not dials:
+    levers, unknown_levers = parse_levers(text)
+    if not dials and not levers:
         print("dial check: no dials declared in DESIGN.md - dial check skipped "
               "(declare `Dial: ENERGY n / RHYTHM n / MOTION n` to enable it)")
         return 0
@@ -218,13 +342,24 @@ def main():
             return 1
         styles_text = open(args.styles, encoding="utf-8", errors="replace").read()
 
+    # Measured signals are computed once, independent of which dials
+    # are declared: lever checks reuse them (a lever may be declared
+    # without its dial), and the --json output reports them all.
+    sections = motion.get("sections") if motion else None
+    viewport_width = motion.get("viewportWidth") if motion else None
+    rhythm_measured = measure_rhythm(html_text, sections, viewport_width) if html_text else None
+    energy_measured = measure_energy(styles_text) if styles_text else None
+
     failed = []
     warned = []
     skipped = []
 
-    def verdict(dial, status, detail):
+    def verdict(dial, status, detail, measured=None):
         print(f"  {status}  {dial} - {detail}")
-        results[dial.split()[0]] = {"status": status, "detail": detail}
+        entry = {"status": status, "detail": detail}
+        if measured is not None:
+            entry["measured"] = measured
+        results[dial.split()[0]] = entry
         if status == "FAIL":
             failed.append(dial)
         elif status == "WARN":
@@ -236,37 +371,58 @@ def main():
     # otherwise on the source (JS-injected sections are missed there).
     if "RHYTHM" in dials:
         n = dials["RHYTHM"]
-        if not html_text:
+        if not html_text or rhythm_measured is None:
             verdict(f"RHYTHM {n}", "SKIP", "no HTML to measure (pass --html or --rendered)")
         else:
-            distinct, uni = measure_rhythm(html_text)
-            results["rhythm"] = {"distinct_kinds": distinct,
-                                 "uniformity": sorted(uni)}
+            distinct = rhythm_measured["distinct_kinds"]
+            uni = set(rhythm_measured["uniformity"])
+            pb = rhythm_measured["padding_buckets"]
+            dm = rhythm_measured["display_mix"]
+            fb = rhythm_measured["full_bleed"]
+            results["rhythm"] = rhythm_measured
             uni_txt = f"{len(uni)} uniformity findings" if uni else "no uniformity findings"
+            spacing_txt = (f", {pb} padding buckets, {dm} displays, {fb} full-bleed"
+                           if pb is not None else ", spacing/layout unmeasured (source-only)")
+            base = f"{distinct} distinct kinds, {uni_txt}{spacing_txt}"
             if n == 3:
-                if uni or distinct <= 2:
+                # Refined bar (2026-12-06, hypothesis until the
+                # calibration run confirms a clean gap): kinds <= 2
+                # FAILs only with flat spacing too (paddingBuckets
+                # <= 2); a 2-kind page with varied spacing is not
+                # uniform. Without a render the old bar applies
+                # (paddingBuckets unknown).
+                flat = distinct <= 2 and (pb is None or pb <= 2)
+                if uni or flat:
                     verdict(f"RHYTHM {n}", "FAIL",
-                            f"declared varied, built uniform: {distinct} distinct kinds, {uni_txt}")
+                            f"declared varied, built uniform: {base}", rhythm_measured)
+                elif dm == 1 and fb == 0:
+                    verdict(f"RHYTHM {n}", "WARN",
+                            f"varied kinds but one-column layout throughout: {base}",
+                            rhythm_measured)
                 else:
-                    verdict(f"RHYTHM {n}", "PASS",
-                            f"{distinct} distinct kinds, {uni_txt}")
+                    verdict(f"RHYTHM {n}", "PASS", base, rhythm_measured)
             elif n == 2:
                 if "metronome sections" in uni and "flat background" in uni:
                     verdict(f"RHYTHM {n}", "FAIL",
-                            f"declared varied-with-pauses, built fully uniform: {uni_txt}")
+                            f"declared varied-with-pauses, built fully uniform: {uni_txt}",
+                            rhythm_measured)
                 elif uni:
                     verdict(f"RHYTHM {n}", "WARN",
-                            f"one uniformity finding on a dial-2 build: {', '.join(sorted(uni))}")
+                            f"one uniformity finding on a dial-2 build: {', '.join(sorted(uni))}",
+                            rhythm_measured)
+                elif pb is not None and pb <= 1:
+                    verdict(f"RHYTHM {n}", "WARN",
+                            f"declared varied-with-pauses, one padding everywhere: {base}",
+                            rhythm_measured)
                 else:
-                    verdict(f"RHYTHM {n}", "PASS",
-                            f"{distinct} distinct kinds, {uni_txt}")
+                    verdict(f"RHYTHM {n}", "PASS", base, rhythm_measured)
             else:
                 if distinct >= 6 and not uni:
                     verdict(f"RHYTHM {n}", "WARN",
-                            f"declared calm, built varied: {distinct} distinct kinds")
+                            f"declared calm, built varied: {distinct} distinct kinds",
+                            rhythm_measured)
                 else:
-                    verdict(f"RHYTHM {n}", "PASS",
-                            f"{distinct} distinct kinds, {uni_txt}")
+                    verdict(f"RHYTHM {n}", "PASS", base, rhythm_measured)
 
     # MOTION: counts from the rendered page only. Without a motion
     # probe (source-only mode) the dial cannot be measured, so it is
@@ -279,34 +435,50 @@ def main():
             animated = motion.get("animated", 0)
             animations = motion.get("animations", 0)
             scroll = motion.get("scrollDriven", 0)
-            results["motion"] = {"animated": animated, "animations": animations,
-                                 "scrollDriven": scroll,
-                                 "reducedHonored": motion.get("reducedHonored")}
-            counts = f"animated {animated}, animations {animations}, scroll-driven {scroll}"
+            pins = motion.get("pins", 0)
+            snap = motion.get("snapContainers", 0)
+            names = motion.get("animationNames")
+            scroll_linked = motion.get("scrollLinked")
+            if scroll_linked is None:
+                scroll_linked = scroll + pins + snap
+            measured = {"animated": animated, "animations": animations,
+                        "scrollDriven": scroll, "pins": pins,
+                        "snapContainers": snap, "animationNames": names,
+                        "scrollLinked": scroll_linked,
+                        "reducedHonored": motion.get("reducedHonored")}
+            results["motion"] = measured
+            counts = (f"animated {animated}, animations {animations}, scroll-driven {scroll}, "
+                      f"pins {pins}, snap {snap}, names {names}, scroll-linked {scroll_linked}")
             if n == 1:
                 if scroll >= 1:
                     verdict(f"MOTION {n}", "FAIL",
-                            f"declared hover-only, built scroll-driven motion: {counts}")
+                            f"declared hover-only, built scroll-driven motion: {counts}", measured)
                 elif animated == 0:
                     verdict(f"MOTION {n}", "WARN",
-                            f"declared hover-only, nothing transitions: {counts}")
+                            f"declared hover-only, nothing transitions: {counts}", measured)
                 else:
-                    verdict(f"MOTION {n}", "PASS", counts)
+                    verdict(f"MOTION {n}", "PASS", counts, measured)
             elif n == 2:
                 if animated == 0:
                     verdict(f"MOTION {n}", "FAIL",
-                            f"declared scroll-reveal/transitions, built static: {counts}")
+                            f"declared scroll-reveal/transitions, built static: {counts}", measured)
                 elif animations == 0:
                     verdict(f"MOTION {n}", "WARN",
-                            f"transitions only, no animations: {counts}")
+                            f"transitions only, no animations: {counts}", measured)
                 else:
-                    verdict(f"MOTION {n}", "PASS", counts)
+                    verdict(f"MOTION {n}", "PASS", counts, measured)
             else:
                 if scroll == 0 and animations < 5:
                     verdict(f"MOTION {n}", "FAIL",
-                            f"declared choreography, built near-static: {counts}")
+                            f"declared choreography, built near-static: {counts}", measured)
+                elif names is not None and animations >= 3 and names == 1:
+                    verdict(f"MOTION {n}", "WARN",
+                            f"one choreography repeated, not varied: {counts}", measured)
+                elif animations >= 5 and scroll_linked == 0:
+                    verdict(f"MOTION {n}", "WARN",
+                            f"choreography with no scroll link at all: {counts}", measured)
                 else:
-                    verdict(f"MOTION {n}", "PASS", counts)
+                    verdict(f"MOTION {n}", "PASS", counts, measured)
 
     # ENERGY: type hierarchy + deliberate accent from the rendered
     # styles inventory. Without it (source-only mode) the dial cannot
@@ -315,41 +487,117 @@ def main():
         n = dials["ENERGY"]
         if not styles_text:
             verdict(f"ENERGY {n}", "SKIP", "no styles inventory (render required)")
+        elif energy_measured is None:
+            verdict(f"ENERGY {n}", "SKIP", "styles inventory has no font-size data")
         else:
-            measured = measure_energy(styles_text)
-            if measured is None:
-                verdict(f"ENERGY {n}", "SKIP", "styles inventory has no font-size data")
-            else:
-                ratio, focal, accents = measured
-                results["energy"] = {"ratio": round(ratio, 2), "focal_count": focal,
-                                     "accent_count": accents}
-                detail = (f"type ratio {ratio:.2f}, focal {focal} element(s) at max size, "
-                          f"{accents} deliberate accent(s)")
-                if n == 3:
-                    if ratio < 2.5:
-                        verdict(f"ENERGY {n}", "FAIL",
-                                f"declared bold, built flat: {detail}")
-                    elif focal > 2 or accents == 0:
-                        verdict(f"ENERGY {n}", "WARN",
-                                f"bold ratio but no single focal or no accent: {detail}")
-                    else:
-                        verdict(f"ENERGY {n}", "PASS", detail)
-                elif n == 2:
-                    if ratio < 1.8:
-                        verdict(f"ENERGY {n}", "WARN",
-                                f"flat hierarchy for a dial-2 build: {detail}")
-                    else:
-                        verdict(f"ENERGY {n}", "PASS", detail)
+            ratio = energy_measured["ratio"]
+            steps = energy_measured["steps"]
+            focal = energy_measured["focal_count"]
+            accents = energy_measured["accent_count"]
+            hues = energy_measured["accent_hues"]
+            results["energy"] = energy_measured
+            detail = (f"type ratio {ratio:.2f}, {steps} hierarchy steps, "
+                      f"focal {focal} element(s) at max size, "
+                      f"{accents} deliberate accent(s), {hues} accent hue(s)")
+            if n == 3:
+                if ratio < 2.5:
+                    verdict(f"ENERGY {n}", "FAIL",
+                            f"declared bold, built flat: {detail}", energy_measured)
+                elif steps < 2 or focal > 2 or hues == 0 or hues >= 3:
+                    verdict(f"ENERGY {n}", "WARN",
+                            f"bold ratio but a thin scale, split focal, or undisciplined accent: {detail}",
+                            energy_measured)
                 else:
-                    if ratio >= 3.0:
-                        verdict(f"ENERGY {n}", "WARN",
-                                f"declared calm, built loud: {detail}")
-                    else:
-                        verdict(f"ENERGY {n}", "PASS", detail)
+                    verdict(f"ENERGY {n}", "PASS", detail, energy_measured)
+            elif n == 2:
+                if ratio < 1.8:
+                    verdict(f"ENERGY {n}", "WARN",
+                            f"flat hierarchy for a dial-2 build: {detail}", energy_measured)
+                else:
+                    verdict(f"ENERGY {n}", "PASS", detail, energy_measured)
+            else:
+                if ratio >= 3.0:
+                    verdict(f"ENERGY {n}", "WARN",
+                            f"declared calm, built loud: {detail}", energy_measured)
+                else:
+                    verdict(f"ENERGY {n}", "PASS", detail, energy_measured)
 
     for name in ("RHYTHM", "MOTION", "ENERGY"):
         if name not in dials:
             verdict(f"{name}", "SKIP", "not declared in DESIGN.md")
+
+    # Levers: self-chosen strictness on the measured signals. A
+    # declared lever that is broken is a broken promise (FAIL for
+    # focal/accent); whitespace/hierarchy are WARN-only in v1;
+    # motif has no measurement and is never failed. A lever whose
+    # signal cannot be measured is SKIPped, never failed.
+    lever_results = {}
+    if levers:
+        def lever_verdict(name, status, detail):
+            print(f"  {status}  LEVER-{name.upper()} - {detail}")
+            lever_results[name] = {"status": status, "detail": detail}
+            if status == "FAIL":
+                failed.append(f"LEVER-{name.upper()}")
+            elif status == "WARN":
+                warned.append(f"LEVER-{name.upper()}")
+            elif status == "SKIP":
+                skipped.append(f"LEVER-{name.upper()}")
+
+        for name in levers:
+            if name == "focal":
+                if energy_measured is None:
+                    lever_verdict(name, "SKIP", "no styles inventory (render required)")
+                elif energy_measured["focal_count"] > 1:
+                    # "One focal point per screen" is literal: two
+                    # elements at the max size break the promise.
+                    # (Design section 4.2 writes the signal as
+                    # "focal count <= 2", the ENERGY 3 WARN
+                    # threshold, but section 6.2's fixture and
+                    # section 10 probe 2 both require two max-size
+                    # focals to FAIL the lever; the stricter reading
+                    # is the one the tests enforce.)
+                    lever_verdict(name, "FAIL",
+                                  f"declared one focal point, built "
+                                  f"{energy_measured['focal_count']} elements at max size")
+                else:
+                    lever_verdict(name, "PASS", "one focal point")
+            elif name == "accent":
+                if energy_measured is None:
+                    lever_verdict(name, "SKIP", "no styles inventory (render required)")
+                elif energy_measured["accent_hues"] == 0 or energy_measured["accent_hues"] >= 3:
+                    lever_verdict(name, "FAIL",
+                                  f"declared one deliberate accent, built "
+                                  f"{energy_measured['accent_hues']} accent hue(s)")
+                else:
+                    lever_verdict(name, "PASS",
+                                  f"{energy_measured['accent_hues']} accent hue(s)")
+            elif name == "whitespace":
+                pb = rhythm_measured["padding_buckets"] if rhythm_measured else None
+                if pb is None:
+                    lever_verdict(name, "SKIP", "no section summary (render required)")
+                elif pb < 3:
+                    lever_verdict(name, "WARN",
+                                  f"declared whitespace as structure, built {pb} padding bucket(s)")
+                else:
+                    lever_verdict(name, "PASS", f"{pb} padding buckets")
+            elif name == "hierarchy":
+                if energy_measured is None:
+                    lever_verdict(name, "SKIP", "no styles inventory (render required)")
+                elif energy_measured["steps"] < 2:
+                    lever_verdict(name, "WARN",
+                                  f"declared hierarchical contrast, built "
+                                  f"{energy_measured['steps']} hierarchy step(s)")
+                else:
+                    lever_verdict(name, "PASS", f"{energy_measured['steps']} hierarchy steps")
+            elif name == "motif":
+                lever_verdict(name, "SKIP",
+                              "identity motif is a declared direction, not measured (this slice)")
+    if unknown_levers:
+        print(f"  note: unknown lever(s) recorded, not checked: {', '.join(unknown_levers)}")
+    if lever_results:
+        results["levers"] = lever_results
+    if unknown_levers:
+        results["unknown_levers"] = unknown_levers
 
     if args.json:
         print(json.dumps({"dials": dials, "results": results,

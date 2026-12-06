@@ -595,10 +595,18 @@ def main():
     # 2c. liveliness dials: ENERGY/RHYTHM/MOTION declared in DESIGN.md,
     # measured on the build (section variety from the rendered DOM,
     # shipped motion from dial_motion.mjs, type hierarchy and accent
-    # from the rendered styles inventory). No Dial line means the step
-    # is SKIPped, never defaulted. A render waiver leaves only RHYTHM
-    # (source-only); MOTION and ENERGY are skipped with a note.
-    dial_args = [py, os.path.join(HERE, "dial_check.py"), project, "--html", html]
+    # from the rendered styles inventory), plus the Lever lines
+    # (self-chosen strictness on the same signals). No Dial line means
+    # the step is SKIPped, never defaulted. A render waiver leaves only
+    # RHYTHM (source-only); MOTION and ENERGY are skipped with a note.
+    # dial_check.py runs with --json: the measured values are parsed
+    # for the step detail line, for the ship record, and for the 5b1
+    # dial leg (all three dials declared AND all PASS, no lever FAIL).
+    dial_measured = {}
+    dial_levers = {}
+    dial_leg_ok = False
+    counterweight_leg = None
+    dial_args = [py, os.path.join(HERE, "dial_check.py"), project, "--html", html, "--json"]
     if not render_waived and rendered_html:
         dial_args += ["--rendered", rendered_html, "--styles", rendered_styles]
         if shutil.which("node"):
@@ -619,6 +627,64 @@ def main():
         r = run(dial_args)
         summary = re.search(r"dial check: (.+)", r.stdout)
         detail = summary.group(1) if summary else ""
+        # The --json blob (printed after the human verdict lines, taken
+        # from the first "{") carries the measured values per dial and
+        # the lever statuses; the step detail line reports them so the
+        # builder sees why a dial warned, not just the label. Absent
+        # (no dials declared, malformed line, infra error) the detail
+        # stays the "dial check: ..." summary, or empty.
+        dial_json = {}
+        idx = r.stdout.find("{")
+        if idx >= 0:
+            try:
+                dial_json = json.loads(r.stdout[idx:])
+            except Exception:
+                dial_json = {}
+        if dial_json:
+            dres = dial_json.get("results", {}) or {}
+            for dname in ("ENERGY", "RHYTHM", "MOTION"):
+                m = (dres.get(dname) or {}).get("measured")
+                if m is not None:
+                    dial_measured[dname] = m
+            dial_levers = dres.get("levers", {}) or {}
+            parts = []
+            for dname in ("ENERGY", "RHYTHM", "MOTION"):
+                entry = dres.get(dname) or {}
+                if not entry:
+                    continue
+                status = entry.get("status", "?")
+                m = entry.get("measured") or {}
+                if dname == "ENERGY" and m:
+                    vals = (f"ratio {m.get('ratio')}, steps {m.get('steps')}, "
+                            f"focal {m.get('focal_count')}, hues {m.get('accent_hues')}")
+                elif dname == "RHYTHM" and m:
+                    vals = (f"{m.get('distinct_kinds')} kinds, "
+                            f"{len(m.get('uniformity') or [])} uniformity, "
+                            f"{m.get('padding_buckets')} padding buckets, "
+                            f"{m.get('display_mix')} displays, {m.get('full_bleed')} full-bleed")
+                elif dname == "MOTION" and m:
+                    vals = (f"animated {m.get('animated')}, animations {m.get('animations')}, "
+                            f"scroll-driven {m.get('scrollDriven')}, pins {m.get('pins')}, "
+                            f"names {m.get('animationNames')}")
+                else:
+                    vals = ""
+                parts.append(f"{dname} {dial_json.get('dials', {}).get(dname, '')} {status}"
+                             + (f" ({vals})" if vals else ""))
+            if dial_levers:
+                parts.append("levers: " + ", ".join(
+                    f"{k} {(v or {}).get('status', '?')}" for k, v in dial_levers.items()))
+            if parts:
+                detail = "; ".join(parts)
+            # Dial leg for 5b1: all three dials declared AND all PASS,
+            # no lever FAIL. A held MOTION 1 warning leaves MOTION at
+            # WARN, not PASS, so it cannot claim the leg either.
+            declared = dial_json.get("dials", {}) or {}
+            dial_leg_ok = (
+                all(d in declared for d in ("ENERGY", "RHYTHM", "MOTION"))
+                and all((dres.get(d) or {}).get("status") == "PASS"
+                        for d in ("ENERGY", "RHYTHM", "MOTION"))
+                and not any((v or {}).get("status") == "FAIL"
+                            for v in dial_levers.values()))
         if r.returncode == 0:
             if "no dials declared" in r.stdout or "no DESIGN.md" in r.stdout:
                 skip("liveliness dials (no dials declared in DESIGN.md)")
@@ -640,14 +706,20 @@ def main():
                 step("liveliness dials", True, detail)
         elif r.returncode == 2:
             failed_dials = re.findall(r"(?m)^\s*FAIL\s+(RHYTHM|MOTION|ENERGY)\s+(\d)\b", r.stdout)
+            failed_levers = re.findall(r"(?m)^\s*FAIL\s+(LEVER-[A-Z]+)\b", r.stdout)
             unwaived = []
             for dial_name, dial_num in failed_dials:
                 dial_id = f"{dial_name}-{dial_num}"
                 if not waived("2c", dial_id, html_rel):
                     unwaived.append(dial_id)
-            if failed_dials and not unwaived:
+            for lever_id in failed_levers:
+                if not waived("2c", lever_id, html_rel):
+                    unwaived.append(lever_id)
+            waived_names = ([f"{d[0]}-{d[1]}" for d in failed_dials]
+                            + failed_levers)
+            if (failed_dials or failed_levers) and not unwaived:
                 step("liveliness dials", True,
-                     detail + f" (dial findings waived: {', '.join(f'{d[0]}-{d[1]}' for d in failed_dials)})")
+                     detail + f" (dial findings waived: {', '.join(waived_names)})")
             else:
                 for dial_id in unwaived:
                     fails.append({"step": "2c", "name": "liveliness dials", "id": dial_id, "target": html_rel,
@@ -844,11 +916,28 @@ def main():
             if mass is None:
                 skip("zero-tell counterweight (no evidence-mass data)")
             else:
-                ok = dist >= 0.6 and mass >= 0.5
+                # Dial leg (2026-12-06, dials as counterweight): a
+                # build whose three dials are all declared AND all
+                # PASS, with no lever FAIL, may use that as an
+                # alternative leg for the evidence-mass requirement.
+                # Distance from slop stays mandatory, and no bar
+                # moves: mass >= 0.50 is still the primary leg and
+                # is recorded first when both hold. A build with no
+                # dials, a SKIPped dial, or a lever FAIL cannot claim
+                # the leg (dial_leg_ok is False then).
+                if dist >= 0.6 and mass >= 0.5:
+                    ok, leg = True, "evidence-mass"
+                elif dist >= 0.6 and dial_leg_ok:
+                    ok, leg = True, "dials"
+                else:
+                    ok, leg = False, None
+                counterweight_leg = leg
+                detail = (f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60), "
+                          f"evidence mass {mass:.2f} (min 0.50; axes: {', '.join(axes) or 'none'})")
+                if leg == "dials":
+                    detail += " (counterweight via dials: all dials PASS)"
                 step("zero-tell counterweight (clean score needs divergence)",
-                     ok,
-                     f"detector score {det_score}, distance from slop {dist:.2f} (min 0.60), "
-                     f"evidence mass {mass:.2f} (min 0.50; axes: {', '.join(axes) or 'none'})")
+                     ok, detail)
         else:
             print("  SKIP  zero-tell counterweight (detector score above 5)")
 
@@ -1052,6 +1141,15 @@ def main():
         record["rounds_used"] = state.get("round", 0) if state else 0
         record["waivers"] = [waivers[i] for i in sorted(used_waivers)]
         record["gate"] = "stop-hook" if (args.fast or args.via_stop) else "manual"
+        # Measured dials + levers + the counterweight leg used (2026-12-06,
+        # dials as counterweight). Only the full gate writes these: 5b1
+        # does not run in fast mode, so a fast record never claims a leg.
+        if dial_measured:
+            record["dials_measured"] = dial_measured
+        if dial_levers:
+            record["levers"] = {k: (v or {}).get("status") for k, v in dial_levers.items()}
+        if counterweight_leg:
+            record["counterweight_leg"] = counterweight_leg
         with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:
             json.dump(record, fh, indent=2)
     elif args.fast:

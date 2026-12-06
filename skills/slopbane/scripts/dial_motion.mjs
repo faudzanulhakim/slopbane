@@ -16,6 +16,15 @@
 // count mixes hover transitions with animations and never separates
 // scroll-driven motion.
 //
+// Since 2026-12-06 (dials as counterweight): the probe also returns
+// pins (position: sticky), snapContainers (scroll-snap-type set),
+// animationNames (distinct animation-name values, not element count),
+// scrollLinked (scrollDriven + pins + snapContainers, reported only),
+// and a per-section layout summary (display, padding, width, bg,
+// hasConstrainedChild) for the RHYTHM spacing/layout signals.
+// Sticky is deliberately NOT scrollDriven: a sticky header alone is
+// not choreography.
+//
 // Usage: node dial_motion.mjs <file.html> [--out motion.json] [--port N]
 // Exit 0 = probe ok (JSON on stdout), 1 = infra error. Chrome via
 // chrome_spawn.mjs (whole process group killed on exit/timeout).
@@ -59,17 +68,49 @@ const PROBE = `(() => {
   if (!document.body) return null;
   const els = [...document.querySelectorAll('*')].slice(0, 400);
   let animated = 0, transitions = 0, animations = 0, scrollDriven = 0;
+  let pins = 0, snapContainers = 0;
+  const names = new Set();
   for (const e of els) {
     const cs = getComputedStyle(e);
     const hasT = cs.transitionDuration !== '0s';
     const hasA = cs.animationName !== 'none';
     if (hasT) transitions++;
-    if (hasA) animations++;
+    if (hasA) { animations++; for (const n of cs.animationName.split(',')) { const t = n.trim(); if (t && t !== 'none') names.add(t); } }
     if (hasT || hasA) animated++;
     const tl = (cs.animationTimeline || '').toLowerCase();
     if (tl.includes('scroll') || tl.includes('view') || cs.backgroundAttachment === 'fixed') scrollDriven++;
+    // A sticky position is the visible form of pinning: counted in
+    // pins, NOT in scrollDriven - a sticky header alone is not
+    // choreography, and letting it rescue the MOTION 3 FAIL bar
+    // would weaken the bar (design 2026-12-06 section 3.2).
+    if (cs.position === 'sticky') pins++;
+    if (cs.scrollSnapType !== 'none') snapContainers++;
   }
-  return { animated, transitions, animations, scrollDriven, elements: els.length };
+  // Per-section layout summary (cap 20): the RHYTHM dial reads
+  // spacing/layout variety from here, not from the styles inventory.
+  // width is px at the probe viewport; hasConstrainedChild is true
+  // when some descendant carries a max-width narrower than the
+  // section itself (the breakout signal for full-bleed).
+  const vw = window.innerWidth;
+  const sections = [...document.querySelectorAll('section')].slice(0, 20).map((s) => {
+    const cs = getComputedStyle(s);
+    const w = s.getBoundingClientRect().width;
+    let constrained = false;
+    const kids = s.querySelectorAll('*');
+    for (let i = 0; i < Math.min(kids.length, 100) && !constrained; i++) {
+      const mw = getComputedStyle(kids[i]).maxWidth;
+      if (mw && mw !== 'none') {
+        const px = parseFloat(mw);
+        if (!Number.isNaN(px) && px < w) constrained = true;
+      }
+    }
+    return { display: cs.display, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom,
+             width: Math.round(w), bg: cs.backgroundColor, hasConstrainedChild: constrained };
+  });
+  const scrollLinked = scrollDriven + pins + snapContainers;
+  return { animated, transitions, animations, scrollDriven, elements: els.length,
+           pins, snapContainers, animationNames: names.size, scrollLinked,
+           viewportWidth: vw, sections };
 })()`;
 
 try {

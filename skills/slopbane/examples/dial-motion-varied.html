@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Five ferries, five ways to arrive</title>
+<meta property="og:image" content="https://ferry.example/pier.jpg">
+<style>
+body{font-family:Georgia,serif;color:#14202b;background:#eef3f6;margin:0}
+main{max-width:68ch;margin:auto;padding:24px;scroll-snap-type:y mandatory}
+h1{font-size:40px}h2{font-size:24px}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes slidein{from{transform:translateX(-16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes popin{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes driftup{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes settle{from{transform:translateY(4px)}to{transform:none}}
+.f1{animation:fadein .5s ease both}
+.f2{animation:slidein .5s ease both}
+.f3{animation:popin .5s ease both}
+.f4{animation:driftup .5s ease both}
+.f5{animation:settle .5s ease both}
+@media (prefers-reduced-motion: reduce){.f1,.f2,.f3,.f4,.f5{animation:none}}
+</style>
+</head>
+<body><main>
+<h1>Five ferries</h1>
+<p>The crossing runs five times a day. Each sailing has its own boat, its own crew, and its own reason to be on the water.</p>
+<section class="f1"><h2>06:40, the milk boat</h2><p>Churns go over first, before the passengers. The boat leaves on the flood and is back before the shops open.</p></section>
+<section class="f2"><h2>09:15, the school boat</h2><p>Children from the far shore ride to the village school. The crew knows every child by name and by stop.</p></section>
+<section class="f3"><h2>12:30, the market boat</h2><p>Crates of greens and fish come over at noon. The market stallholders unload straight onto the quay.</p></section>
+<section class="f4"><h2>16:00, the workers boat</h2><p>Builders and net menders ride home after the shift. The boat waits five minutes past the hour, never more.</p></section>
+<section class="f5"><h2>19:20, the last boat</h2><p>One lantern on the bow, one on the stern. After this sailing the pier goes quiet until morning.</p></section>
+</main></body>
+</html>

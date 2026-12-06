@@ -491,6 +491,9 @@ def main():
         check("dial RHYTHM 3 fails uniform sections",
               r.returncode == 2 and "FAIL  RHYTHM 3" in r.stdout, r.stdout[:160])
         r = dial_run(p, "--html", os.path.join(examples, "dial-rhythm-varied.html"))
+        # Source-only (no --rendered): the new display/full-bleed
+        # WARN needs the motion section summary, so varied still
+        # PASSes here. The rendered WARN is pinned in §4k probe 21.
         check("dial RHYTHM 3 passes varied sections",
               r.returncode == 0 and "PASS  RHYTHM 3" in r.stdout, r.stdout[:160])
         p = dial_proj("Dial: RHYTHM 1")
@@ -511,8 +514,12 @@ def main():
               r.returncode == 2 and "FAIL  MOTION 3" in r.stdout, r.stdout[:160])
         r = dial_run(p, "--html", os.path.join(examples, "dial-motion-rich.html"),
                      "--motion", motion_files["dial-motion-rich.html"])
-        check("dial MOTION 3 passes rich motion",
-              r.returncode == 0 and "PASS  MOTION 3" in r.stdout, r.stdout[:160])
+        # 2026-12-06 (dials as counterweight): rich now WARNs at
+        # MOTION 3 — 7 animations but one @keyframes name
+        # (animationNames 1; measured on the calibration corpus).
+        # WARN, not FAIL, so the run still exits 0.
+        check("dial MOTION 3 warns rich motion (one choreography repeated)",
+              r.returncode == 0 and "WARN  MOTION 3" in r.stdout, r.stdout[:160])
         p = dial_proj("Dial: MOTION 1")
         r = dial_run(p, "--html", os.path.join(examples, "dial-motion-rich.html"),
                      "--motion", motion_files["dial-motion-rich.html"])
@@ -1668,6 +1675,245 @@ print("rounds OK")
                      os.path.join(examples, "large-slop.html"), 100)
         check_parity("4j guardrail: large-clean detector PASS",
                      os.path.join(examples, "large-clean.html"), 0)
+
+    # 4k. dials as counterweight (slice 2026-12-06): the dials stop
+    # being a third "no" and become the character side of the gate.
+    # ENERGY is a composite (ratio + hierarchy steps + focal +
+    # hue discipline); MOTION counts sticky pins, animation-name
+    # scroll-snap variety; RHYTHM counts spacing variation
+    # (padding buckets) and layout (display mix, full-bleed) from the
+    # motion probe's section summary. Levers are self-chosen
+    # strictness on the same signals: focal/accent FAIL, whitespace/
+    # hierarchy WARN-only, motif never measured. New signals start
+    # WARN-only; a bar is promoted only on a clean measured gap
+    # (calibration 2026-12-06: RHYTHM 3 refined bar kept, kinds
+    # <= 2 AND paddingBuckets <= 2, gap 2 vs 4 on the two-kinds
+    # pair; accent lever FAIL kept — hues 0 / 1-2 / 4, no fixture
+    # at 3; ENERGY steps and hues stay WARN-only — each WARN side
+    # rests on a single fixture, too thin for a FAIL bar).
+    # render_dump.mjs is UNCHANGED in this slice: adding padding
+    # buckets to the styles inventory moved deep_scan scores on
+    # 3/26 corpus files (SPACING_RX matches "padding-top: 24px"),
+    # so the inventory change was reverted — the spacing signal
+    # comes entirely from the motion section summary.
+    with tempfile.TemporaryDirectory() as td:
+        dc = [py, os.path.join(scripts, "dial_check.py")]
+        k_cache = {}
+        k_counter = [0]
+
+        def k_assets(fname):
+            if fname in k_cache:
+                return k_cache[fname]
+            rd = os.path.join(td, fname.replace(".html", ".render"))
+            os.makedirs(rd, exist_ok=True)
+            rr = run(["node", os.path.join(scripts, "render_dump.mjs"),
+                      os.path.join(examples, fname),
+                      "--out", os.path.join(rd, "rendered.html"),
+                      "--styles-out", os.path.join(rd, "rendered-styles.txt")])
+            mp = os.path.join(td, fname.replace(".html", ".motion.json"))
+            rm = run(["node", os.path.join(scripts, "dial_motion.mjs"),
+                      os.path.join(examples, fname), "--out", mp])
+            assets = {
+                "rendered": os.path.join(rd, "rendered.html") if rr.returncode == 0 else "",
+                "styles": os.path.join(rd, "rendered-styles.txt") if rr.returncode == 0 else "",
+                "motion": mp if rm.returncode == 0 else "",
+            }
+            k_cache[fname] = assets
+            return assets
+
+        def k_run(fname, design_lines):
+            k_counter[0] += 1
+            proj = os.path.join(td, f"kp{k_counter[0]}")
+            os.makedirs(proj, exist_ok=True)
+            with open(os.path.join(proj, "DESIGN.md"), "w") as fh:
+                fh.write("# P\n\n" + design_lines + "\n")
+            a = k_assets(fname)
+            args = dc + [proj, "--html", os.path.join(examples, fname)]
+            if a["rendered"]:
+                args += ["--rendered", a["rendered"], "--styles", a["styles"]]
+            if a["motion"]:
+                args += ["--motion", a["motion"]]
+            args += ["--json"]
+            r = run(args)
+            data = {}
+            idx = r.stdout.find("{")
+            if idx >= 0:
+                try:
+                    data = json.loads(r.stdout[idx:])
+                except Exception:
+                    data = {}
+            return r, data
+
+        def k_meas(data, dial):
+            return ((data.get("results") or {}).get(dial) or {}).get("measured") or {}
+
+        # 1. Lever parse: an unknown lever is recorded, never failed.
+        r, _d = k_run("dial-energy-scale.html",
+                      "Dial: ENERGY 3\nLever: sparkle")
+        check("4k lever parse records unknown lever, never fails",
+              r.returncode == 0 and "unknown lever(s) recorded, not checked: sparkle" in r.stdout, r.stdout[:160])
+        # 2. Lever focal FAILs on two max-size focals (design §4.2:
+        # "one focal point per screen" is literal — focal_count > 1).
+        r, _d = k_run("dial-lever-focal.html",
+                      "Dial: ENERGY 3\nLever: focal")
+        check("4k lever focal FAILs on two max-size focals",
+              r.returncode == 2 and "FAIL  LEVER-FOCAL" in r.stdout, r.stdout[:160])
+        # 3/4. Lever accent: FAIL on hue sprawl (4 hue bins), PASS on
+        # one hue. The sprawl fixture declares five saturated hues;
+        # two fall in the same 30-degree bin, so it measures 4.
+        r, d = k_run("dial-energy-sprawl.html",
+                     "Dial: ENERGY 3\nLever: accent")
+        check("4k lever accent FAILs on hue sprawl (4 hue bins)",
+              r.returncode == 2 and "FAIL  LEVER-ACCENT" in r.stdout
+              and k_meas(d, "ENERGY").get("accent_hues") == 4, r.stdout[:160])
+        r, d = k_run("dial-energy-scale.html",
+                     "Dial: ENERGY 3\nLever: accent")
+        check("4k lever accent PASSes on one hue",
+              r.returncode == 0 and "PASS  LEVER-ACCENT" in r.stdout
+              and k_meas(d, "ENERGY").get("accent_hues") == 1, r.stdout[:160])
+        # 5/6. Whitespace/hierarchy levers are WARN-only by design
+        # (O4): a one-bucket page and a one-display page warn, exit 0.
+        r, _d = k_run("copy-lint-sample.html",
+                      "Dial: RHYTHM 3\nLever: whitespace")
+        check("4k lever whitespace WARNs only (one padding bucket)",
+              r.returncode == 0 and "WARN  LEVER-WHITESPACE" in r.stdout, r.stdout[:160])
+        r, _d = k_run("dial-energy-one-step.html",
+                      "Dial: ENERGY 3\nLever: hierarchy")
+        # Hierarchy lever (design §4.2): the ENERGY steps signal
+        # (steps >= 2). The one-step fixture has 1 step, so the lever
+        # WARNs; it is WARN-only in v1, exit 0.
+        check("4k lever hierarchy WARNs only (one hierarchy step)",
+              r.returncode == 0 and "WARN  LEVER-HIERARCHY" in r.stdout, r.stdout[:160])
+        # 7/8. ENERGY steps: one size above the modal size WARNs at
+        # ENERGY 3 (ratio 4.0, steps 1); a three-step scale PASSes.
+        r, d = k_run("dial-energy-one-step.html", "Dial: ENERGY 3")
+        check("4k ENERGY steps: one-step WARNs at ENERGY 3",
+              r.returncode == 0 and "WARN  ENERGY 3" in r.stdout
+              and k_meas(d, "ENERGY").get("steps") == 1, r.stdout[:160])
+        r, d = k_run("dial-energy-scale.html", "Dial: ENERGY 3")
+        check("4k ENERGY steps: three-step scale PASSes ENERGY 3",
+              r.returncode == 0 and "PASS  ENERGY 3" in r.stdout
+              and k_meas(d, "ENERGY").get("steps") == 3, r.stdout[:160])
+        # 9/10. ENERGY hue discipline: five hues (4 bins) WARN at
+        # ENERGY 3; one hue PASSes. Both stay WARN-only (O3): the
+        # WARN side rests on a single fixture, too thin for FAIL.
+        r, d = k_run("dial-energy-sprawl.html", "Dial: ENERGY 3")
+        check("4k ENERGY hues: sprawl WARNs at ENERGY 3",
+              r.returncode == 0 and "WARN  ENERGY 3" in r.stdout
+              and k_meas(d, "ENERGY").get("accent_hues") == 4, r.stdout[:160])
+        r, d = k_run("dial-energy-scale.html", "Dial: ENERGY 3")
+        check("4k ENERGY hues: one hue PASSes ENERGY 3",
+              r.returncode == 0 and "PASS  ENERGY 3" in r.stdout
+              and k_meas(d, "ENERGY").get("accent_hues") == 1, r.stdout[:160])
+        # 11. MOTION sticky: pins are counted (2) but are NOT
+        # scroll-driven (0); scroll-linked counts them (2). MOTION 3
+        # still FAILs — a pinned header is not choreography.
+        r, d = k_run("dial-motion-sticky.html", "Dial: MOTION 3")
+        m = k_meas(d, "MOTION")
+        check("4k MOTION sticky pin counted, not scroll-driven; MOTION 3 still FAILs",
+              r.returncode == 2 and "FAIL  MOTION 3" in r.stdout
+              and m.get("pins") == 2 and m.get("scrollDriven") == 0
+              and m.get("scrollLinked") == 2, r.stdout[:160])
+        # 12/13. MOTION variety: seven animations under one
+        # @keyframes name WARN at MOTION 3; five distinct names PASS.
+        r, d = k_run("dial-motion-rich.html", "Dial: MOTION 3")
+        check("4k MOTION variety: seven same-name animations WARN",
+              r.returncode == 0 and "WARN  MOTION 3" in r.stdout
+              and k_meas(d, "MOTION").get("animationNames") == 1, r.stdout[:160])
+        r, d = k_run("dial-motion-varied.html", "Dial: MOTION 3")
+        check("4k MOTION variety: five distinct names PASS MOTION 3",
+              r.returncode == 0 and "PASS  MOTION 3" in r.stdout
+              and k_meas(d, "MOTION").get("animationNames") == 5, r.stdout[:160])
+        # 14/15. RHYTHM refined bar (kinds <= 2 AND paddingBuckets
+        # <= 2): two kinds with four padding buckets PASS; two kinds
+        # with one bucket FAIL. Same kinds, different spacing — the
+        # discriminating pair from the calibration.
+        r, d = k_run("dial-rhythm-two-kinds.html", "Dial: RHYTHM 3")
+        check("4k RHYTHM two kinds with varied spacing PASSes RHYTHM 3",
+              r.returncode == 0 and "PASS  RHYTHM 3" in r.stdout
+              and k_meas(d, "RHYTHM").get("padding_buckets") == 4, r.stdout[:160])
+        r, d = k_run("dial-rhythm-two-kinds-flat.html", "Dial: RHYTHM 3")
+        check("4k RHYTHM two kinds flat FAILs RHYTHM 3",
+              r.returncode == 2 and "FAIL  RHYTHM 3" in r.stdout
+              and k_meas(d, "RHYTHM").get("padding_buckets") == 1, r.stdout[:160])
+        # 16. RHYTHM breakout: the full-bleed section counts toward
+        # layout variety — no "one display mode, no full-bleed" WARN
+        # on the two-kinds fixture (full_bleed 1).
+        r, d = k_run("dial-rhythm-two-kinds.html", "Dial: RHYTHM 3")
+        check("4k RHYTHM breakout counts toward layout variety",
+              r.returncode == 0 and "PASS  RHYTHM 3" in r.stdout
+              and k_meas(d, "RHYTHM").get("full_bleed") == 1
+              and "one display mode, no full-bleed section" not in r.stdout,
+              r.stdout[:160])
+        # 21. The §4g varied probe is source-only and still PASSes;
+        # with a render the same fixture WARNs at RHYTHM 3 — one
+        # display mode, no full-bleed section (display_mix 1,
+        # full_bleed 0; measured on the calibration corpus).
+        r, d = k_run("dial-rhythm-varied.html", "Dial: RHYTHM 3")
+        check("4k RHYTHM 3 warns varied sections on render (one-column layout)",
+              r.returncode == 0 and "WARN  RHYTHM 3" in r.stdout
+              and k_meas(d, "RHYTHM").get("display_mix") == 1
+              and k_meas(d, "RHYTHM").get("full_bleed") == 0, r.stdout[:160])
+
+        # 17/18/20. 5b1 dial leg: the flat trap (detector 0, distance
+        # 1.00, evidence mass 0.00) passes the counterweight only
+        # when its three dials are declared AND all PASS; without
+        # dials the same build FAILs 5b1. Only the 5b1 line is
+        # asserted: the minimal scaffold cannot pass design_gate
+        # --strict or the skeleton band, so a whole-gate PASS
+        # assertion would test the scaffold, not the leg. The dial
+        # step detail line must print the measured values (probe
+        # 20). Full gates are slow (~60-130s each); the 180s
+        # harness timeout applies (see run() above).
+        for tag, dials, want_pass in (
+                ("dials", "Dial: ENERGY 1 / RHYTHM 1 / MOTION 1\n", True),
+                ("nodials", "", False)):
+            proj = os.path.join(td, f"gate-5b1-{tag}")
+            os.makedirs(proj, exist_ok=True)
+            with open(os.path.join(proj, "DESIGN.md"), "w") as fh:
+                fh.write(MIN_DESIGN + ("\n" + dials if dials else ""))
+            shutil.copy(os.path.join(examples, "dial-flat-trap.html"),
+                        os.path.join(proj, "index.html"))
+            try:
+                rg = run([py, os.path.join(scripts, "ship_gate.py"), proj])
+            except subprocess.TimeoutExpired:
+                rg = None
+            if want_pass:
+                check("4k 5b1 dial leg grants PASS on flat trap with dials declared+PASS",
+                      rg is not None and rg.returncode == 2
+                      and "  PASS  zero-tell counterweight (clean score needs divergence)" in rg.stdout
+                      and "(counterweight via dials: all dials PASS)" in rg.stdout,
+                      (rg.stdout[-200:] if rg else "timeout"))
+                check("4k ship_gate dial step prints measured values",
+                      rg is not None
+                      and "  PASS  liveliness dials - ENERGY 1 PASS (ratio 2.0" in rg.stdout
+                      and "RHYTHM 1 PASS (0 kinds" in rg.stdout
+                      and "MOTION 1 PASS (animated 1" in rg.stdout,
+                      (rg.stdout[-200:] if rg else "timeout"))
+            else:
+                check("4k 5b1 dial leg FAILs the same trap without dials",
+                      rg is not None and rg.returncode == 2
+                      and "  FAIL  zero-tell counterweight (clean score needs divergence)" in rg.stdout
+                      and "  SKIP  liveliness dials (no dials declared in DESIGN.md)" in rg.stdout,
+                      (rg.stdout[-200:] if rg else "timeout"))
+
+        # 19. Dials change nothing about the detector/deep_scan
+        # bars: slop-sample with dials declared still FAILs the
+        # detector step (score 100), and 5b1 never rescues it.
+        proj = os.path.join(td, "gate-slop-dials")
+        os.makedirs(proj, exist_ok=True)
+        with open(os.path.join(proj, "DESIGN.md"), "w") as fh:
+            fh.write(MIN_DESIGN + "\nDial: ENERGY 1 / RHYTHM 1 / MOTION 1\n")
+        shutil.copy(os.path.join(examples, "slop-sample.html"),
+                    os.path.join(proj, "index.html"))
+        try:
+            rg = run([py, os.path.join(scripts, "ship_gate.py"), proj])
+        except subprocess.TimeoutExpired:
+            rg = None
+        check("4k dials PASS does not change detector bars (slop-sample still FAILs detector)",
+              rg is not None and rg.returncode == 2
+              and "  FAIL  detector" in rg.stdout,
+              (rg.stdout[-200:] if rg else "timeout"))
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:
