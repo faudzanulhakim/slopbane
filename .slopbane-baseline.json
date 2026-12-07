@@ -500,6 +500,11 @@
     "skills/slopbane/sections/sections-library.md|em-dash|53|## 2. nav-split \u2014 Brand kiri, link tengah, CTA kanan",
     "skills/slopbane/sections/sections.md|em-dash|16|copy a plan wholesale \u2014 the plan is yours, the recipes are parts.",
     "skills/slopbane/sections/sections.md|em-dash|1|# Sections library \u2014 how to use it",
-    "skills/slopbane/sections/sections.md|em-dash|45|token before shipping \u2014 a build that ships them fails spec compliance"
+    "skills/slopbane/sections/sections.md|em-dash|45|token before shipping \u2014 a build that ships them fails spec compliance",
+    "examples/plans/product-landing/index.html|identical-cards|1|class 'card' x4",
+    "examples/plans/product-landing/index.html|nested-cards|1|card element directly inside a card element",
+    "skills/slopbane/references/gates.md|buzzword|224|(\"AI Powered Beta\", \"New\", \"Introducing\").",
+    "skills/slopbane/references/gates.md|trusted-by|240|date strings (\"03/28\"). `trusted-by`'s \"backed by\" branch needs a",
+    "skills/slopbane/references/gates.md|placeholder-identity|230|placeholders only, not instructional phrases (\"Start your company\")."
   ]
 }
