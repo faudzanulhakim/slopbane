@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .slopbane/
 *.sarif
+skills/slopbane/scripts-rust/target/

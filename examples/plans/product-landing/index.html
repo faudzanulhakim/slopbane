@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northbeam HL-2 - Light that stays put on the steepest trail</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:image" content="og.png">
+<link rel="stylesheet" href="starter.css">
+<style>
+/* Plan (a) product landing: fills the starter frame with the
+   Northbeam HL-2. Colours and fonts come only from var(--...) tokens
+   (defined in the token-replaced starter.css); no hex or font name
+   appears here, so spec compliance reads exactly the DESIGN.md tokens. */
+h1 { font-size: clamp(34px, 4vw, 40px); margin: 24px 0 16px; }
+h2 { margin: 32px 0 16px; }
+h3 { margin: 16px 0 8px; }
+@media (max-width: 699px) { h1 { font-size: 32px; } }
+a:hover { text-decoration: underline; }
+.btn:hover { opacity: .85; }
+.btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hero-split { display: flex; align-items: center; }
+.hero-split .wrap { display: flex; align-items: center; gap: 40px; width: 100%; }
+.hero-rail { flex: 0 0 120px; align-self: stretch; background: var(--accent); display: flex; align-items: center; justify-content: center; }
+.hero-rail span { writing-mode: vertical-rl; color: var(--ground); font-size: 13px; letter-spacing: 4px; text-transform: uppercase; }
+@media (min-width: 1024px) {
+  .hero-split { padding-block: 24px; }
+  .hero-split .wrap { min-height: calc(100svh - 64px - 48px); }
+}
+.hero-copy { flex: 1 1 0; min-width: 0; }
+.hero-copy .lead { font-size: 20px; line-height: 1.5; margin: 0 0 32px; }
+.hero-visual { flex: 0 0 360px; background: var(--ink); padding: 32px; }
+.hero-visual svg { width: 100%; height: auto; }
+@media (max-width: 1023px) {
+  .hero-split .wrap { flex-direction: column; align-items: stretch; gap: 32px; }
+  .hero-rail { display: none; }
+  .hero-copy { flex: 1 1 auto; }
+  .hero-visual { flex: 1 1 auto; padding: 24px; }
+  .hero-visual svg { height: 320px; width: auto; max-width: 100%; margin-inline: auto; }
+}
+@media (max-width: 699px) {
+  .hero-visual svg { height: 240px; }
+}
+.proof-strip { display: flex; align-items: center; }
+.proof-strip .wrap { display: flex; justify-content: space-between; gap: 32px; width: 100%; }
+.stat { flex: 1 1 0; }
+.stat .num { font-family: var(--font-display); font-size: 40px; line-height: 1.1; display: block; }
+.stat .unit { font-size: 15px; color: var(--muted); display: block; margin-top: 8px; }
+@media (max-width: 699px) {
+  .proof-strip .wrap { flex-direction: column; gap: 24px; }
+}
+.features-2x2 h2 { margin-bottom: 32px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.card { border: 1px solid var(--hairline); border-radius: 4px; padding: 44px; background: var(--card); }
+.card .mark { width: 80px; height: 80px; margin-bottom: 16px; }
+.card h3 { margin-bottom: 8px; }
+.card p { margin: 0; }
+@media (max-width: 699px) { .cards { grid-template-columns: 1fr; } }
+.features-steps h2 { margin-bottom: 32px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { padding: 0 0 40px 0; position: relative; }
+.steps li:last-child { padding-bottom: 0; }
+.steps .n { font-family: var(--font-display); font-size: 32px; line-height: 1; color: var(--accent); display: block; margin-bottom: 8px; }
+.steps h3 { margin-bottom: 8px; }
+.steps p { margin: 0; }
+.close-statement { text-align: left; }
+.close-statement p { font-family: var(--font-display); font-size: 32px; line-height: 1.2; margin: 0 0 24px; }
+.foot-cols { display: flex; gap: 64px; flex-wrap: wrap; }
+.foot-cols h3 { font-size: 15px; margin-bottom: 12px; }
+.foot-cols ul { list-style: none; margin: 0; padding: 0; }
+.foot-cols li { margin-bottom: 8px; }
+.credit { margin-top: 32px; }
+</style>
+</head>
+<body>
+<header class="site-nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#hero">Northbeam</a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menu">
+    <label class="menu-toggle" for="nav-toggle" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#proof">Proof</a>
+      <a href="#features">Features</a>
+      <a href="#steps">How it works</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero-split" data-section="hero-split" id="hero">
+    <div class="wrap">
+      <div class="hero-rail"><span>Northbeam HL-2 · 2026</span></div>
+      <div class="hero-copy">
+        <h1>Light that stays put on the steepest trail</h1>
+        <p class="lead">The HL-2 throws 400 lumens from a 68-gram headlamp that clips to any headband and runs 120 hours on its lowest mode.</p>
+        <a class="btn" href="#proof">See the HL-2 specs</a>
+      </div>
+      <div class="hero-visual panel">
+        <svg viewBox="0 0 560 900" role="img" aria-label="Northbeam HL-2 headlamp, front view"><g transform="translate(0,170) translate(280,280) scale(1.35) translate(-280,-280)"><rect x="180" y="120" width="200" height="160" rx="24" fill="#f7f5ef"/><circle cx="280" cy="200" r="56" fill="#f7f5ef"/><circle cx="280" cy="200" r="40" fill="#b3541e"/><circle cx="280" cy="200" r="22" fill="#f7f5ef"/><rect x="120" y="180" width="60" height="40" rx="8" fill="#f7f5ef"/><rect x="380" y="180" width="60" height="40" rx="8" fill="#f7f5ef"/><rect x="200" y="300" width="160" height="24" rx="12" fill="#f7f5ef"/><rect x="230" y="360" width="100" height="16" rx="8" fill="#b3541e"/><line x1="280" y1="120" x2="280" y2="60" stroke="#f7f5ef" stroke-width="4"/><line x1="180" y1="140" x2="140" y2="80" stroke="#f7f5ef" stroke-width="4"/><line x1="380" y1="140" x2="420" y2="80" stroke="#f7f5ef" stroke-width="4"/></g></svg>
+      </div>
+    </div>
+  </section>
+  <section class="proof-strip" data-section="proof-strip" id="proof">
+    <div class="wrap">
+      <div class="stat"><span class="num">400</span><span class="unit">lumens, max output</span></div>
+      <div class="stat"><span class="num">68</span><span class="unit">grams, with headband</span></div>
+      <div class="stat"><span class="num">120</span><span class="unit">hours, lowest mode</span></div>
+      <div class="stat"><span class="num">200</span><span class="unit">metres, beam distance</span></div>
+    </div>
+  </section>
+  <section class="features-2x2" data-section="features-2x2" id="features">
+    <div class="wrap">
+      <h2>Four things the HL-2 does, and nothing it does not</h2>
+      <div class="grid-wrap">
+      <div class="cards">
+        <div class="card">
+          <svg class="mark" viewBox="0 0 72 72" role="img" aria-label="One button mark"><circle cx="36" cy="36" r="28" fill="none" stroke="#b3541e" stroke-width="3"/><circle cx="36" cy="36" r="10" fill="#b3541e"/></svg>
+          <h3>One-button dimming</h3>
+          <p>One press steps through four levels. No menus to learn.</p>
+        </div>
+        <div class="card">
+          <svg class="mark" viewBox="0 0 72 72" role="img" aria-label="Red light mark"><circle cx="36" cy="36" r="28" fill="none" stroke="#b3541e" stroke-width="3"/><circle cx="36" cy="36" r="10" fill="none" stroke="#b3541e" stroke-width="3"/><circle cx="36" cy="36" r="4" fill="#b3541e"/></svg>
+          <h3>Red night mode</h3>
+          <p>A red LED keeps your night vision. Hold for red.</p>
+        </div>
+        <div class="card">
+          <svg class="mark" viewBox="0 0 72 72" role="img" aria-label="USB-C mark"><rect x="16" y="28" width="40" height="16" rx="4" fill="none" stroke="#b3541e" stroke-width="3"/><line x1="28" y1="36" x2="44" y2="36" stroke="#b3541e" stroke-width="3"/></svg>
+          <h3>USB-C charging</h3>
+          <p>Charges from any USB-C port in under two hours. No cradle, no spare cells.</p>
+        </div>
+        <div class="card">
+          <svg class="mark" viewBox="0 0 72 72" role="img" aria-label="Rain mark"><path d="M20 44 a16 16 0 0 1 32 0 z" fill="none" stroke="#b3541e" stroke-width="3"/><line x1="28" y1="52" x2="24" y2="62" stroke="#b3541e" stroke-width="3"/><line x1="38" y1="52" x2="34" y2="62" stroke="#b3541e" stroke-width="3"/><line x1="48" y1="52" x2="44" y2="62" stroke="#b3541e" stroke-width="3"/></svg>
+          <h3>Rain-sealed body</h3>
+          <p>Sealed to IPX7. It keeps working after a river crossing in the rain.</p>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+  <section class="features-steps" data-section="features-steps" id="steps">
+    <div class="wrap">
+      <h2>From the box to the trail in four moves</h2>
+      <ol class="steps list">
+        <li><span class="n">1</span><h3>Charge it</h3><p>Plug the HL-2 into any USB-C port. A full charge takes under two hours.</p></li>
+        <li><span class="n">2</span><h3>Clip it on</h3><p>The clip fits any headband from 20 to 30 millimetres wide.</p></li>
+        <li><span class="n">3</span><h3>Press once</h3><p>One press gives the lowest mode. Press again to step up.</p></li>
+        <li><span class="n">4</span><h3>Dim as needed</h3><p>Hold the button to dim smoothly, then release at the level you want.</p></li>
+      </ol>
+    </div>
+  </section>
+</main>
+<footer class="closing">
+  <div class="close" data-section="close-statement" id="close">
+    <div class="wrap">
+      <div class="close-statement">
+        <p>When the trail goes dark, the HL-2 is already on your head.</p>
+        <a class="btn" href="#proof">See the HL-2 specs</a>
+      </div>
+    </div>
+  </div>
+  <nav class="foot-links" data-section="footer-links" aria-label="Footer">
+    <div class="wrap">
+      <div class="foot-cols">
+        <div><h3>Product</h3><ul><li><a href="#hero">HL-2</a></li><li><a href="#proof">Spec sheet</a></li><li><a href="#features">Spare parts</a></li></ul></div>
+        <div><h3>Support</h3><ul><li><a href="#steps">Manual</a></li><li><a href="#steps">Warranty</a></li><li><a href="#close">Contact</a></li></ul></div>
+        <div><h3>Company</h3><ul><li><a href="#hero">About</a></li><li><a href="#close">Journal</a></li><li><a href="#close">Stockists</a></li></ul></div>
+      </div>
+      <p class="credit"><small>Northbeam, 2026. All rights reserved.</small></p>
+    </div>
+  </nav>
+</footer>
+</body>
+</html>

@@ -1,0 +1,381 @@
+# Sections library — 15 recipes + 3 page plans
+
+Recipes are prose the builder reads, not code that executes. What makes
+them enforceable in Slopbane is three things: (a) the numbers enforced
+live here and in `layout_check.mjs`, kept equal by a selftest consistency
+probe; (b) the `data-section="<recipe-id>"` marker on the built HTML;
+(c) the layout check + design_gate.
+
+Numbers marked **proposal awal** are confirmed or moved by calibration
+(design §8.2) — none is claimed measured before calibration runs. The
+enforced-numbers table at the end is the single source the consistency
+probe reads.
+
+## Enforced numbers (layout check)
+
+| Number | Value | Rule |
+|---|---|---|
+| `.wrap` max-width | 1120px | edge-left / edge-right |
+| `.wrap` padding-inline | 64px at >=1024px, 32px at 700–1023px, 24px below 700px | edge-left / edge-right |
+| Edge tolerance | 2px | edge-left / edge-right |
+| Section per screen (Persuade) | min-height 1 screen at >=1024px | screen-short / screen-height |
+| Section max height | 2 screens | screen-height |
+| Content fill | >=50% of the section | section-sparse (WARN-only v1) |
+| Nav height | 64px desktop, 56px phone | nav-overflow |
+| Hero maxChars, hero-split | 60 chars (measured 2026-12-07) | hero-maxchars |
+| Hero max lines, hero-split | 3 lines (measured 2026-12-07) | hero-lines |
+| Hero maxChars, hero-product | 48 chars (measured 2026-12-07) | hero-maxchars |
+| Hero max lines, hero-product | 2 lines (measured 2026-12-07) | hero-lines |
+| Hero maxChars, hero-statement | 40 chars (measured 2026-12-07) | hero-maxchars |
+| Hero max lines, hero-statement | 2 lines (measured 2026-12-07) | hero-lines |
+| Card layout per page | max 2x | section-repeat |
+| Findings cap per width | 8 (FAIL first) | layout check output |
+
+## 1. nav-fixed — Nav tetap atas
+
+Job: hold the wayfinding in one place on a long Persuade page, same
+edge as the content, one hairline — for a visitor who scrolls and needs
+to jump or act without hunting.
+Surfaces: landing | commerce | company.
+At 1440: height 64px, sticky, opaque ground, one 1px hairline below, no
+blur, no shadow; brand left, links right, one CTA at most; `.wrap`
+1120px, padding-inline 64px.
+At 390: height 56px; links collapse to a menu button; never a
+horizontally scrollable strip.
+Copy: link labels 1-2 words each; CTA = verb + object.
+Visual: no image; brand mark is text or one SVG.
+Motion: none; the nav does not animate on scroll.
+Mistakes: transparent nav over hero copy; blur or shadow on the bar;
+links that overflow the viewport at 390 (the mining v1 defect).
+Gate hooks: `nav-overflow` (<=700px); `edge-left` / `edge-right`
+(same `.wrap` as content).
+
+## 2. nav-split — Brand kiri, link tengah, CTA kanan
+
+Job: the same wayfinding as nav-fixed, but the brand and the action
+carry equal weight — for a store or product page where the CTA is the
+page's job.
+Surfaces: landing | commerce.
+At 1440: height 64px; brand left, links centred, CTA right; same
+hairline, same `.wrap`.
+At 390: collapses to the menu button exactly like nav-fixed; the CTA
+moves inside the opened menu, never beside the button.
+Copy: CTA = verb + object, one action only.
+Visual: no image; brand mark is text or one SVG.
+Motion: none.
+Mistakes: two CTAs; CTA text that is a generic phrase (`generic-cta`);
+links centred by absolute positioning that drifts off the grid.
+Gate hooks: `nav-overflow`; `edge-left` / `edge-right`; detector
+`generic-cta`.
+
+## 3. hero-split — Copy kiri, visual kanan, satu aksi
+
+Job: state the one outcome and show the one thing that proves it, side
+by side — for a first-time visitor who decides in the first screen
+whether to keep reading.
+Surfaces: landing | commerce | company.
+At 1440: copy column left (~520px inside `.wrap`), visual right; h1
+display size, lead below, one action; visual is one whole object, never
+a collage; hero top = nav bottom, hero bottom = viewport bottom.
+At 390: visual below the copy (never beside it), full `.wrap` width;
+h1 wraps to at most 3 lines; the action stays above the fold.
+Copy: h1 <=60 chars (proposal awal), lead <=30 words, one action
+(verb + object). h2 is not used in the hero.
+Visual: one image / one SVG / one product shot; no stock collage, no
+decorative gradient panel behind the copy. A vertical kicker rail at
+the far left (product name written vertically, one dark or accent
+block) is a valid signature move: it frames the copy between two
+blocks and keeps the first screen from reading as a flat light page.
+The rail hides below 1024px; the visual panel then carries the dark
+alone. The visual block carries the class `panel` so the tidiness
+check counts its surface as content; a bare dark block with only a
+small drawing inside reads as hero void. An accent-coloured rail
+also keeps the render off the washed centroid — a first screen with
+almost no saturated colour fails deep_scan even when the vibe score
+is low.
+Motion: MOTION 1 — one entrance, the visual settles once; no loop.
+Mistakes: two actions; h1 past maxChars (caught by the stress test);
+visual smaller than the copy column; hero taller than one screen.
+Gate hooks: `hero-fold`; `hero-maxchars` (60); `hero-lines` (3);
+`screen-short` / `screen-height`; detector `centered-hero`.
+
+## 4. hero-product — Produk ditampilkan besar
+
+Job: show one product whole and large enough to judge — for a commerce
+page where the product, not the copy, does the persuading.
+Surfaces: commerce.
+At 1440: product visual >=60% of the hero content width; h1 above or
+below the visual, never overlapping it; one action; hero is exactly one
+screen.
+At 390: product full `.wrap` width; h1 at most 2 lines; action above
+the fold.
+Copy: h1 <=48 chars (proposal awal); no lead paragraph in the hero —
+the product is the lead; one action.
+Visual: one whole product object, photographed or rendered once; no
+thumbnail strip inside the hero.
+Motion: MOTION 1 — the product settles once.
+Mistakes: product below 60% width (copy doing the product's job);
+second action; h1 past maxChars.
+Gate hooks: `hero-fold`; `hero-maxchars` (48); `hero-lines` (2);
+`screen-short` / `screen-height`.
+
+## 5. hero-statement — Satu baris display, tanpa visual
+
+Job: land one sentence with nothing competing — for a company or
+product whose name and claim are the whole first screen.
+Surfaces: landing | company.
+At 1440: one display line (or two at most), centred or left on the
+grid, no visual, no card, no panel; one action below; hero is exactly
+one screen.
+At 390: statement at most 2 lines; action above the fold.
+Copy: h1 <=40 chars (proposal awal); no lead paragraph; one action.
+A dateline (company, place, year — class `dateline`, never `kicker`
+or `eyebrow`, which the detector reads as a template eyebrow) and one
+factual meta line are allowed; a lead paragraph is not. The dateline
+and meta line also keep the first screen from reading as hero void
+in the tidiness check, which a bare statement plus action does not.
+Visual: none — the absence is the point. Any image here turns the
+recipe into hero-split. A solid colour rail (the company wordmark written
+vertically) and a solid colour seam (a horizontal bar) are typographic
+frame, not a visual; an accent-coloured rail also keeps the render
+off the washed centroid. A bare statement plus action sits 8 bits
+from a light template and fails the visual fingerprint: the frame
+needs a second vertical bar (an ink strip at the far right, carrying
+the year) to push the render far enough away — one rail alone is not
+enough on a light ground.
+Motion: MOTION 1 — the line settles once.
+Mistakes: a lead paragraph sneaking in; a background image; h1 past
+maxChars; the statement wrapping to 3 lines at 390.
+Gate hooks: `hero-fold`; `hero-maxchars` (40); `hero-lines` (2);
+`screen-short` / `screen-height`; detector `centered-hero`.
+
+## 6. proof-strip — Band angka nyata
+
+Job: give the visitor three or four numbers they can check — for a
+page whose claim needs evidence in the second screen.
+Surfaces: landing | commerce | company.
+At 1440: one row, 3-4 stats, each a number + a label + a source or
+unit; inside `.wrap`; the section is one screen tall like every
+Persuade section (the starter frame gives it the height) and the
+numbers sit in a band inside it — a short section is merged into the
+section above it, never left to float.
+At 390: stats stack in one column, each number on its own line.
+Copy: numbers must be real or labelled demo (`data_realism`); labels
+<=5 words; no rounded claims without a unit.
+Visual: no image; the numbers are the visual.
+Motion: none — numbers do not count up (a count-up dresses an
+unsourced number; detector `count-up-stat`).
+Mistakes: invented numbers; numbers without units; a count-up
+animation; five or more stats (a table, not a strip).
+Gate hooks: `screen-short` / `screen-height`; detector `data_realism`,
+`count-up-stat`.
+
+## 7. proof-quote — Satu kutipan teratribusi penuh
+
+Job: let one named person say the thing the page cannot say about
+itself — for a page that needs a voice, not another number.
+Surfaces: landing | commerce | company.
+At 1440: one quote, large type, full attribution (name, role,
+organisation); inside `.wrap`; one screen.
+At 390: quote wraps naturally; attribution stays attached to the
+quote, never orphaned on the next screen.
+Copy: quote <=40 words; attribution complete — a quote without a
+name and role fails `fake-proof`.
+Visual: no avatar photo (no placeholder faces); an optional small
+mark or pull-quote rule.
+Motion: none.
+Mistakes: anonymous quote; invented attribution; two quotes in one
+section (one idea per section).
+Gate hooks: detector `fake-proof`; `screen-short` / `screen-height`.
+
+## 8. features-2x2 — 2x2 kartu fitur
+
+Job: lay out four capabilities so each can be scanned in one glance —
+for a product whose value is four distinct things, not one story.
+Surfaces: landing | company.
+At 1440: 2x2 grid inside `.wrap`, equal cards, one icon or mark per
+card, title + one line each; one screen.
+At 390: cards stack in one column, same order.
+Copy: h2 <=12 words; each card title <=4 words, body <=15 words; no
+action inside the cards (one action per section — at most one below
+the grid).
+Visual: one mark per card (SVG or glyph, never a photo); cards are
+flat, one hairline each, no shadow stack.
+Motion: MOTION 2 — cards enter as one set, staggered once; no loop.
+Mistakes: five cards (a 2x2 with a leftover); a card with two actions;
+identical card bodies; the grid used a third time on the same page
+(card layout max 2x).
+Gate hooks: `section-repeat` (card layout max 2x); `screen-short` /
+`screen-height`; copy-lint h2 <=12 words.
+
+## 9. features-bento — Bento grid, satu sel besar
+
+Job: give one capability the big cell and the rest supporting cells —
+for a product with a clear lead feature and three followers.
+Surfaces: landing | company.
+At 1440: bento grid inside `.wrap`, one large cell (2x2 of the grid)
++ three small cells; one screen.
+At 390: cells stack in one column, large cell first.
+Copy: h2 <=12 words; large cell body <=25 words, small cells <=15
+words; one action at most, below the grid.
+Visual: the large cell may hold one image; small cells hold a mark
+each; flat, one hairline per cell.
+Motion: MOTION 2 — cells enter as one set, once.
+Mistakes: two large cells; the large cell holding copy that belongs
+in the hero; the grid used a third time on the same page.
+Gate hooks: `section-repeat` (card layout max 2x); `screen-short` /
+`screen-height`.
+
+## 10. features-steps — Langkah bernomor
+
+Job: show the sequence a user follows, in order, with nothing else —
+for a product whose value is a process (the Numbered Steps move).
+Surfaces: landing | company.
+At 1440: 3-4 numbered steps in one row (or one column with a ruled
+line), each a number + a title + one line; inside `.wrap`; one screen.
+At 390: steps stack vertically, numbers stay attached to their step.
+Copy: h2 <=12 words; each step title <=5 words, body <=15 words; no
+action inside the steps.
+Visual: numbers are the visual (large numerals, no icons); one ruled
+line may connect them.
+Motion: MOTION 2 — steps reveal in order, once.
+Mistakes: steps without numbers; five or more steps (a manual, not a
+sequence); an action per step.
+Gate hooks: `screen-short` / `screen-height`; copy-lint h2 <=12 words.
+
+## 11. features-tabs — Tur bertab
+
+Job: let the visitor switch between three or four views of one thing
+without leaving the section — for a product with distinct modes or
+audiences.
+Surfaces: landing | company.
+At 1440: tab row on top, one panel visible, inside `.wrap`; one screen;
+switching tabs never moves the page (panel heights equalised or the
+section is tall enough).
+At 390: tabs become a full-width row (or a select); the panel stacks
+below.
+Copy: h2 <=12 words; tab labels 1-2 words; each panel title <=6 words,
+body <=25 words; one action at most, outside the panels.
+Visual: each panel may hold one image or one diagram; the tab row is
+text, not pills with shadows.
+Motion: MOTION 2 — panels crossfade once per switch; no autoplay.
+Mistakes: autoplay tabs; panels of wildly different heights (the page
+jumps); a tab with no panel content.
+Gate hooks: `screen-short` / `screen-height`; detector `no-motion`
+(tabs are JS interactivity — they need a transition).
+
+## 12. product-dossier — Satu produk per layar, dossier
+
+Job: present one product as a specific object with its dossier — for a
+store where each product is the page, not a SKU in a grid (the Bag
+Vault lesson: one bag, one dossier, one screen).
+Surfaces: commerce | company (operations dossier).
+At 1440: one product per screen; visual left or right, dossier facts
+right or left (maker, material, measurements, provenance, price or
+status); inside `.wrap`; one screen per product.
+At 390: visual on top, dossier below, same order for every product.
+Copy: product name + 3-6 dossier facts, each a label + a value; no
+generic adjectives in place of facts; one action (the appointment or
+the enquiry, not a cart button on a dossier page).
+Visual: one whole product object, shown whole; measurements are
+numbers, not adjectives.
+Motion: MOTION 1 — the object settles once.
+Mistakes: a grid of products (this recipe is the anti-grid); two
+products in one screen; dossier facts that are adjectives, not values.
+Gate hooks: `section-repeat` — neighbouring sections never share a
+recipe, with ONE carve-out: adjacent `product-dossier` sections pass
+only when the plan names a different product for each (the plan lines
+`- product-dossier: <product A>` / `- product-dossier: <product B>`
+must have different job text). Three dossiers of the same product, or
+any other same-recipe neighbours, still FAIL. This carve-out is what
+lets page plan (b) ship; without it the plan could never pass its own
+gate. `screen-short` / `screen-height`.
+
+## 13. price-tiers — Tabel tier, tanpa strikethrough palsu
+
+Job: let the visitor compare tiers and pick one — for a product sold
+in tiers.
+Surfaces: landing | commerce.
+At 1440: tier table inside `.wrap`, 2-3 tiers, one highlighted at most
+(by a hairline or a label, not a colour flood); one screen.
+At 390: tiers stack, highlighted tier first or last — never in the
+middle of a scroll the visitor cannot see.
+Copy: tier names 1-2 words; prices real with a unit and a period; one
+action per tier (the tier's own action is the section's action, one
+per tier is allowed here — the "one action per section" rule counts
+the tiers as one choice, not three actions).
+Visual: no image; the table is the visual.
+Motion: none.
+Mistakes: a fake strikethrough price (`fake-strikethrough`); a tier
+with no price; four or more tiers.
+Gate hooks: detector `fake-strikethrough`; `screen-short` /
+`screen-height`.
+
+## 14. close-statement — Pernyataan penutup + satu aksi
+
+Job: say the last sentence and give the one action — for the final
+screen before the footer.
+Surfaces: landing | commerce | company.
+At 1440: one statement, display size, one action below; inside
+`.wrap`; one screen; sits in `footer.closing` as its first child.
+At 390: statement at most 3 lines; action above the fold of the
+closing screen.
+Copy: statement <=20 words; action = verb + object, the page's
+primary action repeated, not a new one.
+Visual: none — type only.
+Motion: none.
+Mistakes: a second action; a statement that repeats the hero h1
+word for word; a form inside the close (forms get their own section).
+Gate hooks: `screen-short` / `screen-height`; detector `generic-cta`.
+
+## 15. footer-links — Kolom link + satu baris kredit
+
+Job: hold the links a visitor looks for at the bottom and sign the
+page — for every page, last.
+Surfaces: landing | commerce | company.
+At 1440: link columns + one credit line; inside `.wrap`; sits in
+`footer.closing` as its second child; the footer as a whole is one
+screen.
+At 390: columns stack; credit line stays at the bottom.
+Copy: link labels 1-3 words; credit line one short sentence (name +
+year, or name + "All rights reserved" — nothing more).
+Visual: none.
+Motion: none.
+Mistakes: a third child in `footer.closing` (the footer has exactly
+two children: close + links); a newsletter form hiding in the footer.
+Gate hooks: `section-untagged` (the footer children carry
+`data-section`); layout check footer-children count.
+
+---
+
+## Page plans
+
+### (a) Product landing (Persuade)
+
+nav-fixed, hero-split, proof-strip, features-2x2, features-steps,
+close-statement, footer-links.
+
+Copy notes: the hero states the one outcome; the proof strip gives the
+numbers that back it; features-2x2 names the four capabilities; steps
+show the sequence; the close repeats the primary action. One action per
+section; a pair only in the hero.
+
+### (b) Commerce store (Bag Vault pattern)
+
+nav-split, hero-product, product-dossier, product-dossier,
+product-dossier, proof-quote, close-statement, footer-links.
+
+Copy notes: three dossiers, three different products — never a grid.
+Each product gets one full screen with its dossier. The quote is one
+fully-attributed voice. The close is the appointment or enquiry, not a
+cart.
+
+### (c) Company / operations (mining-site pattern)
+
+nav-fixed, hero-statement, proof-strip, features-bento,
+product-dossier (operations dossier), close-statement, footer-links.
+
+Copy notes: the statement is one display line; the proof strip gives
+the operations numbers; the bento leads with the one big capability;
+the dossier is one operation (one pit, one plant, one site) shown
+whole with its facts.

@@ -8,7 +8,7 @@
     {
       "name": "slopbane",
       "source": "./",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "description": "Anti-template AI for UI, source code, and copy. Direction round, purpose gates, deterministic detector, redesign workflow, delivery gate report."
     }
   ]

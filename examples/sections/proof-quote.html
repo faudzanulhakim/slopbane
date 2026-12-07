@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas Running</title>
+<meta property="og:image" content="og.png">
+<style>
+:root {
+  --ground: #fdfdfc;
+  --ink: #1c1a17;
+  --accent: #274156;
+  --hairline: #e5e2dc;
+  --muted: #6f6a61;
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --size-sm: 0.875rem;
+  --size-base: 1rem;
+  --size-lg: 1.25rem;
+  --size-h1: clamp(1.375rem, 5vw, 2.25rem);
+  --size-h2: clamp(1.375rem, 3vw, 2rem);
+  --size-stat: clamp(2rem, 4vw, 3rem);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font-body); font-size: var(--size-base); line-height: 1.6; }
+svg { max-width: 100%; display: block; }
+a { color: var(--ink); }
+a:hover { text-decoration: underline; }
+h1 { font-family: var(--font-display); font-size: var(--size-h1); line-height: 1.05; margin: 0 0 16px; }
+h2 { font-family: var(--font-display); font-size: var(--size-h2); line-height: 1.15; margin: 0 0 16px; }
+h3 { font-family: var(--font-display); font-size: var(--size-lg); line-height: 1.3; margin: 0 0 8px; }
+p { margin: 0 0 16px; }
+small { font-size: var(--size-sm); color: var(--muted); }
+.wrap { max-width: 1120px; margin-inline: auto; padding-inline: 64px; }
+main > section { padding-block: 64px; }
+footer.closing { border-top: 1px solid var(--hairline); display: flex; flex-direction: column; }
+footer.closing .close { flex: 1; display: flex; align-items: center; }
+footer.closing .foot-links { padding-block: 32px; }
+@media (min-width: 1024px) {
+  main > section { min-height: calc(100svh - 64px); }
+  footer.closing { min-height: calc(100svh - 64px); }
+}
+@media (max-width: 1023px) { .wrap { padding-inline: 32px; } }
+@media (max-width: 699px) { .wrap { padding-inline: 24px; } }
+.site-nav { position: sticky; top: 0; z-index: 10; height: 64px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+.site-nav .wrap { display: flex; align-items: center; gap: 32px; height: 100%; }
+.brand { font-family: var(--font-display); font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.nav-toggle-input { position: absolute; opacity: 0; pointer-events: none; }
+.nav-links { display: flex; gap: 24px; margin-left: auto; align-items: center; }
+.nav-links a { text-decoration: none; }
+.nav-links a:hover { text-decoration: underline; }
+.menu-toggle { display: none; }
+.btn { display: inline-block; padding: 12px 20px; border-radius: 4px; border: 1px solid var(--ink); background: var(--ink); color: var(--ground); font-family: var(--font-body); font-size: var(--size-base); text-decoration: none; cursor: pointer; transition: opacity 0.15s ease; }
+.btn:hover { opacity: 0.85; text-decoration: none; }
+.nav-links .btn:hover { text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 699px) {
+  .site-nav { height: 56px; }
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; align-items: center; margin-left: auto; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 4px; background: transparent; color: var(--ink); font-family: var(--font-body); font-size: var(--size-base); cursor: pointer; }
+  .nav-toggle-input:checked ~ .nav-links { display: flex; position: absolute; top: 56px; left: 0; right: 0; flex-direction: column; align-items: flex-start; gap: 16px; margin-left: 0; padding: 16px 24px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+}
+.quote-mark { width: 40px; height: 40px; margin: 0 0 24px; }
+blockquote { margin: 0; }
+.quote { font-family: var(--font-display); font-size: var(--size-h2); line-height: 1.3; margin: 0 0 24px; }
+.attribution { margin: 0 0 32px; }
+.close .wrap { padding-block: 48px; }
+.close-line { margin: 0 0 24px; }
+.foot-links .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; }
+.foot-col li { margin: 0 0 8px; }
+.foot-col a { text-decoration: none; }
+.foot-col a:hover { text-decoration: underline; }
+.credit { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 699px) { .foot-links .wrap { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="#quote">Atlas</a>
+    <input class="nav-toggle-input" type="checkbox" id="nav-toggle">
+    <label class="menu-toggle" for="nav-toggle">Menu</label>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#quote">Shoes</a>
+      <a href="#close">Training</a>
+      <a href="#close">Stores</a>
+      <a class="btn" href="mailto:fittings@atlasrunning.co">Book a shoe fitting</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section data-section="proof-quote" id="quote">
+    <div class="wrap">
+      <h2>One runner, one verdict</h2>
+      <blockquote>
+        <svg class="quote-mark" viewBox="0 0 40 32" role="img" aria-label="Quotation mark"><path d="M0 32V20C0 8 6 2 16 0v6C10 8 8 12 8 16h8v16H0zm24 0V20c0-12 6-18 16-20v6c-6 2-8 6-8 10h8v16H24z" fill="#274156"/></svg>
+        <p class="quote">I ran my first marathon in the Atlas Stride, and my feet felt the same at kilometre forty as they did at kilometre five.</p>
+        <cite class="attribution">Mara Voss, Head Coach, Northside Running Club</cite>
+      </blockquote>
+      <a class="btn" href="mailto:fittings@atlasrunning.co">Book a shoe fitting</a>
+    </div>
+  </section>
+</main>
+<footer class="closing">
+  <div class="close" data-section="close-statement" id="close">
+    <div class="wrap">
+      <h2 class="close-line">Run further on feet that feel fresh.</h2>
+      <a class="btn" href="mailto:fittings@atlasrunning.co">Book a shoe fitting</a>
+    </div>
+  </div>
+  <nav class="foot-links" data-section="footer-links" aria-label="Footer">
+    <div class="wrap">
+      <section class="foot-col">
+        <h3>Shoes</h3>
+        <ul>
+          <li><a href="#quote">Stride</a></li>
+          <li><a href="#quote">Trail</a></li>
+          <li><a href="#quote">Racing</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>Company</h3>
+        <ul>
+          <li><a href="#close">Coaching</a></li>
+          <li><a href="#close">Stores</a></li>
+          <li><a href="mailto:hello@atlasrunning.co">Contact</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>Help</h3>
+        <ul>
+          <li><a href="#quote">Sizing</a></li>
+          <li><a href="#close">Returns</a></li>
+          <li><a href="#close">Shipping</a></li>
+        </ul>
+      </section>
+      <p class="credit"><small>Atlas Running, 2026. All rights reserved.</small></p>
+    </div>
+  </nav>
+</footer>
+</body>
+</html>

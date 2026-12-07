@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field notes - hero-maxchars variant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:image" content="og.png">
+<link rel="stylesheet" href="starter.css">
+<style>
+/* Hero-maxchars variant: the hero is exactly one screen at baseline
+   (836px at 1440, 844px at 390), so the layout check is clean until
+   the stress test lengthens the h1 to the recipe maxChars (60).
+   Then the hero grows past the fold at both widths (hero-maxchars),
+   and the h1 wraps past 3 lines at 390 (hero-lines). The copy column
+   is 900px so the 60-char h1 wraps to 3 lines at 1440 (growth of two
+   lines) and the content fill clears 50% (a 750px column caps at 44%:
+   the section is viewport-wide but the content column is narrow); the visual is 520px tall at desktop and 480px at phone so
+   the baseline sits just under the fold. */
+.hero-copy{max-width:900px}
+.hero-copy h1{margin:0 0 16px}
+a:hover,a:focus-visible{text-decoration:underline}
+.hero-copy .lead{font-size:20px;line-height:1.5;margin:0 0 32px}
+.hero-visual{max-width:100%;height:auto;display:block}
+@media (max-width:699px){.hero-visual{height:480px;width:auto}}
+</style>
+</head>
+<body>
+<header class="site-nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#hero">Field notes</a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menu">
+    <label class="menu-toggle" for="nav-toggle" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#proof">Proof</a>
+      <a href="#features">Features</a>
+      <a href="#steps">How it works</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section data-section="hero-split" id="hero">
+    <div class="wrap"><div class="hero-copy">
+      <h1>Field notes</h1>
+      <p class="lead">Waterproof pages, numbered grids, and a cover that survives a season in a pack. Built for trail crews who write in the rain.</p>
+    </div>
+    <svg class="hero-visual" viewBox="0 0 400 520" width="400" height="520" role="img" aria-label="Field notebook with grid pages"><rect x="40" y="20" width="320" height="480" fill="#f4efe6" stroke="#141412"/><line x1="80" y1="80" x2="320" y2="80" stroke="#141412"/><line x1="80" y1="140" x2="320" y2="140" stroke="#141412"/><line x1="80" y1="200" x2="320" y2="200" stroke="#141412"/><line x1="80" y1="260" x2="320" y2="260" stroke="#141412"/><line x1="80" y1="320" x2="320" y2="320" stroke="#141412"/><line x1="80" y1="380" x2="320" y2="380" stroke="#141412"/></svg>
+    </div>
+  </section>
+  <section data-section="proof-strip" id="proof">
+  </section>
+  <section data-section="features-2x2" id="features">
+  </section>
+  <section data-section="features-steps" id="steps">
+  </section>
+</main>
+<footer class="closing">
+  <div class="close" data-section="close-statement" id="close"><div class="wrap"><p>One last sentence.</p></div></div>
+  <nav class="foot-links" data-section="footer-links" aria-label="Footer"><div class="wrap"><a href="#hero">Top</a></div></nav>
+</footer>
+</body>
+</html>

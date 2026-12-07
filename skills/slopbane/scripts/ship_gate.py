@@ -24,6 +24,14 @@ makes the whole chain mandatory and binary:
                              and accent. Skipped when no dials are
                              declared; MOTION/ENERGY need the render,
                              so a render waiver leaves only RHYTHM.)
+  2d. layout check            (starter projects only, full gate
+                             only: screen discipline, grid edges, hero
+                             fold, nav overflow, section repetition,
+                             plan conformance, hero stress test across
+                             a 7-width sweep. SKIP with a note when the
+                             project is not a starter project; a render
+                             waiver SKIPs it too. The fast gate never
+                             runs it.)
   3. design_check           (zero findings: spacing, type, contrast,
                              touch targets, hover feedback)
   4. deep_scan              (vibe <= 25, genericness <= 40, no
@@ -592,6 +600,83 @@ def main():
             else:
                 step("rendered DOM (render_check geometry)", False, NODE_INSTALL)
 
+    # 2d. layout check (starter projects only, full gate only). The fast
+    # gate never runs it and its log must not mention 2d at all, so the
+    # whole block is guarded by `not args.fast`. A render waiver SKIPs
+    # it with a note (without a render nothing can be measured).
+    # Non-starter projects SKIP with a note (no Starter marker and no
+    # starter.css link). Waivers use step "2d" and the §6.2 rule id
+    # (e.g. nav-overflow); one waiver covers one finding on this file.
+    # Initialised here (outside the guard) so the ship record can read
+    # them in fast mode too, where they stay empty.
+    layout_info = {}
+    starter_info = {}
+    if not args.fast:
+        if render_waived:
+            skip(f"layout check (render waived: {args.render_waiver.strip()})")
+        else:
+            design_path = os.path.join(project, "DESIGN.md")
+            design_text = ""
+            if os.path.isfile(design_path):
+                design_text = open(design_path, encoding="utf-8", errors="replace").read()
+            html_text = open(html, encoding="utf-8", errors="replace").read()
+            starter_match = re.search(r"Starter:\s*(.+)", design_text, re.I)
+            is_starter = bool(starter_match) or "starter.css" in html_text
+            if not is_starter:
+                skip("layout check (not a starter project - no Starter marker, no starter.css link)")
+            else:
+                starter_info = {"name": starter_match.group(1).strip()[:60]
+                                if starter_match else "slopbane-starter v1"}
+                if shutil.which("node"):
+                    r = run(["node", os.path.join(HERE, "layout_check.mjs"), html,
+                             "--project", project, "--json"], timeout=180)
+                    try:
+                        ldata = json.loads(r.stdout)
+                        lfindings = ldata.get("findings", [])
+                        layout_info = {"widths": ldata.get("widths", []),
+                                       "findings": [f.get("id") for f in lfindings],
+                                       "plan_match": ldata.get("plan_match")}
+                        starter_info["plan_match"] = ldata.get("plan_match")
+                    except Exception:
+                        lfindings = None
+                    if lfindings is None:
+                        step("layout check", False,
+                             "layout_check output unreadable: " + (r.stderr or r.stdout or "").strip().splitlines()[-1]
+                             if (r.stderr or r.stdout or "").strip() else "layout_check infra error")
+                    elif r.returncode == 0:
+                        n_warn = sum(1 for f in lfindings if f.get("severity") == "WARN")
+                        step("layout check", True,
+                             f"clean at {'/'.join(str(w) for w in layout_info['widths'])}px"
+                             + (f", {n_warn} WARN" if n_warn else ""))
+                    elif r.returncode == 2:
+                        kept_l = []
+                        l_waived = 0
+                        for f in lfindings:
+                            if f.get("severity") == "WARN":
+                                continue  # WARN-only findings never fail the gate
+                            if waived("2d", f.get("id", ""), html_rel):
+                                l_waived += 1
+                            else:
+                                kept_l.append(f)
+                        if not kept_l:
+                            step("layout check", True,
+                                 f"layout findings waived: {l_waived}")
+                        else:
+                            for f in kept_l[:2]:
+                                fails.append({"step": "2d", "name": "layout check", "id": f.get("id", "?"),
+                                            "target": html_rel, "line": None,
+                                            "detail": f"[{f.get('width')}px] {f.get('detail', '')}"[:120]})
+                            step("layout check", False,
+                                 "; ".join(f"[{f.get('width')}px] {f.get('id')}: {f.get('detail', '')}"[:100]
+                                           for f in kept_l[:2])
+                                 + (f", {l_waived} waived" if l_waived else ""))
+                    else:
+                        err = (r.stderr or r.stdout or "").strip().splitlines()
+                        step("layout check", False,
+                             "layout_check infra error: " + (err[-1] if err else f"exit {r.returncode}"))
+                else:
+                    step("layout check", False, NODE_INSTALL)
+
     # 2c. liveliness dials: ENERGY/RHYTHM/MOTION declared in DESIGN.md,
     # measured on the build (section variety from the rendered DOM,
     # shipped motion from dial_motion.mjs, type hierarchy and accent
@@ -1148,6 +1233,10 @@ def main():
             record["dials_measured"] = dial_measured
         if dial_levers:
             record["levers"] = {k: (v or {}).get("status") for k, v in dial_levers.items()}
+        if layout_info:
+            record["layout"] = layout_info
+        if starter_info:
+            record["starter"] = starter_info
         if counterweight_leg:
             record["counterweight_leg"] = counterweight_leg
         with open(os.path.join(project, ".slopbane", "ship-record.json"), "w", encoding="utf-8") as fh:

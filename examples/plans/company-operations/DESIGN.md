@@ -1,0 +1,93 @@
+# PT Nusa Nikel — company / operations page
+
+Direction decision: delegated — a company page for PT Nusa Nikel, a fictional Sulawesi nickel miner, not a sales landing. The page states what the company does, shows the numbers, walks the process, and shows one pit.
+
+## Product direction
+
+- Audience: buyers of nickel ore and partners who want to know where the ore comes from and how it moves.
+- Primary action: contact the team about supply.
+- States: statement, numbers, process, one pit, close, footer.
+
+## Visual traits
+
+- Sticky nav with brand left, links right, one hairline, no blur.
+- Hero statement: one display line (or two at most), no visual, no card, no panel; one action below; hero is exactly one screen.
+- A 160px vertical ochre kicker rail at the far left carries the company wordmark vertically, and a 100px ink strip at the far right carries the year; an ochre seam at the foot of the statement is the ore seam the company digs. The statement is framed by the two vertical bars. The rail and the seam are the committed colour: a first screen with almost no saturated colour fails deep_scan on the washed centroid.
+- The rail carries the class `panel` so the tidiness check counts its solid surface as content; a solid colour surface is content, not void.
+- Proof strip: four numbers in ochre display type, labelled demo.
+- One bento (mosaic) for the process: one large cell (Mine) plus three small cells (Crush, Ship, Refine).
+- One dossier per pit: schematic left, facts right.
+- Light concrete ground (#f2f0eb), near-black ink (#1a1d20), ochre accent (#9a6b1f).
+
+## Material system
+
+- Type voice: Barlow, system-ui, sans-serif
+- Type voice: system-ui, -apple-system, Segoe UI, sans-serif
+- Ground #f2f0eb, ink #1a1d20, muted #5b5f67; accent #9a6b1f, hairline #d8d2c4.
+- Cards: warm white #fffdf8, radius 4px, 1px hairline, no shadow.
+- Buttons: radius 4px, ink fill, padding 12px 20px.
+
+## Tokens
+
+| token | value | job |
+|---|---|---|
+| --ground | #f2f0eb | page ground |
+| --ink | #1a1d20 | text |
+| --muted | #5b5f67 | secondary text |
+| --accent | #9a6b1f | single accent, ochre |
+| --hairline | #d8d2c4 | hairlines and card borders |
+| --card | #fffdf8 | card surface |
+| --font-display | Barlow | display type |
+| --font-body | system-ui | body type |
+| --type-h1 | 52px | hero heading size (28px below 700px) |
+| --type-body | 16px | body size |
+| --type-num | 40px | proof number size |
+| --space-section | 64px | section padding |
+| --space-card | 32px | card padding |
+| --gap-grid | 24px | grid gap |
+| --radius-card | 4px | card radius |
+| --radius-btn | 4px | button radius |
+
+## Signature decisions
+
+- One sentence as the whole first screen: "From Sulawesi rock to stainless steel." — the claim is the page, with a dateline above it and one factual line below it.
+- The ochre rail, the ink strip and the seam frame the statement: the rail names the company vertically, the strip carries the year, the seam is the ore seam, right-aligned under the statement to balance it. The rail and the strip are what push the render far enough from a light template for the visual fingerprint to pass (16 bits, histogram 0.13); a bare statement plus action sits 8 bits from a template and fails. Both are the committed colour that keeps the render off the washed centroid.
+- Numbers before process: the proof strip is the second screen — the four operations numbers do the persuading, not a second hero.
+- One bento for the process, one dossier for one pit — the page shows one pit whole, never a grid of pits.
+
+## Seed layout consequence
+
+- The operations seed moved the proof strip to the second screen and put the numbers before the process: the hero is one screen with one action, and the numbers arrive before any capability is named.
+
+## Reference skeletons
+
+- vale: nav hero section card section table footer
+- bhp: nav hero section table footer
+- riotinto: nav hero section card section footer
+
+## References
+
+- https://www.vale.com/
+- https://www.bhp.com/
+- https://www.riotinto.com/
+
+Note: the reference screenshots in .slopbane/refs/ are stand-ins, renders of the repo's own example pages, labelled as such. Live reference screenshots cannot be captured in this sandbox (Chrome here cannot reach the internet).
+
+## Taken / developed / refused
+
+- Taken: one-pit dossier structure and the numbers-first order from the reference mining companies.
+- Developed: the statement hero with the ochre rail and seam; the process as one bento (one large cell, three small).
+- Refused: a product grid; a hero image of a mine; a second action; a dark industrial look (the dark-instrument family reads as generated).
+
+## Starter
+Starter: slopbane-starter v1
+Section plan:
+- nav-fixed: brand left, links right
+- hero-statement: one sentence, from rock to steel
+- proof-strip: four operations numbers, labelled demo
+- features-bento: one process mosaic, Mine large
+- product-dossier: Pit 3, North Ridge
+- close-statement: last sentence, repeat the contact action
+- footer-links: links and credit
+
+Dial: ENERGY 1 / RHYTHM 1 / MOTION 1

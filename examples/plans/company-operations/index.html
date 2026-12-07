@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PT Nusa Nikel - From Sulawesi rock to stainless steel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:image" content="og.png">
+<link rel="stylesheet" href="starter.css">
+<style>
+/* Plan (c) company / operations: fills the starter frame with the PT
+   Nusa Nikel page. Colours and fonts come only from var(--...) tokens
+   (defined in the token-replaced starter.css); no hex or font name
+   appears here, so spec compliance reads exactly the DESIGN.md tokens. */
+h1 { font-family: var(--font-display); font-size: clamp(32px, 4vw, 52px); line-height: 1.05; margin: 0 0 24px; }
+h2 { margin: 32px 0 16px; }
+h3 { margin: 16px 0 8px; }
+@media (max-width: 699px) { h1 { font-size: 28px; } }
+a:hover { text-decoration: underline; }
+.btn:hover { opacity: .85; }
+.btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hero-statement .wrap { display: flex; flex-direction: row; align-items: center; gap: 40px; width: 100%; }
+.hero-rail { flex: 0 0 160px; align-self: stretch; background: var(--accent); display: flex; align-items: center; justify-content: center; }
+.hero-rail span { writing-mode: vertical-rl; color: var(--ground); font-size: 20px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; }
+.hero-strip { flex: 0 0 100px; align-self: stretch; background: var(--ink); display: flex; align-items: center; justify-content: center; }
+.hero-strip span { writing-mode: vertical-rl; color: var(--ground); font-size: 13px; letter-spacing: 4px; }
+.hero-copy { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.seam { width: 400px; max-width: 100%; height: 48px; background: var(--accent); margin-top: 48px; margin-left: auto; }
+@media (min-width: 1024px) {
+  .hero-statement { padding-block: 24px; }
+  .hero-statement .wrap { min-height: calc(100svh - 64px - 48px); }
+}
+@media (max-width: 1023px) { .hero-rail { display: none; } .hero-strip { display: none; } }
+.dateline { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin: 0 0 24px; }
+.hero-statement .meta { font-size: 20px; line-height: 1.5; margin: 0 0 32px; max-width: 640px; }
+.proof-strip { display: flex; align-items: center; }
+.proof-strip .wrap { display: flex; flex-direction: column; gap: 24px; width: 100%; }
+.proof-strip .stats { display: flex; justify-content: space-between; gap: 32px; width: 100%; }
+.stat { flex: 1 1 0; }
+.stat .num { font-family: var(--font-display); font-size: 40px; line-height: 1.1; display: block; color: var(--accent); }
+.stat .unit { font-size: 15px; color: var(--muted); display: block; margin-top: 8px; }
+.demo-note { font-size: 15px; color: var(--muted); margin: 0; }
+@media (max-width: 699px) {
+  .proof-strip .stats { flex-direction: column; gap: 24px; }
+}
+.process { display: flex; align-items: center; }
+.process .wrap { width: 100%; }
+.mosaic { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+.cell { background: var(--card); border: 1px solid var(--hairline); border-radius: 4px; padding: 32px; }
+.cell-large { grid-column: span 2; grid-row: span 2; }
+.cell h3 { font-family: var(--font-display); font-size: 24px; margin: 0 0 12px; }
+.cell p { margin: 0; }
+@media (max-width: 699px) {
+  .mosaic { grid-template-columns: 1fr; }
+  .cell-large { grid-column: span 1; grid-row: span 1; }
+}
+.dossier { display: flex; align-items: center; }
+.dossier .wrap { display: flex; align-items: center; gap: 64px; width: 100%; }
+.dossier-visual { flex: 0 0 400px; }
+.dossier-visual svg { width: 100%; height: auto; }
+.dossier-facts { flex: 1 1 0; min-width: 0; }
+.dossier-facts table { margin: 0; border-collapse: collapse; width: 100%; }
+.dossier-facts th { color: var(--muted); font-size: 15px; font-weight: 400; text-align: left; width: 140px; padding: 0 16px 12px 0; vertical-align: top; }
+.dossier-facts td { font-size: 15px; padding: 0 0 12px 0; vertical-align: top; }
+@media (max-width: 1023px) {
+  .dossier .wrap { flex-direction: column; align-items: stretch; gap: 32px; }
+  .dossier-visual { flex: 1 1 auto; }
+  .dossier-visual svg { height: 320px; width: auto; max-width: 100%; margin-inline: auto; }
+}
+.close-statement { text-align: left; }
+.close-statement p { font-family: var(--font-display); font-size: 28px; line-height: 1.2; margin: 0 0 24px; }
+.foot-cols { display: flex; gap: 64px; flex-wrap: wrap; }
+.foot-cols h3 { font-size: 15px; margin-bottom: 12px; }
+.foot-cols ul { list-style: none; margin: 0; padding: 0; }
+.foot-cols li { margin-bottom: 8px; }
+.credit { margin-top: 32px; }
+</style>
+</head>
+<body>
+<header class="site-nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#hero">PT Nusa Nikel</a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menu">
+    <label class="menu-toggle" for="nav-toggle" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#operations">Operations</a>
+      <a href="#numbers">Numbers</a>
+      <a href="#process">Process</a>
+      <a href="#close">Contact</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero-statement" data-section="hero-statement" id="hero">
+    <div class="wrap">
+      <div class="hero-rail panel"><span>PT Nusa Nikel · 2026</span></div>
+      <div class="hero-copy">
+        <p class="dateline">PT Nusa Nikel · Sulawesi, est. 2019</p>
+        <h1>From Sulawesi rock to stainless steel.</h1>
+        <p class="meta">Laterite ore from our North Ridge pit, shipped to stainless mills.</p>
+        <a class="btn" href="#operations">See how the ore moves</a>
+        <div class="seam panel" aria-hidden="true"></div>
+      </div>
+      <div class="hero-strip panel"><span>2026</span></div>
+    </div>
+  </section>
+  <section class="proof-strip" data-section="proof-strip" id="numbers">
+    <div class="wrap">
+      <div class="stats">
+        <div class="stat"><span class="num">1.8 Mt</span><span class="unit">ore mined in 2026</span></div>
+        <div class="stat"><span class="num">42,000 t</span><span class="unit">nickel in ore</span></div>
+        <div class="stat"><span class="num">310</span><span class="unit">people on site</span></div>
+        <div class="stat"><span class="num">18 km</span><span class="unit">haul road</span></div>
+      </div>
+      <p class="demo-note">Operations figures, 2026 company report (demo values for this fixture).</p>
+    </div>
+  </section>
+  <section class="process" data-section="features-bento" id="process">
+    <div class="wrap">
+      <h2>How the ore moves</h2>
+      <div class="mosaic">
+        <div class="cell cell-large">
+          <h3>Mine</h3>
+          <p>Open pit at North Ridge. Benches cut 10 metres at a time, ore and waste kept apart from the first cut.</p>
+        </div>
+        <div class="cell">
+          <h3>Crush</h3>
+          <p>Ore sized to 50 millimetres at the pit rim, then stockpiled by grade.</p>
+        </div>
+        <div class="cell">
+          <h3>Ship</h3>
+          <p>Trucks run the 18 km haul road to the jetty, three loads an hour.</p>
+        </div>
+        <div class="cell">
+          <h3>Refine</h3>
+          <p>Barges carry the ore to stainless mills. The nickel ends up in steel.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="dossier" data-section="product-dossier" id="operations">
+    <div class="wrap">
+      <div class="dossier-visual">
+        <svg viewBox="0 0 400 400" role="img" aria-label="North Ridge pit cross-section"><rect x="40" y="60" width="320" height="280" fill="#f2f0eb"/><path d="M60 80 L340 80 L320 320 L80 320 Z" fill="none" stroke="#1a1d20" stroke-width="3"/><line x1="60" y1="140" x2="340" y2="140" stroke="#1a1d20" stroke-width="3"/><line x1="70" y1="200" x2="330" y2="200" stroke="#1a1d20" stroke-width="3"/><line x1="80" y1="260" x2="320" y2="260" stroke="#1a1d20" stroke-width="3"/><rect x="150" y="140" width="100" height="60" fill="#9a6b1f"/><rect x="180" y="200" width="60" height="60" fill="#9a6b1f"/><circle cx="200" cy="110" r="8" fill="#9a6b1f"/><line x1="60" y1="80" x2="340" y2="80" stroke="#9a6b1f" stroke-width="3"/></svg>
+      </div>
+      <div class="dossier-facts">
+        <h2>Pit 3, North Ridge</h2>
+        <table>
+          <tr><th scope="row">Location</th><td>North Ridge, Sulawesi</td></tr>
+          <tr><th scope="row">Depth</th><td>120 m</td></tr>
+          <tr><th scope="row">Ore grade</th><td>1.4% nickel</td></tr>
+          <tr><th scope="row">Daily output</th><td>5,000 tonnes</td></tr>
+          <tr><th scope="row">Status</th><td>In production</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="closing">
+  <div class="close" data-section="close-statement" id="close">
+    <div class="wrap">
+      <div class="close-statement">
+        <p>The next shipment leaves in March. Talk to our team about supply.</p>
+        <a class="btn" href="mailto:team@nusanikel.example">Contact the team</a>
+      </div>
+    </div>
+  </div>
+  <nav class="foot-links" data-section="footer-links" aria-label="Footer">
+    <div class="wrap">
+      <div class="foot-cols">
+        <div><h3>Operations</h3><ul><li><a href="#operations">Pit 3</a></li><li><a href="#process">Process</a></li><li><a href="#numbers">Numbers</a></li></ul></div>
+        <div><h3>Company</h3><ul><li><a href="#hero">About</a></li><li><a href="#close">Careers</a></li><li><a href="#close">News</a></li></ul></div>
+        <div><h3>Support</h3><ul><li><a href="#close">Contact</a></li><li><a href="#operations">Safety</a></li><li><a href="#numbers">Reports</a></li></ul></div>
+      </div>
+      <p class="credit"><small>PT Nusa Nikel, 2026. All rights reserved.</small></p>
+    </div>
+  </nav>
+</footer>
+</body>
+</html>

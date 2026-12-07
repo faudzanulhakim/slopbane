@@ -4,6 +4,8 @@ Models regress to the mean: every decision the brief leaves open gets filled wit
 
 ## The spec (write all of it, in DESIGN.md or BUILD-SPEC.md)
 
+On Persuade surfaces (landing, commerce, company) the section plan is the shell map's equivalent: DESIGN.md `## Starter` holds one line per section (`- <recipe-id>: <the content job>`), in build order, and the built `data-section` sequence must match it (`plan-mismatch` in the layout check). The shell map stays for Operate surfaces; the two do not replace each other — a dashboard still gets a shell map, a landing page gets a section plan, and neither is a substitute for the other.
+
 1. **Shell map**: the frame in one sketch line per zone (rail, topbar, content grid, footer/log). Name what each zone holds.
 2. **Grid positions**: a 24-column grid (Grafana's unit). Every panel gets `x, y, w, h` (height unit 30px). No panel exists without coordinates; no two panels share a span unless the data shape is identical.
 3. **Density dial (1-10)**: 1 = art gallery, 10 = cockpit. Landing defaults 2-3, commerce 4-5, docs 3, dashboards 8, monitoring consoles 8-9. Density cascades: spacing base (density >= 7 -> 4px base; 4-6 -> 6-8px; <= 3 -> 12px), type scale compression, row heights, control sizes. Set it once; every token follows.

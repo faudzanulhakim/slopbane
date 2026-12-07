@@ -117,6 +117,71 @@ def traits_depth_ok(text):
     return len(lines) >= 3
 
 
+# The 15 recipes in skills/slopbane/sections/sections-library.md.
+# A section plan may only name these ids; keep this list in sync with
+# the library (a selftest probe checks the plan fixtures against it).
+KNOWN_RECIPES = {
+    "nav-fixed", "nav-split", "hero-split", "hero-product",
+    "hero-statement", "proof-strip", "proof-quote", "features-2x2",
+    "features-bento", "features-steps", "features-tabs",
+    "product-dossier", "price-tiers", "close-statement", "footer-links",
+}
+
+
+def parse_starter_plan(text):
+    """Plan lines from the ## Starter / Section plan: block.
+
+    Returns a list of (recipe-id, job) pairs, or None when the DESIGN.md
+    does not declare a Starter at all. TODO / placeholder lines do not
+    count: a plan is a contract, not a scaffold reminder.
+    """
+    if not re.search(r"Starter:", text, re.I):
+        return None
+    body = section_body(text, r"starter")
+    if not body:
+        return []
+    plan = []
+    in_plan = False
+    for line in body.splitlines():
+        if re.match(r"\s*Section plan:", line, re.I):
+            in_plan = True
+            continue
+        if not in_plan:
+            continue
+        m = re.match(r"\s*-\s*([a-z0-9-]+)\s*:\s*(.+?)\s*$", line)
+        if m and m.group(1).lower() != "todo" and "<" not in m.group(1) \
+                and "<" not in m.group(2) and m.group(2).strip():
+            plan.append((m.group(1), m.group(2).strip()))
+    return plan
+
+
+def starter_plan_ok(text, project):
+    """Only evaluated when DESIGN.md declares `Starter:` (§7.2).
+
+    Requires: a ## Starter section with a Starter: line and a Section
+    plan: holding at least one `- <recipe-id>: <job>` line naming a
+    known recipe, and the starter files present in the project
+    (index.html copied from the starter, or starter.css linked).
+    """
+    plan = parse_starter_plan(text)
+    if plan is None:
+        return True  # not a starter project; the check does not apply
+    if not plan:
+        return False
+    if any(recipe not in KNOWN_RECIPES for recipe, _ in plan):
+        return False
+    index = os.path.join(project, "index.html")
+    if not os.path.isfile(index):
+        return False
+    css = os.path.join(project, "starter.css")
+    if os.path.isfile(css):
+        return True
+    try:
+        return "starter.css" in open(index, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return False
+
+
 CHECKS = [
     ("reference URLs (>=3)", lambda t: len(re.findall(r"https?://[^\s)]+", t)) >= 3),
     ("Visual traits section", lambda t: bool(re.search(r"^##.*visual traits", t, re.I | re.M))),
@@ -151,6 +216,14 @@ def main():
         print(f"  {'PASS' if ok else 'FAIL'}  {name}")
         if not ok:
             failed.append(name)
+    # Starter plan (§7.2): only when DESIGN.md declares `Starter:`.
+    # Evaluated after the CHECKS loop because it needs the project path
+    # (to verify the starter files), not just the DESIGN.md text.
+    if re.search(r"Starter:", text, re.I):
+        ok = starter_plan_ok(text, args.project)
+        print(f"  {'PASS' if ok else 'FAIL'}  Starter section plan (recipe ids + starter files)")
+        if not ok:
+            failed.append("Starter section plan")
     refs = os.path.join(args.project, ".slopbane", "refs")
     shots = []
     if os.path.isdir(refs):

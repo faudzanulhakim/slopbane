@@ -80,6 +80,47 @@ Calibration 2026-12-06 (dials as counterweight; 35-file corpus, render path, dia
 
 deep_scan on the corpus is unchanged by this slice: the planned padding-bucket addition to the render_dump styles inventory was reverted: the new lines moved deep_scan scores on 3/26 corpus files (SPACING_RX matches "padding-top: 24px"). The spacing signal comes entirely from the motion probe's section summary.
 
+## Layout check gate (inside ship_gate.py, step 2d)
+
+Structure, not skin: `scripts/layout_check.mjs` measures the built page in a real Chromium across a width sweep — screen discipline, grid edges, hero fold, nav overflow, section repetition, plan conformance, and a hero headline stress test. It runs in the **full gate only, starter projects only**: a project is a starter project when its DESIGN.md declares `Starter:` or its HTML links `starter.css`. Anything else SKIPs the step with a note (non-starter is not a failure, it is out of scope); a render waiver SKIPs it too (without a render nothing can be measured). The fast gate never runs it, and the fast-gate log must not mention 2d at all. Sweep for starter projects: 1440 / 1024 / 820 / 768 / 700 / 390 / 320 (seven widths, no 641-699 gap; 700px is the nav-collapse breakpoint and is checked explicitly). Cap: 8 findings per width, FAIL first. Exit 0 clean (WARN-only findings do not fail), 2 FAIL findings, 1 infra error — the repo convention (render_check.mjs, dial_check.py); the design doc §6.1 lists 1=findings, 2=infra, which is inverted against that convention.
+
+| id | bar | level v1 |
+|---|---|---|
+| `section-untagged` | a top-level section without `data-section` in a starter project | FAIL |
+| `edge-left` / `edge-right` | a block starts/ends 2-24px outside the grid lines (`.wrap` 1120px, gutters 64px >=1024px, 32px at 700-1023px, 24px below 700px) | FAIL |
+| `layout-bleed` | a block reaches exactly one viewport edge, not declared full-bleed (`.full-bleed` / `data-bleed`) | FAIL |
+| `layout-spill` | a block overhangs >24px past a grid line without reaching the viewport edge | FAIL |
+| `screen-short` | a section shorter than one screen at >=1024px (viewport minus sticky nav height) | FAIL |
+| `screen-height` | a section taller than two screens (all widths) | FAIL |
+| `hero-fold` | hero does not start below the nav, ends above/below the fold, or the next section shows in the first viewport (>=1024px only) | FAIL |
+| `nav-overflow` | nav `scrollWidth > clientWidth` at <=700px (the mining-v1 defect: links cut off in a scrollable strip) | FAIL |
+| `section-repeat` | neighbouring sections share a recipe, or a card layout (2x2/bento) is used more than 2x per page | FAIL |
+| `plan-mismatch` | the built `data-section` sequence differs from the plan in DESIGN.md `## Starter` | FAIL |
+| `hero-maxchars` | stress test: the h1 lengthened to the hero recipe's maxChars (words from the page's own lead) pushes the hero past the fold, or the page sideways, at 1440 or 390 | FAIL |
+| `hero-lines` | stress test: the h1 wraps past the recipe's max lines at maxChars | FAIL |
+| `section-sparse` | content fills <50% of the section (bounding box of content descendants over section area; empty starter slots are not measured) | WARN-only v1 |
+
+Hero limits (measured 2026-12-07, calibration below): hero-split 60 chars / 3 lines, hero-product 48 chars / 2 lines, hero-statement 40 chars / 2 lines. The same numbers live in `sections/sections-library.md`; a selftest consistency probe compares the two and fails on drift.
+
+Deviations from the design doc, recorded so they are not mistaken for drift: D-0 exit codes 0/2/1 (above); D-2 `section-repeat` exempts neighbouring `product-dossier` sections only when the plan names a different product for each (page plan (b) needs three consecutive dossiers — without the carve-out the plan could never pass its own gate); D-3 `hero-fold` is checked only at >=1024px (the one-screen discipline and the starter CSS min-height apply only there; below it a content-height hero necessarily shows the next section in the first viewport, so enforcing it there would fail the starter page itself and every real phone hero — the stress test still runs at 1440 and 390); D-4 imageless-adjacency (§3.4 prose) is not enforced in v1 — it has no row in the §6.2 rule table, and page plan (a) puts features-steps next to close-statement, both imageless by construction; D-5 `section-sparse` skips empty sections; D-6 `position:fixed` elements are excluded from edge checks (chrome, not grid content); D-7 waiver step is the step number `2d`, per the existing convention in ship_gate.py (not the slug `layout_check`).
+
+Waivers: id = the rule id (`edge-left`, `nav-overflow`, `section-repeat`, `plan-mismatch`, ...), step `2d`, one waiver = one finding on one target, max 5 waivers per project (the existing rule). What cannot be waived is anything that guards the gate itself (editing the baseline/detector/gate scripts, disabling a check, faking a ship record).
+
+Operational note — the 3-project check (§4 point 6): after **3 starter-built projects** are registered (skeleton_gate `--register`, whose fingerprint now carries the `data-section` sequence alongside the region skeleton), measure their pairwise convergence (skeleton similarity and recipe-sequence similarity, same 0.7 bar). If any pair is above 0.7, the library needs new recipes or the starter needs a variant — and that is reported as a finding, not covered up. The starter becoming the new default template is the known risk of this slice; the check is the guard, and it is mandatory, not aspirational.
+
+Calibration (measured 2026-12-07, design §8.2; fixtures in `~/workspace/slopbane-verify/calib/`, probe `~/workspace/slopbane-verify/probe-maxchars.mjs`): every bar below sits in a measured gap — nothing here is a proposal awal anymore.
+
+| Bar | Proposal | Measurement | Gap |
+| --- | --- | --- | --- |
+| `.wrap` max-width / gutters | 1120px / 64px (24px <700px) | clean-modern 1080px / 24px uniform; starter + all 15 recipe fixtures 1120px / 64px desktop, 32px mid, 24px phone; sections pass the layout check at all 7 widths with no edge finding, copy columns keep their intended widths | 1120 sits between clean-modern's 1080 (cramped below it: the hero-split copy column drops under 520px) and 1200+ (loose: the content stretches past the grid at 1440) |
+| Edge tolerance | 2px | Block offset left of the grid line: 0/1/2px PASS (0 FAIL); 3/5/24px `edge-left` FAIL; 25/30px `layout-spill` FAIL | Clean: PASS→FAIL between 2 and 3px, edge→spill between 24 and 25px |
+| `screen-short` / `screen-height` | <1 / >2 screens (≥1024px) | Sections 418px (0.5 screen) → `screen-short` FAIL; 836/1254/1672px (1/1.5/2 screens) → no finding; 2090px (2.5 screens) → `screen-height` FAIL (threshold is 2× viewport height = 1800px at a 900px viewport) | Clean: short→pass between 418 and 836px, pass→tall between 1672 and 2090px |
+| `section-sparse` | <50% | Content blocks (SVG, the only counted media): intended 30% → measured 30% WARN; intended 50% → no WARN; intended 58% → no WARN. A 70% fill does not fit in one screen with the wrap padding (practical ceiling ~58% for a single content block) | Clean: WARN→no-WARN between 30% and 50%. Stays WARN-only in v1 (a single threshold on a box metric, not a FAIL bar) |
+| `hero-maxchars` hero-split | 60 chars / 3 lines | h1 lengthened with the page's own words: 40–70 chars → 2–3 lines, hero bottom at the fold (1440) / 753px (390); 75 chars → 4 lines at 1440 | Clean: 60 passes, 75 fails (4 lines) — 15 chars of headroom |
+| `hero-maxchars` hero-product | 48 chars / 2 lines | 40–55 chars → 1 line at 1440; 60 chars → 2 lines (at max); hero bottom at the fold (1440) / 563px (390) | Clean: 48 passes at 1 line, 2 lines only at 60 |
+| `hero-maxchars` hero-statement | 40 chars / 2 lines | 30 chars → 1 line at 390; 40–55 chars → 2 lines at 390 (at max), 1 line at 1440; hero bottom at the fold (1440) / 298px (390) | Clean: 40 passes at max lines, stays 2 lines to 55 chars |
+| Sweep widths | 7 | Full 7-width sweep on a starter-built page: 11.9s (well under the 25s bar) | Keep 7 widths; no cut needed |
+
 ## Copy-lint gate (inside ship_gate.py, step 5c2b)
 
 Copy is checked twice: the detector's four copy rules (`slop-word`, `stock-phrase`, `copy-residue`, `copy-brand-word`, one finding per hit line; see `references/copy-slop.md`) run in steps 2/2b, and `copy_lint.py` runs here on the source HTML in the **full gate only** (never the fast gate; the hook's tripwire does not run it). One device becoming a tic is a FAIL; the budget formula is `failAt = max x 2 + 1`. WARN never blocks; INFO is a note.

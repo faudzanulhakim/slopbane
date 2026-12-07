@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swellline</title>
+<meta property="og:image" content="og.png">
+<style>
+:root {
+  --ground: #fdfdfc;
+  --ink: #1c1a17;
+  --accent: #0e7490;
+  --hairline: #e5e2dc;
+  --muted: #6f6a61;
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --size-sm: 0.875rem;
+  --size-base: 1rem;
+  --size-lg: 1.25rem;
+  --size-h1: clamp(1.375rem, 5vw, 2.25rem);
+  --size-h2: clamp(1.375rem, 3vw, 2rem);
+  --size-stat: clamp(2rem, 4vw, 3rem);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font-body); font-size: var(--size-base); line-height: 1.6; }
+svg { max-width: 100%; display: block; }
+a { color: var(--ink); }
+a:hover { text-decoration: underline; }
+h1 { font-family: var(--font-display); font-size: var(--size-h1); line-height: 1.05; margin: 0 0 16px; }
+h2 { font-family: var(--font-display); font-size: var(--size-h2); line-height: 1.15; margin: 0 0 16px; }
+h3 { font-family: var(--font-display); font-size: var(--size-lg); line-height: 1.3; margin: 0 0 8px; }
+p { margin: 0 0 16px; }
+small { font-size: var(--size-sm); color: var(--muted); }
+.wrap { max-width: 1120px; margin-inline: auto; padding-inline: 64px; }
+main > section { padding-block: 64px; }
+footer.closing { border-top: 1px solid var(--hairline); display: flex; flex-direction: column; }
+footer.closing .close { flex: 1; display: flex; align-items: center; }
+footer.closing .foot-links { padding-block: 32px; }
+@media (min-width: 1024px) {
+  main > section { min-height: calc(100svh - 64px); }
+  footer.closing { min-height: calc(100svh - 64px); }
+}
+@media (max-width: 1023px) { .wrap { padding-inline: 32px; } }
+@media (max-width: 699px) { .wrap { padding-inline: 24px; } }
+.site-nav { position: sticky; top: 0; z-index: 10; height: 64px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+.site-nav .wrap { display: flex; align-items: center; gap: 32px; height: 100%; }
+.brand { font-family: var(--font-display); font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.nav-toggle-input { position: absolute; opacity: 0; pointer-events: none; }
+.nav-links { display: flex; gap: 24px; margin-left: auto; align-items: center; }
+.nav-links a { text-decoration: none; }
+.nav-links a:hover { text-decoration: underline; }
+.menu-toggle { display: none; }
+.btn { display: inline-block; padding: 12px 20px; border-radius: 4px; border: 1px solid var(--ink); background: var(--ink); color: var(--ground); font-family: var(--font-body); font-size: var(--size-base); text-decoration: none; cursor: pointer; transition: opacity 0.15s ease; }
+.btn:hover { opacity: 0.85; text-decoration: none; }
+.nav-links .btn:hover { text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 699px) {
+  .site-nav { height: 56px; }
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; align-items: center; margin-left: auto; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 4px; background: transparent; color: var(--ink); font-family: var(--font-body); font-size: var(--size-base); cursor: pointer; }
+  .nav-toggle-input:checked ~ .nav-links { display: flex; position: absolute; top: 56px; left: 0; right: 0; flex-direction: column; align-items: flex-start; gap: 16px; margin-left: 0; padding: 16px 24px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+}
+.tab-row { display: flex; gap: 8px; margin: 32px 0 24px; border-bottom: 1px solid var(--hairline); }
+.tab-btn { flex: 0 1 auto; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 12px 20px; font-family: var(--font-body); font-size: var(--size-base); color: var(--ink); cursor: pointer; transition: background-color 0.15s ease; }
+.tab-btn:hover { background: var(--hairline); }
+.tab-btn[aria-selected="true"] { border-color: var(--hairline); font-weight: 700; }
+.tab-panels { display: grid; }
+.tab-panel { grid-area: 1 / 1; min-height: 320px; opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0.2s ease; }
+.tab-panel.active { opacity: 1; visibility: visible; }
+.tab-panel figure { margin: 0 0 16px; }
+.tab-panel figure svg { width: 100%; height: auto; max-width: 480px; }
+.tab-panel h3 { margin: 0 0 8px; }
+.tab-panel p { margin: 0; }
+@media (max-width: 699px) {
+  .tab-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: var(--size-sm); }
+  .tab-panel { min-height: 300px; }
+}
+.section-action { margin: 32px 0 0; }
+.close .wrap { padding-block: 48px; }
+.close-line { margin: 0 0 24px; }
+.foot-links .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; }
+.foot-col li { margin: 0 0 8px; }
+.foot-col a { text-decoration: none; }
+.foot-col a:hover { text-decoration: underline; }
+.credit { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 699px) { .foot-links .wrap { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="#forecast">Swellline</a>
+    <input class="nav-toggle-input" type="checkbox" id="nav-toggle">
+    <label class="menu-toggle" for="nav-toggle">Menu</label>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#forecast">Forecast</a>
+      <a href="#forecast">Beaches</a>
+      <a href="#close">App</a>
+      <a class="btn" href="mailto:hello@swellline.co">Plan a dawn session</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section data-section="features-tabs" id="forecast">
+    <div class="wrap">
+      <h2>Three beaches, one forecast each morning</h2>
+      <div class="tab-row" role="tablist" aria-label="Beaches">
+        <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="panel-north">North Beach</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="panel-south">South Point</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="panel-harbour">The Harbour</button>
+      </div>
+      <div class="tab-panels">
+        <div class="tab-panel active" role="tabpanel" id="panel-north">
+          <figure>
+            <svg viewBox="0 0 480 200" role="img" aria-label="Wave diagram for North Beach, clean two foot swell">
+              <path d="M0 140 Q 60 60, 120 140 T 240 140 T 360 140 T 480 140" fill="none" stroke="#0e7490" stroke-width="3"/>
+              <path d="M0 170 Q 60 110, 120 170 T 240 170 T 360 170 T 480 170" fill="none" stroke="#1c1a17" stroke-width="2"/>
+              <line x1="0" y1="40" x2="480" y2="40" stroke="#e5e2dc" stroke-width="1"/>
+            </svg>
+          </figure>
+          <h3>Clean lines before nine</h3>
+          <p>North Beach holds a clean two foot swell on a north wind, best ridden before the sea breeze arrives at nine.</p>
+        </div>
+        <div class="tab-panel" role="tabpanel" id="panel-south">
+          <figure>
+            <svg viewBox="0 0 480 200" role="img" aria-label="Wave diagram for South Point, long slow break">
+              <path d="M0 150 Q 120 90, 240 150 T 480 150" fill="none" stroke="#0e7490" stroke-width="3"/>
+              <path d="M0 180 Q 120 130, 240 180 T 480 180" fill="none" stroke="#1c1a17" stroke-width="2"/>
+              <line x1="0" y1="40" x2="480" y2="40" stroke="#e5e2dc" stroke-width="1"/>
+            </svg>
+          </figure>
+          <h3>Long rides at low tide</h3>
+          <p>South Point breaks long and slow at low tide, with room for every board on the point when the swell drops under three feet.</p>
+        </div>
+        <div class="tab-panel" role="tabpanel" id="panel-harbour">
+          <figure>
+            <svg viewBox="0 0 480 200" role="img" aria-label="Wave diagram for The Harbour, small sheltered waves">
+              <path d="M0 160 Q 60 130, 120 160 T 240 160 T 360 160 T 480 160" fill="none" stroke="#0e7490" stroke-width="3"/>
+              <path d="M0 185 Q 60 160, 120 185 T 240 185 T 360 185 T 480 185" fill="none" stroke="#1c1a17" stroke-width="2"/>
+              <line x1="0" y1="40" x2="480" y2="40" stroke="#e5e2dc" stroke-width="1"/>
+            </svg>
+          </figure>
+          <h3>Sheltered water, small waves</h3>
+          <p>The Harbour stays sheltered in a south wind, with small clean waves for first sessions and longboards.</p>
+        </div>
+      </div>
+      <p class="section-action"><a class="btn" href="mailto:hello@swellline.co">Plan a dawn session</a></p>
+    </div>
+  </section>
+</main>
+<footer class="closing">
+  <div class="close" data-section="close-statement" id="close">
+    <div class="wrap">
+      <h2 class="close-line">First light, first wave.</h2>
+      <a class="btn" href="mailto:hello@swellline.co">Plan a dawn session</a>
+    </div>
+  </div>
+  <nav class="foot-links" data-section="footer-links" aria-label="Footer">
+    <div class="wrap">
+      <section class="foot-col">
+        <h3>Beaches</h3>
+        <ul>
+          <li><a href="#forecast">North Beach</a></li>
+          <li><a href="#forecast">South Point</a></li>
+          <li><a href="#forecast">The Harbour</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>Company</h3>
+        <ul>
+          <li><a href="#close">Forecasters</a></li>
+          <li><a href="#close">App</a></li>
+          <li><a href="mailto:hello@swellline.co">Contact</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>Help</h3>
+        <ul>
+          <li><a href="#forecast">Reading swell</a></li>
+          <li><a href="#close">Safety</a></li>
+          <li><a href="#close">Returns</a></li>
+        </ul>
+      </section>
+      <p class="credit"><small>Swellline, 2026. All rights reserved.</small></p>
+    </div>
+  </nav>
+</footer>
+<script>
+(function () {
+  var tabs = document.querySelectorAll(".tab-btn");
+  var panels = document.querySelectorAll(".tab-panel");
+  function show(id) {
+    tabs.forEach(function (t) { t.setAttribute("aria-selected", t.dataset.tab === id ? "true" : "false"); });
+    panels.forEach(function (p) { p.classList.toggle("active", p.id === id); });
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener("click", function () { show(t.dataset.tab); });
+  });
+})();
+</script>
+</body>
+</html>

@@ -4,7 +4,8 @@
 The builder receives the filled DESIGN.md as its spec, but nothing checked
 whether the shipped HTML actually uses the tokens it declares. This tool
 parses the Tokens table in DESIGN.md (hex colors, font families) and
-compares them with the colors and font families actually used in the HTML.
+compares them with the colors and font families actually used in the HTML
+(inline <style>, style attributes, and linked local stylesheets).
 
 Usage:
   spec_compliance.py <project> [--html <path>] [--max-off-colors N]
@@ -92,7 +93,43 @@ def used_fonts(html):
             fam = part.strip().strip("'\"").lower()
             if fam and re.fullmatch(r"[a-z0-9 \-]+", fam) and len(fam) < 40:
                 fams[fam] += 1
+    # Font-family custom properties (--font-display, --font-body, ...) are
+    # also font usage: a starter that ships its placeholder font names
+    # (e.g. "TODO-display") must fail here, not silently pass because the
+    # names live in :root instead of a font-family declaration. Only
+    # family-named properties count; --font-size/--font-weight never do.
+    for m in re.finditer(
+            r"--[\w-]*(?:font-display|font-body|font-family|font-sans|font-serif|font-mono|font-heading)[\w-]*\s*:\s*([^;}{\n]+)",
+            css, re.I):
+        for part in m.group(1).split(","):
+            fam = part.strip().strip("'\"").lower()
+            if fam and re.fullmatch(r"[a-z0-9 \-]+", fam) and len(fam) < 40:
+                fams[fam] += 1
     return fams
+
+
+def linked_stylesheets(html, html_dir):
+    """Local stylesheets linked from the HTML, as raw CSS text.
+
+    Only relative hrefs that resolve to a file next to the HTML are read
+    (no http(s), no protocol-relative URLs, no absolute paths): the
+    starter's placeholder tokens live in starter.css, and a build that
+    ships them must be measured, not invisible to the checker.
+    """
+    out = []
+    for m in re.finditer(
+            r"<link[^>]*rel=[\"']stylesheet[\"'][^>]*href=[\"']([^\"']+)[\"']",
+            html, re.I):
+        href = m.group(1).strip()
+        if not href or re.match(r"(?i)(https?:)?//|^[a-z][a-z0-9+.-]*:", href):
+            continue
+        path = os.path.normpath(os.path.join(html_dir, href))
+        if os.path.isfile(path):
+            try:
+                out.append(open(path, encoding="utf-8", errors="replace").read())
+            except OSError:
+                continue
+    return out
 
 
 def rgb(hexcolor):
@@ -134,6 +171,12 @@ def main():
     html = open(html_path, encoding="utf-8", errors="replace").read()
     # base64 image payloads contain hex-like runs; strip data URIs first
     html_clean = re.sub(r"data:[^\"')\s]+", "data:", html)
+    # Linked local stylesheets count as part of the build: their colors
+    # and fonts are measured the same as inline <style>. Appended inside
+    # a synthetic <style> block so used_colors/used_fonts read them.
+    for css_text in linked_stylesheets(html_clean, os.path.dirname(os.path.abspath(html_path))):
+        css_clean = re.sub(r"data:[^\"')\s]+", "data:", css_text)
+        html_clean += "\n<style>\n" + css_clean + "\n</style>"
 
     colors = used_colors(html_clean)
     fonts = used_fonts(html_clean)

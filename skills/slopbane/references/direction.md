@@ -45,6 +45,8 @@ Recognize the surface kind first and research its category before the round (see
 
 Profile the project before the round with `scripts/project_profile.py` (surface kind, existing colors and fonts, mood keywords), deal the world with `concept_seed.py --surface <surface>` (add `--mix` to fuse form from one world with material from another, `--avoid-used` so consecutive projects do not converge, `--register-used` to record the pick), then generate color from the world with `scripts/palette.py` per `references/palette.md`: role-based colors, WCAG contrast pairs, familiar combos rejected, one job per color recorded in DESIGN.md. On Operate surfaces use `palette.py --category-first`: the category visual profile (theme, density, type class, panel types from `references/category-references.md`) outranks the world, which supplies only the accent hue and label style.
 
+Section recipes are chosen, never dealt: on a starter project, read the Job + direction (the dials, the seed world, the signature move) and pick the recipe that serves that section's job, recording a one-line reason per section in the DESIGN.md `## Starter` plan. The taste-skill deal mechanism (an unseeded random draw, "deal, never choose") is rejected here on purpose: without a seed the choice cannot be reproduced, and without a measurement the variation cannot be proved. If two recipes fit one slot, the reason line decides — and the layout check + design_gate enforce the plan that was written.
+
 ## Presenting design choices at project start
 
 When a project starts, the user picks the design direction from presented options, not from a single take-it-or-leave-it proposal. Present 2-3 directions (the assigned world plus challengers that survive the category grammar), each as a compact card:

@@ -7,7 +7,10 @@ Color/font convergence checks cannot see that. This gate extracts the
 layout skeleton of a build (ordered region tokens from the HTML),
 compares it against skeletons of previously registered builds and
 against reference skeletons recorded in DESIGN.md, and fails when the
-build's skeleton is too close to any of them.
+build's skeleton is too close to any of them. Since v1.5.0 the
+fingerprint also carries the ordered data-section recipe sequence, and
+--check fails when two starter-built pages converge by recipe as well
+as by region skeleton (same 0.7 threshold).
 
 Reference skeletons are written by the agent from viewed screenshots,
 one per line in DESIGN.md under "## Reference skeletons":
@@ -78,6 +81,23 @@ def skeleton(html):
         if tok and (not tokens or tokens[-1] != tok):
             tokens.append(tok)
     return tokens[:28]
+
+
+def recipes(html):
+    """Ordered data-section recipe ids (main sections + footer children,
+    document order). The fingerprint carries this sequence alongside the
+    region skeleton: two starter-built pages that share a plan converge
+    by recipe even when their region tokens differ, and the convergence
+    guard (§4) needs the sequence to measure that."""
+    return re.findall(r'data-section\s*=\s*["\']([^"\']+)["\']', html, re.I)
+
+
+def split_entry(value):
+    """Registry entries are {"skeleton": [...], "recipes": [...]}; plain
+    lists are the pre-1.5.0 format and read as skeleton-only."""
+    if isinstance(value, dict):
+        return value.get("skeleton", []), value.get("recipes", [])
+    return value, []
 
 
 CHROME = {"sidebar", "nav", "topbar", "footer", "main"}
@@ -187,17 +207,23 @@ def main():
     if not html_path:
         print(f"skeleton gate: no HTML file in {project}")
         return 1
-    skel = skeleton(open(html_path, encoding="utf-8", errors="replace").read())
+    html_text = open(html_path, encoding="utf-8", errors="replace").read()
+    skel = skeleton(html_text)
+    recs = recipes(html_text)
     name = os.path.basename(os.path.abspath(project))
     if args.show:
         print(f"{name}: {' '.join(skel)}")
+        if recs:
+            print(f"{name} recipes: {' '.join(recs)}")
         return 0
     if args.register:
         reg = load_registry()
-        reg[name] = skel
+        reg[name] = {"skeleton": skel, "recipes": recs}
         os.makedirs(os.path.dirname(REGISTRY), exist_ok=True)
         json.dump(reg, open(REGISTRY, "w", encoding="utf-8"), indent=2)
         print(f"registered {name}: {' '.join(skel)}")
+        if recs:
+            print(f"registered {name} recipes: {' '.join(recs)}")
         return 0
     if args.band:
         refs = reference_skeletons(project)
@@ -223,29 +249,38 @@ def main():
         print("SKELETON BAND PASS: follows the reference grammar without cloning it")
         return 0
     worst = (0.0, None)
+    worst_recipes = (0.0, None)
     compared = False
-    for other, toks in load_registry().items():
+    for other, entry in load_registry().items():
         if other == name:
             continue
         compared = True
+        toks, other_recs = split_entry(entry)
         s = similarity(skel, toks)
         if s > worst[0]:
             worst = (s, f"previous build {other}")
+        if recs and other_recs:
+            rs = similarity(recs, other_recs)
+            if rs > worst_recipes[0]:
+                worst_recipes = (rs, f"previous build {other}")
     for ref, toks in reference_skeletons(project).items():
         compared = True
         s = similarity(skel, toks)
         if s > worst[0]:
             worst = (s, f"reference {ref}")
     print(f"{name} skeleton: {' '.join(skel)}")
+    if recs:
+        print(f"{name} recipes: {' '.join(recs)}")
     if not compared:
         print("skeleton gate: nothing to compare against (register builds, record reference skeletons)")
         return 0
     if worst[1] is None:
         print("closest: none (0% skeleton overlap)")
-        print("SKELETON GATE PASS")
-        return 0
-    print(f"closest: {worst[1]} at {worst[0]:.0%} (threshold {args.threshold:.0%})")
-    if worst[0] >= args.threshold:
+    else:
+        print(f"closest: {worst[1]} at {worst[0]:.0%} (threshold {args.threshold:.0%})")
+    if worst_recipes[1] is not None:
+        print(f"closest recipes: {worst_recipes[1]} at {worst_recipes[0]:.0%} (threshold {args.threshold:.0%})")
+    if worst[0] >= args.threshold or worst_recipes[0] >= args.threshold:
         print("SKELETON GATE FAIL: layout skeleton converges; change the shell, not the colors")
         return 2
     print("SKELETON GATE PASS")

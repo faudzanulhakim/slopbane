@@ -76,7 +76,19 @@ card/list anatomy, density, one not-generated tell). Screenshots live in
 - TODO: a screenshot-visible decision present in no reference
 - TODO: second
 - TODO: third (at least one signature must move the layout itself: grid, asymmetry, overlap, region order, density - color/type-only signatures fail the gate)
+{starter_section}"""
+
+STARTER_SECTION = """
+## Starter
+Starter: slopbane-starter v1
+Section plan:
+- TODO: <recipe-id>: <pekerjaan konten section ini>
 """
+
+# Starter scope v1 is Persuade only (O1): landing + commerce surfaces.
+# dashboard / docs / tool are Operate/Read surfaces and get no starter.
+STARTER_SURFACES = {"commerce", "landing"}
+STARTER_VERSION = "slopbane-starter v1"
 
 
 def run(args):
@@ -92,6 +104,8 @@ def main():
     ap.add_argument("--mode", default="Persuade",
                     choices=["Persuade", "Operate", "Read", "Experience"])
     ap.add_argument("--seed", default=None, help="concept_seed seed string")
+    ap.add_argument("--no-starter", action="store_true",
+                    help="skip copying the starter frame (Persuade projects only)")
     a = ap.parse_args()
 
     proj = os.path.abspath(a.project)
@@ -133,14 +147,50 @@ def main():
               "run reference_hunt.py --search by hand before the gate")
 
     design = os.path.join(proj, "DESIGN.md")
+    starter_copied = False
     if not os.path.exists(design):
         consequence = assigned.get("signature", "TODO: one layout consequence of the seed world")
+        starter_section = ""
+        if not a.no_starter and a.surface in STARTER_SURFACES:
+            starter_section = STARTER_SECTION
         with open(design, "w") as f:
             f.write(SCAFFOLD.format(name=name, brief=a.brief or "TODO",
-                                    seed_consequence=consequence))
+                                    seed_consequence=consequence,
+                                    starter_section=starter_section))
         print(f"\n== scaffolded {design}")
     else:
         print(f"\n== DESIGN.md exists, left untouched")
+
+    # Starter frame (v1 Persuade only): copy starter.html + starter.css
+    # only when the project has no index.html yet. Never overwrites.
+    if a.no_starter:
+        print("\n== starter: skipped (--no-starter)")
+    elif a.surface not in STARTER_SURFACES:
+        print(f"\n== starter: not copied (surface {a.surface} is outside "
+              "the v1 Persuade scope: landing/commerce only)")
+    else:
+        index = os.path.join(proj, "index.html")
+        if os.path.exists(index):
+            print("\n== starter: index.html exists, left untouched")
+        else:
+            src_dir = os.path.normpath(os.path.join(HERE, "..", "starter"))
+            copied = []
+            for fname in ("starter.html", "starter.css"):
+                src = os.path.join(src_dir, fname)
+                dst = os.path.join(proj, "index.html" if fname == "starter.html" else fname)
+                if os.path.exists(src):
+                    with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
+                        fdst.write(fsrc.read())
+                    copied.append(os.path.basename(dst))
+            if copied:
+                starter_copied = True
+                print(f"\n== starter: copied {STARTER_VERSION} -> {', '.join(copied)}")
+                print("   Replace every placeholder token in starter.css with the "
+                      "DESIGN.md token before shipping - a build that ships the "
+                      "placeholders fails spec compliance by design.")
+            else:
+                print("\n== starter: source files not found under "
+                      f"{src_dir} - nothing copied")
 
     gate = run([os.path.join(HERE, "design_gate.py"), "--strict", proj])
     print("\n== design gate (strict)")

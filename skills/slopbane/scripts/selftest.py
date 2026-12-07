@@ -25,6 +25,7 @@ Usage: python3 scripts/selftest.py [--skill-dir <path>]
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1914,6 +1915,396 @@ print("rounds OK")
               rg is not None and rg.returncode == 2
               and "  FAIL  detector" in rg.stdout,
               (rg.stdout[-200:] if rg else "timeout"))
+
+    # 4l. starter system + sections library (slice 2026-12-07): the
+    # starter frame (kickoff copies it, design_gate requires the
+    # section plan), the 15-recipe library, layout_check as the ship_gate
+    # layout stage (2d), and the skeleton_gate recipe fingerprint. 21 checks
+    # (345 + 21 = 366): probe 7 is one loop over all 15 recipe
+    # fixtures (a failure names the fixture in the detail), probe 13
+    # covers both section-repeat shapes in one check, probe 21 covers
+    # both design_gate directions in one check.
+    with tempfile.TemporaryDirectory() as td:
+        ko = [py, os.path.join(scripts, "kickoff.py")]
+        lc = ["node", os.path.join(scripts, "layout_check.mjs")]
+        sg = [py, os.path.join(scripts, "ship_gate.py")]
+        dg = [py, os.path.join(scripts, "design_gate.py")]
+        starter_dir = os.path.join(skill, "starter")
+        repo_examples = os.path.join(repo_root, "examples")
+        # Node's fetch honours the proxy env vars and the CDP
+        # handshake can hang behind the rotating proxy (field lesson
+        # 2026-12-07: a layout_check sweep hung with proxy vars set,
+        # completed in seconds without them). Strip them for every
+        # Chrome-backed call in this section.
+        clean_env = {k: v for k, v in os.environ.items()
+                     if k not in ("http_proxy", "https_proxy", "HTTP_PROXY",
+                                  "HTTPS_PROXY", "ALL_PROXY", "NODE_USE_ENV_PROXY")}
+
+        def run_catch(cmd, **kw):
+            try:
+                return run(cmd, **kw)
+            except subprocess.TimeoutExpired:
+                return None
+
+        def lc_run(args):
+            return run_catch(args, env=clean_env)
+
+        def fail_ids(stdout):
+            # FAIL lines read "[1440px] <id>: ..."; WARN lines read
+            # "[1440px] WARN <id>: ..." and never match this shape
+            # (the id is not followed by ":" after "WARN ").
+            ids = set()
+            for line in stdout.splitlines():
+                m = re.match(r"\s+\[\d+px\] ([\w-]+):", line)
+                if m:
+                    ids.add(m.group(1))
+            return ids
+
+        def layout_fails_exact(path, expected, widths=None, project=None):
+            a = lc + [path, "--starter"]
+            if widths:
+                a += ["--widths", widths]
+            if project:
+                a += ["--project", project]
+            r = lc_run(a)
+            return (r is not None and r.returncode == 2
+                    and fail_ids(r.stdout) == set(expected))
+
+        def layout_ok(path, widths=None, project=None):
+            a = lc + [path, "--starter"]
+            if widths:
+                a += ["--widths", widths]
+            if project:
+                a += ["--project", project]
+            r = lc_run(a)
+            return r is not None and r.returncode == 0
+
+        def starter_files(dst):
+            shutil.copy(os.path.join(starter_dir, "starter.html"),
+                        os.path.join(dst, "index.html"))
+            shutil.copy(os.path.join(starter_dir, "starter.css"),
+                        os.path.join(dst, "starter.css"))
+
+        # 1. kickoff --starter copies index.html + starter.css and
+        # writes the Starter marker (kickoff returns the design_gate
+        # code, 2 on a fresh scaffold — the files are the assertion).
+        p1 = os.path.join(td, "k1")
+        r = run_catch(ko + [p1, "--surface", "landing", "--brief", "t",
+                            "--seed", "selftest"])
+        check("4l kickoff --starter copies starter frame + Starter marker",
+              r is not None and os.path.isfile(os.path.join(p1, "index.html"))
+              and os.path.isfile(os.path.join(p1, "starter.css"))
+              and "Starter: slopbane-starter v1" in open(
+                  os.path.join(p1, "DESIGN.md"), encoding="utf-8").read()
+              and "copied slopbane-starter v1" in (r.stdout or ""),
+              (r.stdout or "")[-120:] if r else "timeout")
+        # 2. kickoff leaves an existing index.html untouched.
+        p2 = os.path.join(td, "k2")
+        os.makedirs(p2, exist_ok=True)
+        with open(os.path.join(p2, "index.html"), "w") as fh:
+            fh.write("KEEPME\n")
+        r = run_catch(ko + [p2, "--surface", "landing", "--brief", "t",
+                            "--seed", "selftest"])
+        check("4l kickoff leaves existing index.html untouched",
+              r is not None
+              and open(os.path.join(p2, "index.html"),
+                       encoding="utf-8").read() == "KEEPME\n"
+              and "left untouched" in (r.stdout or ""),
+              (r.stdout or "")[-120:] if r else "timeout")
+        # 3. kickoff --no-starter copies nothing and writes no
+        # Starter section.
+        p3 = os.path.join(td, "k3")
+        r = run_catch(ko + [p3, "--surface", "landing", "--brief", "t",
+                            "--seed", "selftest", "--no-starter"])
+        d3 = open(os.path.join(p3, "DESIGN.md"), encoding="utf-8").read() \
+            if os.path.isfile(os.path.join(p3, "DESIGN.md")) else ""
+        check("4l kickoff --no-starter copies nothing, no Starter section",
+              r is not None and not os.path.exists(os.path.join(p3, "index.html"))
+              and not os.path.exists(os.path.join(p3, "starter.css"))
+              and "Starter:" not in d3
+              and "skipped (--no-starter)" in (r.stdout or ""),
+              (r.stdout or "")[-120:] if r else "timeout")
+        # 4. kickoff --surface dashboard (outside the v1 Persuade
+        # scope) copies nothing and says why.
+        p4 = os.path.join(td, "k4")
+        r = run_catch(ko + [p4, "--surface", "dashboard", "--brief", "t",
+                            "--seed", "selftest"])
+        check("4l kickoff --surface dashboard copies nothing + notes scope",
+              r is not None and not os.path.exists(os.path.join(p4, "index.html"))
+              and not os.path.exists(os.path.join(p4, "starter.css"))
+              and "outside the v1 Persuade scope" in (r.stdout or ""),
+              (r.stdout or "")[-120:] if r else "timeout")
+        # 5. Starter page passes the layout check at all 7 widths.
+        check("4l starter page passes layout check (all 7 widths)",
+              layout_ok(os.path.join(starter_dir, "starter.html")))
+        # 6. Starter page is detector-clean and deep_scan-clean.
+        r = run([py, os.path.join(scripts, "slopbane.py"), "--score-only",
+                 os.path.join(starter_dir, "starter.html")])
+        d = run([py, os.path.join(scripts, "deep_scan.py"),
+                 os.path.join(starter_dir, "starter.html")])
+        check("4l starter page detector 0 + deep_scan PASS",
+              r.returncode == 0 and r.stdout.strip() == "0"
+              and d.returncode == 0, d.stdout[:120])
+        # 7. Every recipe fixture passes the layout check (repo-only
+        # fixtures; an installed skill copy has no repo examples/).
+        sec_dir = os.path.join(repo_examples, "sections")
+        if not os.path.isdir(sec_dir):
+            skip("4l all 15 recipe fixtures pass layout check",
+                 "no repo examples/ in this layout")
+        else:
+            bad = []
+            for f in sorted(os.listdir(sec_dir)):
+                if not f.endswith(".html"):
+                    continue
+                if not layout_ok(os.path.join(sec_dir, f)):
+                    bad.append(f)
+            check("4l all 15 recipe fixtures pass layout check",
+                  not bad, "failing: " + ", ".join(bad) if bad else "15/15")
+        # 8. Every plan fixture passes the full ship_gate (repo-only).
+        # The gate writes state into the project, so each plan is
+        # copied to a temp dir first; a temp skeleton registry keeps
+        # the run off the user's registry.
+        plans_dir = os.path.join(repo_examples, "plans")
+        if not os.path.isdir(plans_dir):
+            skip("4l all 3 plan fixtures pass full ship_gate",
+                 "no repo examples/ in this layout")
+        else:
+            bad = []
+            for name in sorted(os.listdir(plans_dir)):
+                src = os.path.join(plans_dir, name)
+                if not os.path.isdir(src):
+                    continue
+                dst = os.path.join(td, "plan-" + name)
+                shutil.copytree(src, dst)
+                reg = os.path.join(td, "skel-" + name + ".json")
+                env = dict(clean_env)
+                env["SLOPBANE_SKELETON_REGISTRY"] = reg
+                r = run_catch(sg + [dst], env=env)
+                if r is None or r.returncode != 0 or "SHIP GATE PASS" not in r.stdout:
+                    bad.append(name)
+            check("4l all 3 plan fixtures pass full ship_gate",
+                  not bad, "failing: " + ", ".join(bad) if bad else "3/3")
+        # 9-16. Broken variants fail with exactly the expected id.
+        brk = os.path.join(repo_examples, "sections-broken")
+        if not os.path.isdir(brk):
+            for nm in ("4l broken edge-left FAILs with exactly edge-left",
+                       "4l broken screen-short FAILs with exactly screen-short",
+                       "4l broken screen-height FAILs with exactly screen-height",
+                       "4l broken nav-overflow FAILs with exactly nav-overflow (390)",
+                       "4l broken section-repeat FAILs (neighbours + card >2x)",
+                       "4l broken plan-mismatch FAILs with exactly plan-mismatch",
+                       "4l broken hero-fold FAILs with exactly hero-fold",
+                       "4l broken hero-maxchars FAILs on stress"):
+                skip(nm, "no repo examples/ in this layout")
+        else:
+            check("4l broken edge-left FAILs with exactly edge-left",
+                  layout_fails_exact(os.path.join(brk, "edge-left.html"),
+                                     {"edge-left"}))
+            check("4l broken screen-short FAILs with exactly screen-short",
+                  layout_fails_exact(os.path.join(brk, "screen-short.html"),
+                                     {"screen-short"}))
+            check("4l broken screen-height FAILs with exactly screen-height",
+                  layout_fails_exact(os.path.join(brk, "screen-height.html"),
+                                     {"screen-height"}))
+            check("4l broken nav-overflow FAILs with exactly nav-overflow (390)",
+                  layout_fails_exact(os.path.join(brk, "nav-overflow.html"),
+                                     {"nav-overflow"}, widths="390"))
+            # 13. Neighbours sharing a recipe, and a card layout used
+            # 3x on one page (both are the section-repeat id).
+            nb = layout_fails_exact(os.path.join(brk, "section-repeat.html"),
+                                    {"section-repeat"})
+            card_proj = os.path.join(td, "card3")
+            os.makedirs(card_proj, exist_ok=True)
+            starter_files(card_proj)
+            with open(os.path.join(card_proj, "index.html"), "w") as fh:
+                fh.write("""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>card3</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:image" content="og.png">
+<link rel="stylesheet" href="starter.css"></head><body>
+<header class="site-nav"><div class="wrap nav-inner">
+<a class="brand" href="#hero">Card3</a></div></header><main>
+<section data-section="hero-split"><div class="wrap"><h1>Card three times.</h1></div></section>
+<section data-section="features-2x2"><div class="wrap"><h2>Two by two.</h2></div></section>
+<section data-section="proof-strip"><div class="wrap"><h2>Numbers.</h2></div></section>
+<section data-section="features-bento"><div class="wrap"><h2>Bento.</h2></div></section>
+<section data-section="proof-quote"><div class="wrap"><h2>Quote.</h2></div></section>
+<section data-section="features-2x2"><div class="wrap"><h2>Two by two again.</h2></div></section>
+</main><footer class="closing"><div class="close" data-section="close-statement"><div class="wrap"><p>Close.</p></div></div>
+<nav class="foot-links" data-section="footer-links"><div class="wrap"><p><small>Card3.</small></p></div></nav></footer>
+</body></html>
+""")
+            # Card count is width-independent (it fires identically at
+            # every width); check it at 1440 only. The full sweep
+            # also fires hero-lines at 390: the raw starter h1
+            # (40px) wraps a stress-lengthened 60-char headline to
+            # 4 lines, which is a correct stress finding, not a
+            # section-repeat signal — and design §8.1 requires a
+            # broken variant to fail with exactly the expected id.
+            card = layout_fails_exact(os.path.join(card_proj, "index.html"),
+                                      {"section-repeat"}, widths="1440")
+            check("4l broken section-repeat FAILs (neighbours + card >2x)",
+                  nb and card, f"neighbours={nb} card3x={card}")
+            check("4l broken plan-mismatch FAILs with exactly plan-mismatch",
+                  layout_fails_exact(
+                      os.path.join(brk, "plan-mismatch", "index.html"),
+                      {"plan-mismatch"},
+                      project=os.path.join(brk, "plan-mismatch")))
+            check("4l broken hero-fold FAILs with exactly hero-fold",
+                  layout_fails_exact(os.path.join(brk, "hero-fold.html"),
+                                     {"hero-fold"}))
+            check("4l broken hero-maxchars FAILs on stress",
+                  layout_fails_exact(os.path.join(brk, "hero-maxchars.html"),
+                                     {"hero-maxchars", "hero-lines"},
+                                     widths="1440,390"))
+        # 17. Non-starter: step 2d SKIPs with a note and the gate
+        # still PASSes on clean-modern. The lead reference lives in
+        # <repo>/docs/, so an installed skill copy SKIPs here.
+        ticketing = os.path.join(repo_root, "docs", "showcase", "ticketing.html")
+        if not os.path.isfile(ticketing):
+            skip("4l non-starter: 2d SKIP with a note, ship_gate still PASS on clean-modern",
+                 "no showcase reference in this layout "
+                 "(docs/showcase/ticketing.html absent)")
+        else:
+            p17 = os.path.join(td, "p17")
+            os.makedirs(p17, exist_ok=True)
+            with open(os.path.join(p17, "DESIGN.md"), "w") as fh:
+                fh.write(SCAFFOLD_DESIGN)
+            shutil.copy(os.path.join(examples, "clean-modern.html"),
+                        os.path.join(p17, "index.html"))
+            refs = os.path.join(p17, ".slopbane", "refs")
+            os.makedirs(refs, exist_ok=True)
+            r = run([py, "-c",
+                     "import sys; sys.path.insert(0, " + repr(scripts) + "); "
+                     "import ship_gate; print(ship_gate.capture_shot("
+                     + repr(ticketing) + ", "
+                     + repr(os.path.join(refs, "ref1.png")) + "))"])
+            ref_ok = r.returncode == 0 and "(True," in r.stdout
+            reg = os.path.join(td, "skel-p17.json")
+            env = dict(clean_env)
+            env["SLOPBANE_SKELETON_REGISTRY"] = reg
+            r = run_catch(sg + [p17], env=env)
+            check("4l non-starter: 2d SKIP with a note, ship_gate still PASS on clean-modern",
+                  ref_ok and r is not None and r.returncode == 0
+                  and "SHIP GATE PASS" in r.stdout
+                  and "SKIP  layout check" in r.stdout,
+                  (r.stdout or "")[-200:] if r else "timeout")
+        # 18. Enforced numbers in layout_check.mjs match
+        # sections-library.md (drift guard, design §3.1).
+        lc_text = open(os.path.join(scripts, "layout_check.mjs"),
+                       encoding="utf-8").read()
+        lib_text = open(os.path.join(skill, "sections", "sections-library.md"),
+                        encoding="utf-8").read()
+
+        def _num(pat, text):
+            m = re.search(pat, text)
+            return m.group(1) if m else None
+
+        pairs = [
+            (_num(r"WRAP_MAX\s*=\s*(\d+)", lc_text),
+             _num(r"\.wrap` max-width \| (\d+)px", lib_text)),
+            (_num(r"WRAP_GUTTER_DESKTOP\s*=\s*(\d+)", lc_text),
+             _num(r"padding-inline \| (\d+)px at >=1024px", lib_text)),
+            (_num(r"WRAP_GUTTER_PHONE\s*=\s*(\d+)", lc_text),
+             _num(r"(\d+)px below 700px", lib_text)),
+            (_num(r"EDGE_TOL\s*=\s*(\d+)", lc_text),
+             _num(r"Edge tolerance \| (\d+)px", lib_text)),
+            (_num(r"SPARSE_MIN\s*=\s*([\d.]+)", lc_text),
+             "0.5" if ">=50%" in lib_text else None),
+            (_num(r"FINDINGS_CAP\s*=\s*(\d+)", lc_text),
+             _num(r"Findings cap per width \| (\d+)", lib_text)),
+        ]
+        hero_ok = True
+        for rid, mc, ml in (("hero-split", "60", "3"),
+                            ("hero-product", "48", "2"),
+                            ("hero-statement", "40", "2")):
+            m = re.search(rf'"{rid}":\s*\{{\s*maxChars:\s*(\d+),\s*maxLines:\s*(\d+)',
+                          lc_text)
+            if not m or m.group(1) != mc or m.group(2) != ml:
+                hero_ok = False
+            if f"Hero maxChars, {rid} | {mc} chars" not in lib_text:
+                hero_ok = False
+            if f"Hero max lines, {rid} | {ml} lines" not in lib_text:
+                hero_ok = False
+        check("4l enforced numbers in layout_check.mjs match sections-library.md",
+              hero_ok and all(a is not None and a == b for a, b in pairs),
+              f"pairs={pairs} hero_ok={hero_ok}")
+        # 19. A nav-overflow waiver on one target passes only that
+        # target (repo-only variant; SKIP when absent).
+        if not os.path.isdir(brk):
+            skip("4l waiver nav-overflow passes one target only",
+                 "no repo examples/ in this layout")
+        else:
+            p19 = os.path.join(td, "p19")
+            os.makedirs(os.path.join(p19, ".slopbane"), exist_ok=True)
+            shutil.copy(os.path.join(brk, "nav-overflow.html"),
+                        os.path.join(p19, "index.html"))
+            shutil.copy(os.path.join(brk, "nav-overflow.html"),
+                        os.path.join(p19, "other.html"))
+            shutil.copy(os.path.join(brk, "starter.css"),
+                        os.path.join(p19, "starter.css"))
+            with open(os.path.join(p19, "DESIGN.md"), "w") as fh:
+                # Plan must list the fixture's real sections in order:
+                # a shorter plan trips plan-mismatch and the layout
+                # step fails for a reason the waiver cannot clear.
+                fh.write("# P\n\n## Starter\nStarter: slopbane-starter v1\n"
+                         "Section plan:\n- hero-split: test\n"
+                         "- proof-strip: test\n- features-2x2: test\n"
+                         "- features-steps: test\n- close-statement: test\n"
+                         "- footer-links: test\n")
+            with open(os.path.join(p19, ".slopbane", "waivers.json"), "w") as fh:
+                json.dump([{"finding": "nav-overflow", "target": "index.html",
+                            "step": "2d",
+                            "reason": "nav overflow accepted on index.html"}], fh)
+            reg = os.path.join(td, "skel-p19.json")
+            env = dict(clean_env)
+            env["SLOPBANE_SKELETON_REGISTRY"] = reg
+            r1 = run_catch(sg + [p19], env=env)
+            r2 = run_catch(sg + [p19, "--html", os.path.join(p19, "other.html")],
+                           env=env)
+            check("4l waiver nav-overflow passes one target only",
+                  r1 is not None and "PASS  layout check" in r1.stdout
+                  and "waived" in r1.stdout
+                  and r2 is not None and "FAIL  layout check" in r2.stdout
+                  and "nav-overflow" in r2.stdout,
+                  f"r1={(r1.stdout or '')[-120:] if r1 else 'timeout'} "
+                  f"r2={(r2.stdout or '')[-120:] if r2 else 'timeout'}")
+        # 20. The fast gate never runs the layout check: its log must
+        # not mention 2d (or layout) at all.
+        p20 = os.path.join(td, "p20")
+        os.makedirs(p20, exist_ok=True)
+        starter_files(p20)
+        with open(os.path.join(p20, "DESIGN.md"), "w") as fh:
+            fh.write("# P\n\n## Starter\nStarter: slopbane-starter v1\n"
+                     "Section plan:\n- hero-split: test\n")
+        r = run_catch(sg + ["--fast", p20], env=clean_env)
+        check("4l fast gate log never mentions 2d / layout",
+              r is not None and "2d" not in r.stdout
+              and "layout" not in r.stdout.lower(),
+              (r.stdout or "")[:200] if r else "timeout")
+        # 21. design_gate --strict FAILs on a declared Starter:
+        # without a section plan, and PASSes with one.
+        # Assert the starter-plan line itself, not the overall rc:
+        # the minimal DESIGN.md here fails other strict checks by design.
+        p21a = os.path.join(td, "p21a")
+        os.makedirs(p21a, exist_ok=True)
+        starter_files(p21a)
+        with open(os.path.join(p21a, "DESIGN.md"), "w") as fh:
+            fh.write("# P\n\n## Starter\nStarter: slopbane-starter v1\n"
+                     "Section plan:\n- TODO: fill the plan\n")
+        p21b = os.path.join(td, "p21b")
+        os.makedirs(p21b, exist_ok=True)
+        starter_files(p21b)
+        with open(os.path.join(p21b, "DESIGN.md"), "w") as fh:
+            fh.write("# P\n\n## Starter\nStarter: slopbane-starter v1\n"
+                     "Section plan:\n- hero-split: test\n")
+        ra = run([py, os.path.join(scripts, "design_gate.py"), "--strict", p21a])
+        rb = run([py, os.path.join(scripts, "design_gate.py"), "--strict", p21b])
+        check("4l design_gate --strict FAILs Starter: without a plan, PASSes with one",
+              ra is not None and rb is not None
+              and "FAIL  Starter section plan" in (ra.stdout or "")
+              and "PASS  Starter section plan" in (rb.stdout or ""),
+              f"no-plan rc={ra.returncode if ra else '?'} "
+              f"plan rc={rb.returncode if rb else '?'}")
 
     # 5. mode.py lifecycle
     with tempfile.TemporaryDirectory() as td:

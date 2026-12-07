@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plotline Gardens</title>
+<meta property="og:image" content="og.png">
+<style>
+:root {
+  --ground: #fdfdfc;
+  --ink: #1c1a17;
+  --accent: #365314;
+  --hairline: #e5e2dc;
+  --muted: #6f6a61;
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --size-sm: 0.875rem;
+  --size-base: 1rem;
+  --size-lg: 1.25rem;
+  --size-h1: clamp(1.375rem, 5vw, 2.25rem);
+  --size-h2: clamp(1.375rem, 3vw, 2rem);
+  --size-stat: clamp(2rem, 4vw, 3rem);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font-body); font-size: var(--size-base); line-height: 1.6; }
+svg { max-width: 100%; display: block; }
+a { color: var(--ink); }
+a:hover { text-decoration: underline; }
+h1 { font-family: var(--font-display); font-size: var(--size-h1); line-height: 1.05; margin: 0 0 16px; }
+h2 { font-family: var(--font-display); font-size: var(--size-h2); line-height: 1.15; margin: 0 0 16px; }
+h3 { font-family: var(--font-display); font-size: var(--size-lg); line-height: 1.3; margin: 0 0 8px; }
+p { margin: 0 0 16px; }
+small { font-size: var(--size-sm); color: var(--muted); }
+.wrap { max-width: 1120px; margin-inline: auto; padding-inline: 64px; }
+main > section { padding-block: 64px; }
+footer.closing { border-top: 1px solid var(--hairline); display: flex; flex-direction: column; }
+footer.closing .close { flex: 1; display: flex; align-items: center; }
+footer.closing .foot-links { padding-block: 32px; }
+@media (min-width: 1024px) {
+  main > section { min-height: calc(100svh - 64px); }
+  footer.closing { min-height: calc(100svh - 64px); }
+}
+@media (max-width: 1023px) { .wrap { padding-inline: 32px; } }
+@media (max-width: 699px) { .wrap { padding-inline: 24px; } }
+.site-nav { position: sticky; top: 0; z-index: 10; height: 64px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+.site-nav .wrap { display: flex; align-items: center; gap: 32px; height: 100%; }
+.brand { font-family: var(--font-display); font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.nav-toggle-input { position: absolute; opacity: 0; pointer-events: none; }
+.nav-links { display: flex; gap: 24px; margin-left: auto; align-items: center; }
+.nav-links a { text-decoration: none; }
+.nav-links a:hover { text-decoration: underline; }
+.menu-toggle { display: none; }
+.btn { display: inline-block; padding: 12px 20px; border-radius: 4px; border: 1px solid var(--ink); background: var(--ink); color: var(--ground); font-family: var(--font-body); font-size: var(--size-base); text-decoration: none; cursor: pointer; transition: opacity 0.15s ease; }
+.btn:hover { opacity: 0.85; text-decoration: none; }
+.nav-links .btn:hover { text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 699px) {
+  .site-nav { height: 56px; }
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; align-items: center; margin-left: auto; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 4px; background: transparent; color: var(--ink); font-family: var(--font-body); font-size: var(--size-base); cursor: pointer; }
+  .nav-toggle-input:checked ~ .nav-links { display: flex; position: absolute; top: 56px; left: 0; right: 0; flex-direction: column; align-items: flex-start; gap: 16px; margin-left: 0; padding: 16px 24px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+}
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 32px 0; list-style: none; padding: 0; }
+.tier { border: 1px solid var(--hairline); border-radius: 4px; padding: 24px; display: flex; flex-direction: column; }
+.tier-hot { border-color: var(--ink); }
+.tier-flag { font-size: var(--size-sm); color: var(--accent); margin: 0 0 8px; }
+.tier-price { font-family: var(--font-display); font-size: var(--size-stat); line-height: 1.1; margin: 0; }
+.tier-period { font-size: var(--size-sm); color: var(--muted); margin: 0 0 16px; }
+.tier-points { list-style: none; margin: 0 0 24px; padding: 0; }
+.tier-points li { margin: 0 0 8px; }
+.tier .btn { margin-top: auto; align-self: flex-start; }
+@media (max-width: 699px) {
+  .tiers { grid-template-columns: 1fr; }
+  .tier-hot { order: -1; }
+}
+.close .wrap { padding-block: 48px; }
+.close-line { margin: 0 0 24px; }
+.foot-links .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; }
+.foot-col li { margin: 0 0 8px; }
+.foot-col a { text-decoration: none; }
+.foot-col a:hover { text-decoration: underline; }
+.credit { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 699px) { .foot-links .wrap { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="site-nav">
+  <div class="wrap">
+    <a class="brand" href="#plans">Plotline</a>
+    <input class="nav-toggle-input" type="checkbox" id="nav-toggle">
+    <label class="menu-toggle" for="nav-toggle">Menu</label>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#plans">Plans</a>
+      <a href="#close">Gardens</a>
+      <a href="#close">Support</a>
+      <a class="btn" href="mailto:hello@plotline.co">Plan your spring beds</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section data-section="price-tiers" id="plans">
+    <div class="wrap">
+      <h2>Three plans for three sizes of garden</h2>
+      <ul class="tiers">
+        <li class="tier" id="sprout">
+          <h3>Sprout</h3>
+          <p class="tier-price">&pound;6</p>
+          <p class="tier-period">per month</p>
+          <ul class="tier-points">
+            <li>One garden bed</li>
+            <li>Monthly planting calendar</li>
+            <li>Email reminders</li>
+          </ul>
+          <a class="btn" href="mailto:hello@plotline.co">Choose Sprout</a>
+        </li>
+        <li class="tier tier-hot" id="grove">
+          <p class="tier-flag">Most planted</p>
+          <h3>Grove</h3>
+          <p class="tier-price">&pound;11</p>
+          <p class="tier-period">per month</p>
+          <ul class="tier-points">
+            <li>Five garden beds</li>
+            <li>Succession planting plans</li>
+            <li>Pest alerts by email</li>
+          </ul>
+          <a class="btn" href="mailto:hello@plotline.co">Choose Grove</a>
+        </li>
+        <li class="tier" id="orchard">
+          <h3>Orchard</h3>
+          <p class="tier-price">&pound;19</p>
+          <p class="tier-period">per month</p>
+          <ul class="tier-points">
+            <li>Unlimited beds</li>
+            <li>Orchard and greenhouse plans</li>
+            <li>Monthly gardener call</li>
+          </ul>
+          <a class="btn" href="mailto:hello@plotline.co">Choose Orchard</a>
+        </li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer class="closing">
+  <div class="close" data-section="close-statement" id="close">
+    <div class="wrap">
+      <h2 class="close-line">Spring beds wait for no one.</h2>
+      <a class="btn" href="mailto:hello@plotline.co">Plan your spring beds</a>
+    </div>
+  </div>
+  <nav class="foot-links" data-section="footer-links" aria-label="Footer">
+    <div class="wrap">
+      <section class="foot-col">
+        <h3>Plans</h3>
+        <ul>
+          <li><a href="#sprout">Sprout</a></li>
+          <li><a href="#grove">Grove</a></li>
+          <li><a href="#orchard">Orchard</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>Company</h3>
+        <ul>
+          <li><a href="#close">Gardeners</a></li>
+          <li><a href="#close">Journal</a></li>
+          <li><a href="mailto:hello@plotline.co">Contact</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>Help</h3>
+        <ul>
+          <li><a href="#plans">Bed sizes</a></li>
+          <li><a href="#close">Cancellations</a></li>
+          <li><a href="#close">Support</a></li>
+        </ul>
+      </section>
+      <p class="credit"><small>Plotline Gardens, 2026. All rights reserved.</small></p>
+    </div>
+  </nav>
+</footer>
+</body>
+</html>
