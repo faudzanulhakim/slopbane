@@ -32,6 +32,40 @@ finished.
 - **Selection color, scrollbar, print styles**: the details only a
   person who finished the job writes.
 
+## 2026 techniques (v1.6.0)
+
+The six direction systems in `references/modern-2026.md` are the
+2026 layer on top of the platform baseline above. Each technique
+belongs to one system; use it only inside that system, never as a
+sprinkle across systems:
+
+- **Barely-there hairlines**: borders thinned to low-opacity
+  hairlines, structure from whitespace and typographic weight.
+  One typeface, weight contrast doing the hierarchy work.
+- **Tactile texture from the product world**: a real material —
+  paper stock, grain, blueprint lines, bench marks — as the
+  ground, drawn from the subject world. A grain overlay is a
+  filter, not a material.
+- **Kinetic type for the hero only**: the headline is the visual,
+  one variable display face at hero scale, one choreographed
+  entrance, then stillness. Never animate every word on the page.
+- **Single-hue OKLCH ramps**: the entire palette from one
+  committed hue — tints, shades, desaturated variants. Hue
+  discipline is the identity; a second hue is a direction
+  failure.
+- **Dark-first with a reason**: the ground is designed dark
+  first, depth from layering (surface steps, hairlines, one
+  offset shadow family), one owned accent. Dark without a
+  use-scene reason is the centroid.
+- **Controlled maximalism with unequal importance**: layered,
+  overlapping compositions, rich detail held by one strict
+  hierarchy — one dominant element per view, dense regions
+  against calm ones. Maximalism without a hierarchy is noise.
+
+The direction round names one 2026 system in DESIGN.md, or
+records a one-line reason for not using one (see
+`references/modern-2026.md` and `references/direction.md`).
+
 ## The hand-coded checklist
 
 Run at visual verify beside the taste, freshness and character

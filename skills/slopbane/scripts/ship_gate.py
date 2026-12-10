@@ -1215,7 +1215,11 @@ def main():
             text = open(design, encoding="utf-8", errors="replace").read()
             moves = [m for m in ("The Breakout", "Hard Offset", "Sticker Tag",
                                  "Ledger Line", "Marquee Band", "Vending Shelf",
-                                 "Numbered Steps") if m.lower() in text.lower()]
+                                 "Numbered Steps", "Type-as-Hero",
+                                 "Single-Hue Field", "Tactile Surface",
+                                 "Kinetic Headline", "Barely-There Hairline",
+                                 "Dark-First Depth")
+                     if m.lower() in text.lower()]
             record["signature_moves"] = moves
             m = re.search(r"direction decision:\s*(.+)", text, re.I)
             if m:

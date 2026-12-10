@@ -9,6 +9,19 @@ positive checklist. The detector carries the negative half
 `identical-cards`, `fade-up-everywhere`); this file carries what to do
 instead.
 
+## The 2026 systems (v1.6.0)
+
+The six fresh direction systems live in
+`references/modern-2026.md` — Barely-There UI, Tactile Realism,
+Kinetic Type Hero, Single-Hue Commit, Dark-First Controlled
+Maximalism, Anti-Grid Editorial. The direction round must name one
+of them in DESIGN.md next to the Design Read, or record a one-line
+reason for not using one. A build with no named 2026 system and no
+reason has not made a direction decision. The system is a
+commitment for the whole build: its palette strategy, type, layout
+and motion are followed as written, and its paired signature move
+is executed fully with real content.
+
 ## The pasaran (stock template) tells, and their replacements
 
 - Centered hero stack (badge pill, centered headline, sub, two CTAs):
@@ -96,5 +109,9 @@ desktop and mobile widths):
 - skeleton_gate --band against the lead reference: containment at or
   above the floor (grammar followed), Dice below the clone threshold.
 - design_gate: at least one signature decision moves the layout.
+- direction: one 2026 system from `references/modern-2026.md` is
+  named in DESIGN.md, or a one-line reason for not using one is
+  recorded. No named system and no reason fails the direction
+  round, however clean the detector score.
 - Cold finish review with screenshots: "would an audience guess an AI
   made this?" - the answer must be no, with the reason named.

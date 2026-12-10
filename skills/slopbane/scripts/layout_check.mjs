@@ -69,6 +69,7 @@ const HERO_LIMITS = {
   "hero-split": { maxChars: 60, maxLines: 3 },
   "hero-product": { maxChars: 48, maxLines: 2 },
   "hero-statement": { maxChars: 40, maxLines: 2 },
+  "hero-kinetic": { maxChars: 48, maxLines: 2 },
 };
 const CARD_RECIPES = new Set(["features-2x2", "features-bento"]);
 const NAV_RECIPES = new Set(["nav-fixed", "nav-split"]);

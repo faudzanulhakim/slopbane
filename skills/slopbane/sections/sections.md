@@ -1,6 +1,6 @@
 # Sections library — how to use it
 
-A starter frame plus a library of fifteen section recipes. The library is
+A starter frame plus a library of twenty section recipes. The library is
 a complement to real references, never a replacement: every project still
 starts from reference research (DESIGN.md, `design_gate --strict`), and
 the recipe is chosen from the Job + direction, not dealt and not picked
@@ -50,12 +50,13 @@ focus / reduced-motion states. It has no look of its own: the seed and
 the signature move must break the frame, or the build fails the
 signature-layout and skeleton-band gates.
 
-## The three page plans
+## The five page plans
 
-`sections-library.md` ends with three complete page plans: (a) product
+`sections-library.md` ends with five complete page plans: (a) product
 landing, (b) commerce store in the Bag Vault pattern (one product per
 screen, dossier not grid), (c) company / operations in the mining-site
-pattern. A plan is a starting order, not a template: swap a recipe when
+pattern, (d) Fresh 2026 landing (Kinetic Type Hero), (e) asymmetric
+commerce (Single-Hue Commit). A plan is a starting order, not a template: swap a recipe when
 the Job says so, and record the reason in DESIGN.md.
 
 ## What the library does not do

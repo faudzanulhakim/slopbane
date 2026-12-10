@@ -47,6 +47,27 @@ Profile the project before the round with `scripts/project_profile.py` (surface 
 
 Section recipes are chosen, never dealt: on a starter project, read the Job + direction (the dials, the seed world, the signature move) and pick the recipe that serves that section's job, recording a one-line reason per section in the DESIGN.md `## Starter` plan. The taste-skill deal mechanism (an unseeded random draw, "deal, never choose") is rejected here on purpose: without a seed the choice cannot be reproduced, and without a measurement the variation cannot be proved. If two recipes fit one slot, the reason line decides — and the layout check + design_gate enforce the plan that was written.
 
+Name one 2026 system at DIRECTION: the round names one system
+from `references/modern-2026.md` in DESIGN.md next to the Design
+Read, or records a one-line reason for not using one. A build
+with no named system and no reason has not made a direction
+decision.
+
+## Skeleton variety (v1.6.0)
+
+No two consecutive builds in the same project family may share
+the same page plan + hero recipe + signature move combination.
+The DESIGN.md Starter plan must record the previous build's
+skeleton and the new build's deliberate difference in one line,
+for example: `Skeleton: prev (a) + hero-split + Hard Offset ->
+new (d) + hero-kinetic + Kinetic Headline — hero recipe and move
+changed, plan changed.` Design_gate and the layout check enforce
+the plan as written: they check the recorded difference exists and
+the built sections match the plan — they never auto-approve a
+repeat. A new build that repeats the previous combination fails
+the plan, however clean its detector score; fix the plan, not the
+pixels.
+
 ## Presenting design choices at project start
 
 When a project starts, the user picks the design direction from presented options, not from a single take-it-or-leave-it proposal. Present 2-3 directions (the assigned world plus challengers that survive the category grammar), each as a compact card:

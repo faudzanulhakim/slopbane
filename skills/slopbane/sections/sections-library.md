@@ -1,4 +1,4 @@
-# Sections library — 15 recipes + 3 page plans
+# Sections library — 20 recipes + 5 page plans
 
 Recipes are prose the builder reads, not code that executes. What makes
 them enforceable in Slopbane is three things: (a) the numbers enforced
@@ -28,6 +28,8 @@ probe reads.
 | Hero max lines, hero-product | 2 lines (measured 2026-12-07) | hero-lines |
 | Hero maxChars, hero-statement | 40 chars (measured 2026-12-07) | hero-maxchars |
 | Hero max lines, hero-statement | 2 lines (measured 2026-12-07) | hero-lines |
+| Hero maxChars, hero-kinetic | 48 chars (v1.6.0) | hero-maxchars |
+| Hero max lines, hero-kinetic | 2 lines (v1.6.0) | hero-lines |
 | Card layout per page | max 2x | section-repeat |
 | Findings cap per width | 8 (FAIL first) | layout check output |
 
@@ -346,6 +348,157 @@ two children: close + links); a newsletter form hiding in the footer.
 Gate hooks: `section-untagged` (the footer children carry
 `data-section`); layout check footer-children count.
 
+## 16. hero-kinetic — Tipografi kinetik sebagai visual hero
+
+Job: make the headline the visual — for a Persuade surface with one
+sentence worth shouting, where the words are the product (the
+Kinetic Type Hero system in `references/modern-2026.md`).
+Surfaces: landing | company.
+At 1440: one oversized display line (or two at most), left on the
+grid or deliberately breaking it, one variable display face, the
+action below; hero is exactly one screen; no hero image, no badge
+pill above the headline.
+At 390: headline at most 2 lines; action above the fold.
+Copy: h1 <=48 chars; no lead paragraph in the hero — the headline
+is the lead; one action. The headline must be the product's real
+claim, in the product's own words.
+Visual: type only — weight and width as the design axes, the
+headline tightening as it grows. No image behind the type, no
+second display face.
+Motion: MOTION 3 — one choreographed entrance for the headline
+(words settle, a line draws), then stillness. Reduced-motion gets
+the final state, designed, not broken.
+Mistakes: animating every word on the page; a looping headline
+that never settles; a generic claim at poster scale; h1 past
+maxChars.
+Gate hooks: `hero-fold`; `hero-maxchars` (48); `hero-lines` (2);
+`screen-short` / `screen-height`; detector `centered-hero` (the
+kinetic hero is left-aligned or grid-breaking, never a centered
+stack).
+
+## 17. features-asymmetric — Tile tak sama besar, pentingnya yang menentukan ukuran
+
+Job: lay out capabilities as mixed-size tiles where importance sets
+size — for a product whose features are not equals, and whose page
+must not read as an equal grid.
+Surfaces: landing | company.
+At 1440: asymmetric tiles inside `.wrap`, at least three distinct
+tile sizes on the page, no two adjacent tiles the same size; the
+lead capability gets the biggest tile; one screen.
+At 390: tiles stack in one column, biggest tile first, same order
+as desktop.
+Copy: h2 <=12 words; each tile title <=4 words, body <=15 words;
+no action inside the tiles (one action per section — at most one
+below the grid).
+Visual: one mark per tile at most (SVG or glyph, never a photo);
+flat, one hairline each, no shadow stack; tile size is the
+hierarchy, not colour.
+Motion: MOTION 2 — tiles enter as one set, once; no loop.
+Mistakes: tiles all the same size (that is features-2x2, not this
+recipe); two adjacent tiles the same size; importance decided by
+colour instead of size; the grid used a third time on the same page
+(card layout max 2x).
+Gate hooks: `section-repeat` (card layout max 2x); `screen-short` /
+`screen-height`; copy-lint h2 <=12 words.
+
+## 18. features-bento-unequal — Bento tak sama besar, lebih dari satu besar + tiga kecil
+
+Job: give capabilities unequal cells with more than one size story
+— for a product with a lead, a second, and followers, where the
+fixed 1-large + 3-small bento (recipe 9) would flatten the
+hierarchy.
+Surfaces: landing | company.
+At 1440: bento grid inside `.wrap` with at least three distinct
+cell sizes — the cell-size rule: one XL cell (2x2 of the grid), one
+wide cell (2x1), and two small cells (1x1); the XL cell is at least
+2x the area of a small cell, and no two cells share a size except
+the two smalls. This is what makes it unequal: recipe 9 has exactly
+two sizes (one large, three identical smalls); this recipe has
+three or more. One screen.
+At 390: cells stack in one column, XL cell first, then the wide
+cell, then the smalls.
+Copy: h2 <=12 words; XL cell body <=25 words, wide cell <=20 words,
+small cells <=15 words; one action at most, below the grid.
+Visual: the XL cell may hold one image; the wide cell may hold one
+diagram; small cells hold a mark each; flat, one hairline per cell.
+Motion: MOTION 2 — cells enter as one set, once.
+Mistakes: only two distinct cell sizes (that is recipe 9, use it
+instead); two XL cells; the wide cell holding copy that belongs in
+the hero; the grid used a third time on the same page.
+Gate hooks: `section-repeat` (card layout max 2x); `screen-short` /
+`screen-height`.
+
+## 19. proof-live — Band data hidup dari sumber nyata
+
+Job: show numbers that are alive because their source is alive —
+for a page whose claim is a live state (orders, status, capacity,
+schedule), not a static boast.
+Surfaces: landing | commerce | company.
+At 1440: one band inside `.wrap`, 3-4 live figures, each a number
++ a label + its named source (the feed, the log, the schedule it
+comes from); one screen; the figures update in place when the
+source updates.
+At 390: figures stack in one column, each number on its own line,
+source label attached to its figure, never orphaned.
+Copy: numbers must be real and sourced (`data_realism`); labels
+<=5 words; every figure names its source in the band — a live
+number without a named source fails `data_realism`.
+Visual: no image; the figures are the visual. A tick or a state
+change may mark an update; the update itself is the motion.
+Motion: MOTION 2 — values change in place when the source changes.
+No count-up dressing: a number animating up from zero is a costume
+for an unsourced number, and detector `count-up-stat` fires on it.
+Live means the source changed, not that the digits danced.
+Mistakes: invented numbers; numbers without a named source; a
+count-up animation; five or more figures (a table, not a band);
+a "live" band whose values never change.
+Gate hooks: `screen-short` / `screen-height`; detector
+`data_realism`, `count-up-stat`.
+
+## 20. close-marquee — Band marquee penutup dengan konten nyata
+
+Job: close the page with a moving band of real content — for a
+page whose last word is a live fact (orders, prices, schedule,
+names), not a repeated slogan (the Marquee Band move).
+Surfaces: landing | commerce | company.
+At 1440: one full-bleed marquee band in the ink colour, slow text
+ticker of real content, inside `footer.closing` as its first child
+— it replaces `close-statement`, never sits beside it: the footer
+still has exactly two children (close + links). One screen with
+the footer as a whole.
+At 390: the band keeps its single line, text sized to fit the
+width; the ticker never overflows horizontally.
+Copy: ticker items are real content with a source (live orders,
+schedule, prices), each item short; masked where privacy needs it;
+no invented claims.
+Visual: the band is the visual — ink ground, one text colour, no
+image.
+Motion: MOTION 2 — the ticker moves slowly, pauses on hover, and
+honours reduced-motion (the still band, designed, not broken).
+Mistakes: a third child in `footer.closing`; decorative ticker
+text with no source; a ticker that never pauses; reduced-motion
+ignored.
+Gate hooks: `section-untagged` (the footer children carry
+`data-section`); layout check footer-children count; detector
+`data_realism`.
+
+---
+
+## Skeleton variety (v1.6.0)
+
+No two consecutive builds in the same project family may share
+the same page plan + hero recipe + signature move combination.
+The DESIGN.md Starter plan must record the previous build's
+skeleton and the new build's deliberate difference in one line,
+for example: `Skeleton: prev (a) + hero-split + Hard Offset ->
+new (d) + hero-kinetic + Kinetic Headline — hero recipe and move
+changed, plan changed.` Design_gate and the layout check enforce
+the plan as written: they check the recorded difference exists and
+the built sections match the plan — they never auto-approve a
+repeat. A new build that repeats the previous combination fails
+the plan, however clean its detector score; fix the plan, not the
+pixels.
+
 ---
 
 ## Page plans
@@ -379,3 +532,36 @@ Copy notes: the statement is one display line; the proof strip gives
 the operations numbers; the bento leads with the one big capability;
 the dossier is one operation (one pit, one plant, one site) shown
 whole with its facts.
+
+### (d) Fresh 2026 landing (Kinetic Type Hero)
+
+nav-fixed, hero-kinetic, proof-live, features-asymmetric,
+features-bento-unequal, close-marquee, footer-links.
+
+2026 system: Kinetic Type Hero (`references/modern-2026.md` §3).
+New recipes used: hero-kinetic, features-asymmetric,
+features-bento-unequal, proof-live, close-marquee.
+
+Copy notes: the kinetic headline is the visual — one real claim at
+poster scale, no hero image. The live band proves the claim with
+sourced figures. The asymmetric tiles and the unequal bento carry
+the capabilities at sizes their importance earns. The marquee
+closes with real content, not a slogan. Skeleton-variety note: this
+plan exists so a build never repeats plan (a) with the same hero
+and move — record the difference in the DESIGN.md Starter plan.
+
+### (e) Asymmetric commerce (Single-Hue Commit)
+
+nav-split, hero-product, features-bento-unequal, product-dossier,
+proof-live, close-marquee, footer-links.
+
+2026 system: Single-Hue Commit (`references/modern-2026.md` §4).
+New recipes used: features-bento-unequal, proof-live,
+close-marquee.
+
+Copy notes: the product is shown whole in the hero; the unequal
+bento sorts the capabilities by importance in one committed hue;
+one dossier per product, never a grid; the live band carries
+sourced stock or order figures; the marquee closes with real
+content. One hue does every job — a second hue is a direction
+failure, not a flourish.

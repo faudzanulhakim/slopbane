@@ -117,7 +117,7 @@ def traits_depth_ok(text):
     return len(lines) >= 3
 
 
-# The 15 recipes in skills/slopbane/sections/sections-library.md.
+# The 20 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
 # the library (a selftest probe checks the plan fixtures against it).
 KNOWN_RECIPES = {
@@ -125,6 +125,8 @@ KNOWN_RECIPES = {
     "hero-statement", "proof-strip", "proof-quote", "features-2x2",
     "features-bento", "features-steps", "features-tabs",
     "product-dossier", "price-tiers", "close-statement", "footer-links",
+    "hero-kinetic", "features-asymmetric", "features-bento-unequal",
+    "proof-live", "close-marquee",
 }
 
 
