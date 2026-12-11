@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# slopbane-disable long-file: single-file gate orchestrator by design; the 7 steps share one CLI and one ship record.
 """Ship gate: the single hard exit. A build is not done until this passes.
 
 Field lesson (2026-12-01): builds by agents on other machines read as
@@ -48,6 +49,11 @@ makes the whole chain mandatory and binary:
   5c. rendered liveness, motion, visual fingerprint, layout grammar
   6. tidiness_check         (rendered neatness: aligned edges, 4px
                              gaps, no overflow, even rows)
+  7. stiffness_check        (anti-stack audit, v1.7.0: equal-cells,
+                             header-formula, uniform-weight, no-breakout,
+                             thread-segmented; FAIL at 3+ findings -
+                             a build can pass every earlier step and
+                             still read as a linear stack)
 
 The render toolchain is part of the gate, not an optional extra:
 a headless browser (Playwright Chromium, chrome-headless-shell, or
@@ -611,6 +617,7 @@ def main():
     # them in fast mode too, where they stay empty.
     layout_info = {}
     starter_info = {}
+    stiffness_findings = []
     if not args.fast:
         if render_waived:
             skip(f"layout check (render waived: {args.render_waiver.strip()})")
@@ -1144,6 +1151,30 @@ def main():
         else:
             step("tidiness_check (rendered neatness)", False, NODE_INSTALL)
 
+        # 7. stiffness audit (anti-stack composition, v1.7.0). The gate
+        # measures stiffness, not just slop: a build can pass every
+        # earlier step and still read as a linear stack of full-width
+        # sections in stock order. Source-only, so a render waiver
+        # does not skip it; full gate only. FAIL at 3+ findings -
+        # fix the composition, not the pixels.
+        r = run([py, os.path.join(HERE, "stiffness_check.py"), html, "--json"])
+        try:
+            sdata = json.loads(r.stdout)
+            stiffness_findings = [f.get("id", "?") for f in sdata.get("findings", [])]
+        except Exception:
+            stiffness_findings = None
+        if stiffness_findings is None:
+            step("stiffness_check (anti-stack audit)", False,
+                 "stiffness_check output unreadable")
+        elif r.returncode == 1:
+            step("stiffness_check (anti-stack audit)", False,
+                 "stiffness_check infra error")
+        else:
+            step("stiffness_check (anti-stack audit)", r.returncode == 0,
+                 "no stiffness findings" if not stiffness_findings
+                 else f"{len(stiffness_findings)} stiffness findings: "
+                      f"{', '.join(stiffness_findings)} (FAIL at 3+)")
+
     # Generic step waivers (full gate only): a waiver naming a step
     # slug waives that whole step on this build. Detector, render
     # and dial steps are excluded here - their waivers are per
@@ -1218,7 +1249,8 @@ def main():
                                  "Numbered Steps", "Type-as-Hero",
                                  "Single-Hue Field", "Tactile Surface",
                                  "Kinetic Headline", "Barely-There Hairline",
-                                 "Dark-First Depth")
+                                 "Dark-First Depth", "Dominant Object",
+                                 "The Overlap", "Scroll Choreography")
                      if m.lower() in text.lower()]
             record["signature_moves"] = moves
             m = re.search(r"direction decision:\s*(.+)", text, re.I)
@@ -1239,6 +1271,8 @@ def main():
             record["levers"] = {k: (v or {}).get("status") for k, v in dial_levers.items()}
         if layout_info:
             record["layout"] = layout_info
+        if stiffness_findings:
+            record["stiffness"] = stiffness_findings
         if starter_info:
             record["starter"] = starter_info
         if counterweight_leg:

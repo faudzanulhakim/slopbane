@@ -90,3 +90,10 @@ Section plan:
 - footer-links: links and credit
 
 Dial: ENERGY 1 / RHYTHM 1 / MOTION 1
+
+## Anti-stack composition
+
+Composition arc: see the Marlowe tote whole -> read one lot per screen -> hear one buyer voice -> book the appointment.
+Dominant object: the Marlowe tote, shown large (600px, over 60% of the content width) on the dark ink panel, paper and brass on dark.
+Wow moment: none - static fixture, no script; the peak is the tote shown whole under its name with no lead paragraph.
+Thread: none - the brass kicker rail and the dark panel are two separate elements, not one continuous thread; the dominant object carries the page.

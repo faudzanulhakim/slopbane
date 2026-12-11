@@ -20,6 +20,11 @@ the gate when the record is missing its load-bearing sections:
     every build the agent directed alone was rejected by eye; every
     accepted build had the direction chosen by the user. An unrecorded
     direction is an agent guess, and the gate refuses it.
+  - Anti-stack composition record (v1.7.0): the four lines from
+    references/anti-stack.md - Composition arc, Dominant object, Wow
+    moment, Thread - or one line recording that the composition does
+    not apply (Operate/Read surfaces: the five-second rule and the
+    category grammar lead there).
   - reference screenshots present in .slopbane/refs/ (warn if absent)
 
 Usage: design_gate.py <project> [--strict]
@@ -117,7 +122,23 @@ def traits_depth_ok(text):
     return len(lines) >= 3
 
 
-# The 20 recipes in skills/slopbane/sections/sections-library.md.
+def composition_ok(text):
+    """Anti-stack composition record (v1.7.0, references/anti-stack.md).
+
+    A Persuade build records all four lines: Composition arc,
+    Dominant object, Wow moment, Thread. An Operate/Read surface
+    records one line saying the composition does not apply instead
+    (the five-second rule and the category grammar lead there).
+    """
+    low = text.lower()
+    if re.search(r"(composition|anti-stack)\s*:\s*(not applicable|n/a|operate|read)",
+                 low):
+        return True
+    return all(k in low for k in ("composition arc:", "dominant object:",
+                                  "wow moment:", "thread:"))
+
+
+# The 23 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
 # the library (a selftest probe checks the plan fixtures against it).
 KNOWN_RECIPES = {
@@ -127,6 +148,7 @@ KNOWN_RECIPES = {
     "product-dossier", "price-tiers", "close-statement", "footer-links",
     "hero-kinetic", "features-asymmetric", "features-bento-unequal",
     "proof-live", "close-marquee",
+    "hero-object", "overlap-break", "narrative-scroll",
 }
 
 
@@ -195,6 +217,7 @@ CHECKS = [
     ("Seed layout consequence", seed_layout_ok),
     ("Reference skeletons", ref_skeletons_ok),
     ("Direction decision recorded", direction_decision_ok),
+    ("Anti-stack composition record (arc + object + moment + thread)", composition_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),
     ("Tokens include type + spacing", tokens_depth_ok),
     ("Signature decisions are concrete (no vague-only bullets)", signature_concrete_ok),

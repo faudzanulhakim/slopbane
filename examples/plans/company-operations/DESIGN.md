@@ -91,3 +91,10 @@ Section plan:
 - footer-links: links and credit
 
 Dial: ENERGY 1 / RHYTHM 1 / MOTION 1
+
+## Anti-stack composition
+
+Composition arc: read the one-sentence claim -> trust the four operations numbers -> walk the process bento -> see one pit whole -> contact the team.
+Dominant object: Pit 3, North Ridge - one pit shown whole as a schematic dossier, never a grid of pits.
+Wow moment: none - static fixture, no script; the peak is the statement framed by the ochre rail, ink strip and ore seam.
+Thread: none - the ochre rail, ink strip and seam are three separate framing elements, not one continuous element; the statement and the pit dossier carry the page.

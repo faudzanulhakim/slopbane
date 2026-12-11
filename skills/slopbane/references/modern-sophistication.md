@@ -12,7 +12,7 @@ instead.
 ## The 2026 systems (v1.6.0)
 
 The six fresh direction systems live in
-`references/modern-2026.md` — Barely-There UI, Tactile Realism,
+`references/modern-2026.md`: Barely-There UI, Tactile Realism,
 Kinetic Type Hero, Single-Hue Commit, Dark-First Controlled
 Maximalism, Anti-Grid Editorial. The direction round must name one
 of them in DESIGN.md next to the Design Read, or record a one-line

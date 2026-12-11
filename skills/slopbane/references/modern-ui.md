@@ -42,15 +42,15 @@ sprinkle across systems:
 - **Barely-there hairlines**: borders thinned to low-opacity
   hairlines, structure from whitespace and typographic weight.
   One typeface, weight contrast doing the hierarchy work.
-- **Tactile texture from the product world**: a real material —
-  paper stock, grain, blueprint lines, bench marks — as the
+- **Tactile texture from the product world**: a real material (
+  paper stock, grain, blueprint lines, bench marks) as the
   ground, drawn from the subject world. A grain overlay is a
   filter, not a material.
 - **Kinetic type for the hero only**: the headline is the visual,
   one variable display face at hero scale, one choreographed
   entrance, then stillness. Never animate every word on the page.
 - **Single-hue OKLCH ramps**: the entire palette from one
-  committed hue — tints, shades, desaturated variants. Hue
+  committed hue, tints, shades, desaturated variants. Hue
   discipline is the identity; a second hue is a direction
   failure.
 - **Dark-first with a reason**: the ground is designed dark
@@ -59,7 +59,7 @@ sprinkle across systems:
   use-scene reason is the centroid.
 - **Controlled maximalism with unequal importance**: layered,
   overlapping compositions, rich detail held by one strict
-  hierarchy — one dominant element per view, dense regions
+  hierarchy, one dominant element per view, dense regions
   against calm ones. Maximalism without a hierarchy is noise.
 
 The direction round names one 2026 system in DESIGN.md, or

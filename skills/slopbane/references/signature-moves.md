@@ -54,7 +54,7 @@ inside the current step only. Kills the generic three-icon row.
 
 The headline is the visual: one oversized display line at hero
 scale, set once, with no hero image competing against it. Execute
-it fully — a variable display face, weight and width as the design
+it fully, a variable display face, weight and width as the design
 axes, the headline tightening as it grows, one choreographed
 entrance and then stillness. It must carry real content: the one
 sentence that says what the product does, in the product's own
@@ -66,18 +66,18 @@ first screen.
 
 The whole view is one committed hue: ground, surface, text,
 accent and hairline all drawn from a single OKLCH ramp. Execute it
-fully — the ramp does every job, hierarchy comes from hue steps
+fully. The ramp does every job, hierarchy comes from hue steps
 and weight, and the hue is saturated enough to own the page.
 It must carry real content: the hue sorts real categories or
 states, one block per section job, never colour for its own sake.
-Mistake to avoid: a second accent sneaking in "for contrast" —
-that is the move failing, not a flourish.
+Mistake to avoid: a second accent sneaking in "for contrast".
+That is the move failing, not a flourish.
 
 ## Tactile Surface
 
 A real material from the product world as the ground: paper stock,
-grain, blueprint lines, bench marks — texture a person could have
-touched. Execute it fully — the material frames the layout (ruled
+grain, blueprint lines, bench marks, texture a person could have
+touched. Execute it fully: the material frames the layout (ruled
 lines, tickets, cards as physical objects), one object shown whole
 per view, density varying by content weight. It must carry real
 content: the texture comes from the subject world (a print shop's
@@ -88,8 +88,8 @@ behind dense data where it hurts reading.
 ## Kinetic Headline
 
 The hero headline moves once, with meaning: words that settle, a
-line that draws, weight shifting as the line lands — then the page
-goes still. Execute it fully — one named easing, one entrance,
+line that draws, weight shifting as the line lands. Then the page
+goes still. Execute it fully: one named easing, one entrance,
 reduced-motion gets the final state designed, not broken. It must
 carry real content: the headline is the product's real claim, and
 the motion answers what changed (the line arriving), never
@@ -100,7 +100,7 @@ a looping headline that never settles.
 
 Structure from almost nothing: one typeface, borders thinned to
 low-opacity hairlines, whitespace and weight doing the work of
-chrome. Execute it fully — the weight ladder carries the hierarchy,
+chrome. Execute it fully: the weight ladder carries the hierarchy,
 tabular numerals carry the data, one oversized display line per
 view gives the quiet a voice. It must carry real content: rules
 and rows that separate real sections and real figures, never
@@ -111,13 +111,52 @@ at phone width, or grey-on-grey text that fails contrast.
 
 A dark ground designed first, with depth from layering, not glow:
 surface steps, hairlines, one offset shadow family, one owned
-accent at full saturation. Execute it fully — layered, overlapping
+accent at full saturation. Execute it fully: layered, overlapping
 compositions with unequal importance, one dominant element per
 view, dense regions against calm ones. It must carry real content:
-the layers hold real panels, real data, real states — depth that
+the layers hold real panels, real data, real states, depth that
 organises, not depth that decorates. Mistake to avoid: glow orbs
 or violet-fuchsia gradients, which put the build straight back on
 the glow centroid.
+
+## Dominant Object
+
+One physical object from the product world, shown whole at
+scale, carrying a whole view: the roast drum, the coffee bag,
+the machine, the instrument. Execute it fully: the object is
+photographed or rendered once, large enough to judge, and the
+copy defers to it instead of describing it. It must carry real
+content: the object is the product itself, with its real
+measurements, materials or state visible. Never a stock photo
+of a generic object. Mistake to avoid: a small product shot
+floating in a copy column; that is hero-split, not this move.
+Pairs with the anti-stack composition (`references/anti-stack.md`).
+
+## The Overlap
+
+Two layers deliberately share space: text over the object, a
+card crossing a section edge, a figure breaking the grid. Execute
+it fully. The overlap is the composition, not a decoration:
+one deliberate overlap per view, everything else disciplined
+so it reads as intent. It must carry real content: the overlap
+puts two real things in relation (the price over the bag, the
+claim over the drum), never a shape overlapping a shape.
+Mistake to avoid: overlaps everywhere, which reads as a pile,
+not a composition. Pairs with the anti-stack composition.
+
+## Scroll Choreography
+
+The page changes as the visitor scrolls, once per beat: the
+roast curve draws itself, the object settles into place, the
+figure updates from the live source. Execute it fully: one
+named scroll moment per beat, each answering what changed,
+reduced-motion gets the final state designed, not broken. It
+must carry real content: the motion is driven by the product's
+real state (the roast progressing, the schedule advancing),
+never a reveal animation applied to every section. Mistake to
+avoid: scroll reveals on everything. Motion on every element
+is decoration, and the page never goes still. Pairs with the
+anti-stack composition.
 
 ## Rules
 
@@ -128,7 +167,7 @@ the glow centroid.
 - Do not reuse the same move as the previous build in the same
   project family; convergence is measured.
 - The move must differ from the previous build in the same project
-  family — same rule as the skeleton-variety rule: no two
+  family, same rule as the skeleton-variety rule: no two
   consecutive builds in one family may share the same page plan +
   hero recipe + signature move combination. Record the previous
   build's move and the new build's deliberate difference in one

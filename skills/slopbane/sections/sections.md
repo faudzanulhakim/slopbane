@@ -50,13 +50,14 @@ focus / reduced-motion states. It has no look of its own: the seed and
 the signature move must break the frame, or the build fails the
 signature-layout and skeleton-band gates.
 
-## The five page plans
+## The six page plans
 
-`sections-library.md` ends with five complete page plans: (a) product
+`sections-library.md` ends with six complete page plans: (a) product
 landing, (b) commerce store in the Bag Vault pattern (one product per
 screen, dossier not grid), (c) company / operations in the mining-site
 pattern, (d) Fresh 2026 landing (Kinetic Type Hero), (e) asymmetric
-commerce (Single-Hue Commit). A plan is a starting order, not a template: swap a recipe when
+commerce (Single-Hue Commit), (f) anti-stack landing (Dominant Object
++ Scroll Choreography). A plan is a starting order, not a template: swap a recipe when
 the Job says so, and record the reason in DESIGN.md.
 
 ## What the library does not do

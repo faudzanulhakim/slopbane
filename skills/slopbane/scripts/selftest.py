@@ -702,6 +702,13 @@ Note: the reference screenshots in .slopbane/refs/ are stand-ins, renders of the
 - Taken: spec-table-as-product from the reference retailers; sticky translucent header.
 - Developed: gradient lede with overlapping white route card; elevation-chart SVG caption.
 - Refused: hero-led 3-card storefront grid; dark ground.
+
+## Anti-stack composition
+
+Composition arc: see the kit list -> check the spec table -> read the route card -> order.
+Dominant object: the route card carrying the elevation chart, overlapping the gradient lede edge.
+Wow moment: none - static fixture, no script; the peak is the gradient lede with the overlapping route card.
+Thread: none - the gradient lede and the route card are separate elements, not one continuous element; the spec table carries the page.
 """
     with tempfile.TemporaryDirectory() as td:
         def gs_run(code, proj=None):
@@ -2566,7 +2573,11 @@ print("rounds OK")
             "## Signature decisions\n- gold accent on CTAs\n- serif display type\n"
             "- dark ground\n## Seed layout consequence\n- x\n"
             "## Reference skeletons\n- lead: hero card grid\n"
-            "Direction decision: delegated\n")
+            "Direction decision: delegated\n"
+            "Composition arc: see the product -> check the orange price chip -> checkout with saldo.\n"
+            "Dominant object: the product card with the orange price chip.\n"
+            "Wow moment: none - synthetic probe fixture, no build.\n"
+            "Thread: none - no thread in this probe fixture; the product card carries the page.\n")
         open(os.path.join(dproj, "DESIGN.md"), "w").write(design)
         r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
         check("design_gate rejects color-only signatures",
@@ -2732,7 +2743,8 @@ print("rounds OK")
                     "## Signature decisions\n- one\n- two\n- asymmetric grid layout\n"
                     "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
                     "## Reference skeletons\n- refa: sidebar hero panel table\n"
-                    "Direction decision: user-picked from direction cards\n")
+                    "Direction decision: user-picked from direction cards\n"
+                    "Composition: not applicable (Operate surface - the five-second rule leads).\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
         check("design_gate passes a complete DESIGN.md", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
         sk_env = dict(os.environ, SLOPBANE_SKELETON_REGISTRY=os.path.join(td, "skel.json"))

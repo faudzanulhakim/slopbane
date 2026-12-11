@@ -60,13 +60,37 @@ the same page plan + hero recipe + signature move combination.
 The DESIGN.md Starter plan must record the previous build's
 skeleton and the new build's deliberate difference in one line,
 for example: `Skeleton: prev (a) + hero-split + Hard Offset ->
-new (d) + hero-kinetic + Kinetic Headline — hero recipe and move
+new (d) + hero-kinetic + Kinetic Headline. Hero recipe and move
 changed, plan changed.` Design_gate and the layout check enforce
 the plan as written: they check the recorded difference exists and
-the built sections match the plan — they never auto-approve a
+the built sections match the plan. They never auto-approve a
 repeat. A new build that repeats the previous combination fails
 the plan, however clean its detector score; fix the plan, not the
 pixels.
+
+## Anti-stack composition (v1.7.0)
+
+A Persuade build is a composition, not a stack. See
+`references/anti-stack.md`. DESIGN.md records four lines before
+BUILD, and the gate enforces them:
+
+- `Composition arc:` the narrative order in 3-5 beats (object →
+  evidence → act, question → proof → offer). An arc that is just
+  the stock order written out is not an arc.
+- `Dominant object:` one physical object from the product world,
+  shown whole at scale, named with its reason.
+- `Wow moment:` one real, working interaction or scroll moment
+  the visitor remembers.
+- `Thread:` the organising thread and the single element that
+  carries it, or `Thread: none` with the reason.
+
+The composition must differ from the previous build in the same
+project family, alongside the skeleton-variety rule: a new build
+that repeats the previous arc, object and moment fails the plan,
+however clean its detector score. On Operate and Read surfaces
+this section does not apply. The five-second rule and the
+category grammar lead there, and the DESIGN.md records one line
+saying so instead of the four lines above.
 
 ## Presenting design choices at project start
 

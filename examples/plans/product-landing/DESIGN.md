@@ -87,3 +87,10 @@ Section plan:
 - footer-links: links and credit
 
 Dial: ENERGY 1 / RHYTHM 1 / MOTION 1
+
+## Anti-stack composition
+
+Composition arc: see the headlamp in its beam -> trust the four proof numbers -> learn the four capabilities -> follow the trail sequence -> order.
+Dominant object: the HL-2 headlamp drawing, portrait 560x900 on the ink panel, paper and burnt-orange on dark - the beam between the orange kicker rail and the dark panel.
+Wow moment: none - this fixture is static HTML with no script; the visual peak is the first screen's beam, not a working interaction.
+Thread: none - the beam is carried by two separate elements (the 120px orange kicker rail and the ink panel), not one continuous element; the dominant object carries the page.
