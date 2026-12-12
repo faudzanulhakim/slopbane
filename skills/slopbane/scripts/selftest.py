@@ -8,6 +8,8 @@
 # slopbane-disable empty-test: probe fixtures below contain an empty test on purpose
 # slopbane-disable console-log: the WASM parity probe prints via console.log on purpose
 # slopbane-disable buzzword-comment: probe fixtures below contain a buzzword comment on purpose
+# slopbane-disable patch-script: .replace calls here are test scaffolding (temp render/motion paths and in-memory DESIGN.md mutation for gate probes), not file or CSS patching
+# slopbane-disable long-file: 3816-line test harness holding the whole probe suite, not a template monolith
 # slopbane-disable print-banner: probe fixtures below contain a print banner on purpose
 # slopbane-disable stub-implementation: probe fixtures below contain a stub on purpose
 # slopbane-disable empty-catch: probe fixtures below contain an authored empty catch on purpose
