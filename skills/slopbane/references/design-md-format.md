@@ -120,15 +120,45 @@ the gate treats the claim that way. Gaps are not confessions to
 minimize; they are the boundary of what the record can be trusted
 for, and the next build reads them first.
 
+## Provenance, identity, taste records (v1.9.0)
+
+Three body records join the format. Full doctrine lives in
+`references/anti-stiffness.md`. The shapes the gate reads:
+
+```markdown
+## Reference provenance
+
+- https://shop.example/ shipped, visual-system reference: live store, viewed 2026-12-14.
+- https://concept.example/ concept, feature ideas only: prompt tutorial concept.
+
+Product ritual: flipping the crate, pulling one sleeve out, lowering the needle.
+Dominant object: the record on the platter with the tonearm.
+Not copied from reference: the category tile row and the two-line headline.
+Taste profile: calm dark surfaces with generous radius; covers lead; one accent.
+```
+
+Every reference URL needs its class on its own provenance line.
+Required URLs come from the References section when one exists.
+Without that section, every URL outside the provenance lines needs
+a class. A concept line that claims the visual-system reference
+role fails. The identity record needs the ritual line, the dominant
+object line, and the not-copied line. The taste record is one
+`Taste profile:` line, or a `Taste experiment:` line when the
+direction leaves the profile on purpose.
+
 ## Operate and Read exemption
 
 Operate and Read surfaces may record exemption lines instead of the
 frontmatter and the Known gaps section, the same pattern as the
-composition record:
+composition record. The composition exemption also excuses the
+identity record. Provenance has no exemption: references on an
+Operate surface still carry their class.
 
 ```markdown
 Tokens: not applicable (Operate surface - category grammar leads).
 Known gaps: not applicable (Operate surface - the five-second rule leads).
+Composition: not applicable (Operate surface - the five-second rule leads).
+Taste profile: not applicable (Operate surface - category grammar leads).
 ```
 
 The exemption excuses absence. A frontmatter that is present is

@@ -620,6 +620,16 @@ def main():
                   "## Signature decisions\n\n- Specific decision one.\n\n"
                   "## Known gaps\n\n- Minimal probe record: states beyond the happy path are not covered.\n\n"
                   "## References\n\n- https://example.com/\n")
+    # Anti-stiffness record (v1.9.0) shared by the design_gate probe
+    # fixtures: provenance classes, taste profile, identity lines.
+    ANTI_STIFFNESS_RECORD = (
+        "## Reference provenance\n"
+        "- https://a.example concept, feature ideas only: synthetic probe URL, no live reference viewed.\n"
+        "- https://b.example concept, feature ideas only: synthetic probe URL.\n"
+        "- https://c.example concept, feature ideas only: synthetic probe URL.\n"
+        "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n"
+        "Product ritual: the owner checks the price chip, then pays from saldo.\n"
+        "Not copied from reference: the reference card grid composition; the split hero leads instead.\n")
     MINI_SLOP = (
         "<!doctype html><html><head><title>Slop</title>"
         "<style>.hero{background:linear-gradient(135deg,#7c3aed,#ec4899);"
@@ -709,6 +719,16 @@ Direction decision: delegated \u2014 kit-list spec-sheet store, not a hero-led s
 - https://www.rei.com/
 - https://www.patagonia.com/
 - https://www.backcountry.com/
+
+## Reference provenance
+
+- https://www.rei.com/ shipped, visual-system reference: live outdoor retailer.
+- https://www.patagonia.com/ shipped, visual-system reference: live outdoor retailer.
+- https://www.backcountry.com/ shipped, visual-system reference: live outdoor retailer.
+
+Taste profile: clean modern retail, spec-led pages the owner accepted before; no experiment declared.
+Product ritual: a hiker writes the kit list on paper, then checks each item against its spec sheet before ordering.
+Not copied from reference: the hero-led storefront composition of the reference retailers; the kit list leads instead.
 
 Note: the reference screenshots in .slopbane/refs/ are stand-ins, renders of the repo's own docs/showcase/ticketing.html, labelled as such. Live reference screenshots cannot be captured in this sandbox (Chrome here cannot reach the internet).
 
@@ -2611,7 +2631,8 @@ print("rounds OK")
             "Dominant object: the product card with the orange price chip.\n"
             "Wow moment: none - synthetic probe fixture, no build.\n"
             "Thread: none - no thread in this probe fixture; the product card carries the page.\n"
-            "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n")
+            + ANTI_STIFFNESS_RECORD
+            + "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n")
         open(os.path.join(dproj, "DESIGN.md"), "w").write(design)
         r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
         check("design_gate rejects color-only signatures",
@@ -2780,7 +2801,12 @@ print("rounds OK")
                     "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
                     "## Reference skeletons\n- refa: sidebar hero panel table\n"
                     "Direction decision: user-picked from direction cards\n"
-                    "Composition: not applicable (Operate surface - the five-second rule leads).\n")
+                    "Composition: not applicable (Operate surface - the five-second rule leads).\n"
+                    "## Reference provenance\n"
+                    "- https://a.com concept, feature ideas only: synthetic probe URL, no live reference viewed.\n"
+                    "- https://b.com concept, feature ideas only: synthetic probe URL.\n"
+                    "- https://c.com concept, feature ideas only: synthetic probe URL.\n"
+                    "Taste profile: synthetic probe fixture; direction user-picked from cards.\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
         check("design_gate passes a complete DESIGN.md", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
         sk_env = dict(os.environ, SLOPBANE_SKELETON_REGISTRY=os.path.join(td, "skel.json"))
@@ -2841,7 +2867,8 @@ print("rounds OK")
             "Dominant object: the product card with the accent chip.\n"
             "Wow moment: none - synthetic probe fixture, no build.\n"
             "Thread: none - no thread in this probe fixture; the card carries the page.\n"
-            "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n")
+            + ANTI_STIFFNESS_RECORD
+            + "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n")
         tok_proj = os.path.join(td, "tokgate")
         os.makedirs(tok_proj, exist_ok=True)
         def tok_gate(text):
@@ -2895,6 +2922,42 @@ print("rounds OK")
             "price chips in {colors.accent}", "price chips orange"))
         check("token and known gaps exemption passes on Operate surface",
               r.returncode == 0, r.stdout[-200:])
+        # anti-stiffness record probes (v1.9.0): reference provenance
+        # class, identity record, taste profile. tok_base carries all
+        # three records, so the valid-record PASS above covers the
+        # pass side; each probe below removes or breaks one record.
+        r = tok_gate(tok_base)
+        check("provenance, identity and taste records pass design_gate",
+              r.returncode == 0
+              and "PASS  Reference provenance" in r.stdout
+              and "PASS  Identity record" in r.stdout
+              and "PASS  Taste profile" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "- https://b.example concept, feature ideas only: synthetic probe URL.\n", ""))
+        check("design_gate rejects a reference without provenance class",
+              r.returncode == 2 and "Reference provenance" in r.stdout
+              and "without provenance class" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "- https://a.example concept, feature ideas only:",
+            "- https://a.example concept, visual-system reference:"))
+        check("design_gate rejects a concept as visual-system reference",
+              r.returncode == 2 and "concept reference recorded" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Product ritual: the owner checks the price chip, then pays from saldo.\n", ""))
+        check("design_gate rejects a missing product ritual",
+              r.returncode == 2 and "Identity record" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Not copied from reference: the reference card grid composition; the split hero leads instead.\n", ""))
+        check("design_gate rejects a missing not-copied line",
+              r.returncode == 2 and "Identity record" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n", ""))
+        check("design_gate rejects a missing taste profile",
+              r.returncode == 2 and "Taste profile" in r.stdout,
+              r.stdout[-200:])
         # consumers read the frontmatter: export + spec compliance
         tok_out2 = os.path.join(td, "tokout2")
         open(os.path.join(tok_proj, "DESIGN.md"), "w").write(tok_base)

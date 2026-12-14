@@ -36,6 +36,16 @@ signal on starter projects — the other five probes carry that
 weight instead (equal cells, same header, uniform weight, no
 breakout, segmented thread).
 
+Calibration examples (gate-green, eye-rejected): a coffee roastery
+demo passed every gate and still read as stiff, because the
+composition stayed a linear stack under a changed skin. A vinyl
+collection demo passed the format gate three builds in a row while
+the eye rejected a generic dashboard skeleton, a copied
+prompt-tutorial concept, and a copied composition. The gate
+measures patterns. The owner's eye measures the result. A green
+gate is never reported as good; the build report separates the
+gate result from the visual judgment (references/anti-stiffness.md).
+
 FAIL at 3+ findings (the same bar as the rigidity rule: three or more
 stiffness failures mean fix the composition, not the pixels). A
 finding is a measurement with a number in its detail line, never a

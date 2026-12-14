@@ -36,6 +36,25 @@ the gate when the record is missing its load-bearing sections:
   - Known gaps (v1.8.0): one specific uncovered state, surface, or
     limit, or none with a recorded reason. A build that claims no
     gaps and gives no reason has not looked.
+  - Reference provenance (v1.9.0): every reference URL carries a
+    class, shipped (a live product that can anchor the visual
+    system) or concept (a mockup, a prompt tutorial, an AI-generated
+    concept; feature ideas only). Field lesson 2026-12-14: a rebuild
+    copied a prompt-tutorial concept as its visual system and read
+    as generated slop, because the reference itself was generated.
+    A reference without a class fails. A concept recorded as the
+    visual-system reference fails.
+  - Identity record (v1.9.0): the product ritual, the dominant
+    object, and one line naming what was deliberately not copied
+    from the reference. References give the family of feel. The
+    composition comes from the product ritual. Copying a reference
+    composition whole is a template with a different source.
+    Operate/Read surfaces may record the exemption line instead.
+  - Taste profile (v1.9.0): the owner's proven taste profile, or an
+    explicit experiment declaration when the direction leaves that
+    profile on purpose. An unrecorded profile means the agent's
+    default taste picks the direction, and the default drifts to
+    loud systems that show off instead of the owner's proven taste.
   - reference screenshots present in .slopbane/refs/ (warn if absent)
 
 Usage: design_gate.py <project> [--strict]
@@ -156,6 +175,85 @@ def composition_ok(text):
                                   "wow moment:", "thread:"))
 
 
+URL_RX = re.compile(r"https?://[^\s)]+")
+PROVENANCE_ENTRY = re.compile(
+    r"^\s*[-*]\s*(https?://[^\s)]+)\s+(shipped|concept)\b(.*)$", re.I | re.M)
+
+
+def provenance_ok(text):
+    """Reference provenance record (v1.9.0, references/anti-stiffness.md).
+
+    Every reference URL is recorded with its class:
+
+      ## Reference provenance
+      - https://example-shop.example/ shipped, visual-system reference: live store
+      - https://example-concept.example/ concept, feature ideas only: prompt tutorial
+
+    A shipped reference is a live product and may anchor the visual
+    system. A concept reference (mockup, prompt tutorial, generated
+    concept) may supply feature ideas only; recording one as the
+    visual-system reference fails. A reference URL with no class
+    fails. Required URLs come from the References section when one
+    exists, else from every URL outside the provenance entries.
+    """
+    entries = {}
+    for m in PROVENANCE_ENTRY.finditer(text):
+        url = m.group(1).rstrip(".,;")
+        entries[url] = (m.group(2).lower(), m.group(3).lower())
+    prov_body = section_body(text, r"reference provenance")
+    for line in prov_body.splitlines():
+        if URL_RX.search(line) and not PROVENANCE_ENTRY.match(line):
+            return False, "provenance entry without a shipped/concept class"
+    for url, (cls, rest) in entries.items():
+        if cls == "concept" and "visual-system reference" in rest \
+                and "not a visual" not in rest:
+            return False, f"concept reference recorded as visual-system reference: {url}"
+    refs_body = section_body(text, r"^references$")
+    if refs_body and URL_RX.search(refs_body):
+        required = [u.rstrip(".,;") for u in URL_RX.findall(refs_body)]
+    else:
+        required = []
+        for line in text.splitlines():
+            if PROVENANCE_ENTRY.match(line):
+                continue
+            required += [u.rstrip(".,;") for u in URL_RX.findall(line)]
+    missing = [u for u in dict.fromkeys(required) if u not in entries]
+    if missing:
+        return False, "reference without provenance class: " + ", ".join(missing[:3])
+    if not entries:
+        return False, "no reference provenance entries recorded"
+    return True, ""
+
+
+def identity_ok(text):
+    """Identity record (v1.9.0, references/anti-stiffness.md).
+
+    A Persuade build records the product ritual, the dominant object
+    (shared with the composition record), and one line naming what
+    was deliberately not copied from the reference. Operate/Read
+    surfaces record the exemption line instead; the composition
+    exemption excuses the identity record on the same surface logic.
+    """
+    low = text.lower()
+    if re.search(r"(identity|composition|anti-stack)\s*:\s*"
+                 r"(not applicable|n/a|operate|read)", low):
+        return True
+    return all(k in low for k in ("product ritual:", "dominant object:")) \
+        and bool(re.search(r"(deliberately )?not copied", low))
+
+
+def taste_profile_ok(text):
+    """Taste profile record (v1.9.0, references/anti-stiffness.md).
+
+    DESIGN.md records the owner's proven taste profile in one line,
+    or declares the direction an experiment outside that profile.
+    The exemption line covers surfaces where no owner taste applies.
+    """
+    return bool(re.search(
+        r"(?im)^\s*[-*]?\s*taste (profile|experiment)\s*:\s*\S+", text))
+
+
+
 # The 23 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
 # the library (a selftest probe checks the plan fixtures against it).
@@ -238,6 +336,9 @@ CHECKS = [
     ("Reference skeletons", ref_skeletons_ok),
     ("Direction decision recorded", direction_decision_ok),
     ("Anti-stack composition record (arc + object + moment + thread)", composition_ok),
+    ("Reference provenance recorded (shipped vs concept)", provenance_ok),
+    ("Identity record (ritual + dominant object + not copied)", identity_ok),
+    ("Taste profile recorded", taste_profile_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),
     ("Signature decisions are concrete (no vague-only bullets)", signature_concrete_ok),
     ("Visual traits depth (>=3 lines)", traits_depth_ok),

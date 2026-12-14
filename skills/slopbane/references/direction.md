@@ -113,6 +113,27 @@ shape the direction round:
 Operate and Read surfaces may record the exemption lines instead,
 the same pattern as the composition record.
 
+## Anti-stiffness record (v1.9.0)
+
+See `references/anti-stiffness.md`. Three records join DESIGN.md
+before BUILD, and the gate enforces them:
+
+- Reference provenance: every reference URL is classed `shipped`
+  (a live product; may anchor the visual system) or `concept` (a
+  mockup or generated concept; feature ideas only). A concept
+  recorded as the visual-system reference fails the gate.
+- Identity record: `Product ritual:`, `Dominant object:`, and one
+  `Not copied from reference:` line. The composition comes from
+  the product ritual. References give the family of feel only.
+- Taste profile: the owner's proven taste in one line, or a
+  `Taste experiment:` declaration with explicit approval.
+
+Builder briefs lock the feel, the dominant object or ritual, and
+the prohibitions. Radius, density, and exact palette stay open in
+the brief unless they are the product identity. A brief that locks
+zero radius with flat blocks and packed density is a stiffness
+warning and needs an explicit owner decision first.
+
 ## Presenting design choices at project start
 
 When a project starts, the user picks the design direction from presented options, not from a single take-it-or-leave-it proposal. Present 2-3 directions (the assigned world plus challengers that survive the category grammar), each as a compact card:

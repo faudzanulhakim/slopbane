@@ -55,6 +55,16 @@ Direction decision: TBD
 - TODO: second real product
 - TODO: third real product
 
+## Reference provenance
+- TODO: one line per reference URL above, classed shipped (live product, may anchor the visual system) or concept (mockup or generated concept, feature ideas only)
+
+## Identity
+Product ritual: TODO (the action the product serves, in physical terms)
+Dominant object: TODO (the object the ritual handles, shown whole at scale)
+Not copied from reference: TODO (one composition element deliberately not taken)
+
+Taste profile: TODO (the owner's proven taste in one line, or a Taste experiment line with explicit approval)
+
 ## Visual traits
 TODO: per reference, what you actually saw (type voice, color behavior,
 card/list anatomy, density, one not-generated tell). Screenshots live in

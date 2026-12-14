@@ -97,6 +97,16 @@ Dominant object: the HL-2 headlamp drawing, portrait 560x900 on the ink panel, p
 Wow moment: none - this fixture is static HTML with no script; the visual peak is the first screen's beam, not a working interaction.
 Thread: none - the beam is carried by two separate elements (the 120px orange kicker rail and the ink panel), not one continuous element; the dominant object carries the page.
 
+## Reference provenance
+
+- https://www.rei.com/ shipped, visual-system reference: live outdoor retailer.
+- https://www.blackdiamondequipment.com/ shipped, visual-system reference: live climbing equipment maker.
+- https://www.petzl.com/ shipped, visual-system reference: live headlamp maker.
+
+Product ritual: a hiker checks the beam numbers against the trail ahead, then orders.
+Not copied from reference: the hero-led storefront of the reference retailers; the spec numbers lead instead.
+Taste profile: spec-led pages with proof numbers first; direction delegated for this fixture.
+
 ## Known gaps
 
 - Reference screenshots are stand-ins rendered from repo example pages; live retailer pages were not captured in this sandbox.

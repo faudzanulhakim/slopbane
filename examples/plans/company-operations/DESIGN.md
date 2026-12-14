@@ -101,6 +101,16 @@ Dominant object: Pit 3, North Ridge - one pit shown whole as a schematic dossier
 Wow moment: none - static fixture, no script; the peak is the statement framed by the ochre rail, ink strip and ore seam.
 Thread: none - the ochre rail, ink strip and seam are three separate framing elements, not one continuous element; the statement and the pit dossier carry the page.
 
+## Reference provenance
+
+- https://www.vale.com/ shipped, visual-system reference: live mining company site.
+- https://www.bhp.com/ shipped, visual-system reference: live mining company site.
+- https://www.riotinto.com/ shipped, visual-system reference: live mining company site.
+
+Product ritual: a buyer checks where the ore comes from, then walks the process from pit to port.
+Not copied from reference: the investor-relations news grid of the reference miners; one pit dossier leads instead.
+Taste profile: numbers first with one site shown whole; direction delegated for this fixture.
+
 ## Known gaps
 
 - Reference screenshots are stand-ins rendered from repo example pages; live mining company pages were not captured in this sandbox.

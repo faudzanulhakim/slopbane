@@ -92,7 +92,10 @@ records four lines before BUILD, and the gate enforces them:
 ## Gate hooks
 
 - `design_gate.py`: the four record lines (arc, dominant
-  object, wow moment, thread) are required in DESIGN.md.
+  object, wow moment, thread) are required in DESIGN.md. The
+  identity record (product ritual, dominant object, not-copied
+  line) is required beside them; see
+  `references/anti-stiffness.md`.
 - `stiffness_check.py`: five probes on the built HTML (
   `equal-cells`, `header-formula`, `uniform-weight`, `no-breakout`,
   `thread-segmented`) wired into the ship gate as step 7 (full gate

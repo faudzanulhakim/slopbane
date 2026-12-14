@@ -100,6 +100,16 @@ Dominant object: the Marlowe tote, shown large (600px, over 60% of the content w
 Wow moment: none - static fixture, no script; the peak is the tote shown whole under its name with no lead paragraph.
 Thread: none - the brass kicker rail and the dark panel are two separate elements, not one continuous thread; the dominant object carries the page.
 
+## Reference provenance
+
+- https://www.fashionphile.com/ shipped, visual-system reference: live pre-owned designer retailer.
+- https://www.rebag.com/ shipped, visual-system reference: live pre-owned designer retailer.
+- https://www.1stdibs.com/ shipped, visual-system reference: live marketplace for design objects.
+
+Product ritual: a buyer studies one lot whole, then books an appointment to see it in person.
+Not copied from reference: the cart storefront grid of the reference retailers; one lot per screen leads instead.
+Taste profile: appointment-led commerce with one object per screen; direction delegated for this fixture.
+
 ## Known gaps
 
 - Reference screenshots are stand-ins rendered from repo example pages; live resale store pages were not captured in this sandbox.

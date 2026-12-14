@@ -1,0 +1,125 @@
+# Anti-stiffness: provenance, feel briefs, ritual identity (v1.9.0)
+
+Field lesson 2026-12-14: three builds of one collection app were
+rejected by eye in one morning while the format gate stayed green.
+The first used a generic dashboard skeleton under a warm paper skin.
+The second copied a print-led concept page as its visual system.
+That concept turned out to be the output of a prompt tutorial. The
+reference itself was generated, so the build read as generated, and
+its locked zero radius made the interface literally stiff. The third
+copied the owner's own accepted page composition whole. That read as
+a template too, only with a different source. The fourth build took
+its composition from the product ritual instead. This document turns
+those rejections into rules the gate can hold.
+
+## 1. Reference provenance
+
+Every reference in DESIGN.md carries a class. The class decides what
+the reference is allowed to teach.
+
+- `shipped`: a live product, shop, or app that real users touch. A
+  shipped reference may anchor the visual system. Its density has
+  survived real content. Its spacing has survived real states.
+- `concept`: a mockup, a prompt tutorial result, or a generated
+  concept image. A concept reference may supply feature ideas only.
+  It may never anchor the visual system, because its look was never
+  tested against real content or real use.
+
+Record one line per reference under a Reference provenance heading:
+
+    ## Reference provenance
+    - https://shop.example/ shipped, visual-system reference: live store, viewed 2026-12-14.
+    - https://concept.example/ concept, feature ideas only: prompt tutorial concept.
+
+design_gate fails when a reference URL has no class. It also fails
+when a concept reference is recorded as the visual-system reference.
+When the class is unclear, treat the reference as concept until a
+live product proves otherwise. A screenshot with no product behind
+it is a concept, however polished it looks.
+
+## 2. Feel brief, not spec brief
+
+A builder brief locks three things only:
+
+1. The feel, in plain words. Example: calm and spacious.
+2. The dominant object or the product ritual. Example: the record
+   on the platter, the sleeve pulled from the crate.
+3. The prohibitions. Example: no uniform card grid as the whole
+   page, no copied reference composition.
+
+Radius, density, and the exact palette stay open in the brief unless
+one of them is the product identity itself. DESIGN.md tokens record
+the decisions after they are made. Tokens are a record of choices.
+They are not a cage built before the first render.
+
+Stiffness warning: a brief that locks zero radius together with flat
+blocks and packed density will produce a stiff interface on purpose.
+That combination needs an explicit owner decision before the build
+starts, recorded in DESIGN.md. The same warning applies to a brief
+that locks one spacing value for every section, or one card size for
+every record. Locked uniformity reads as stiffness even when every
+individual value looks deliberate.
+
+## 3. Identity from the product ritual
+
+References give the family of feel. The composition comes from the
+product ritual: the physical or habitual action the product serves.
+A vinyl collection is browsed by flipping a crate and reading
+spines. A roastery sells a roast curve and a bag. A ticketing page
+sells a seat and a date. The dominant object is the thing the ritual
+handles, shown whole and at scale.
+
+DESIGN.md records three lines:
+
+    Product ritual: flipping the crate, pulling one sleeve out, lowering the needle.
+    Dominant object: the record on the platter with the tonearm.
+    Not copied from reference: the category tile row and the two-line headline.
+
+Copying a reference composition whole counts as a template, the same
+as a generic grid. The skeleton band already measures layout
+divergence from references. The not-copied line names the deliberate
+difference before the build, so divergence is a decision and not an
+accident. Operate and Read surfaces may record the exemption line
+instead, the same pattern as the composition record.
+
+## 4. Taste profile
+
+DESIGN.md records the owner's proven taste profile in one line:
+
+    Taste profile: calm dark surfaces with generous radius; covers lead; one accent.
+
+The profile comes from accepted builds, not from a questionnaire.
+When the direction leaves the profile on purpose, record the
+departure as an experiment and get explicit approval before building:
+
+    Taste experiment: print-led flat colour blocks, outside the recorded profile, approved by the owner.
+
+An unrecorded profile means the agent's default taste picks the
+direction. The default drifts toward loud systems that show off.
+The recorded profile is the counterweight. It belongs to the owner
+of the project. No profile ships as a universal default in this
+skill; each project records its own.
+
+## 5. Human-eye checkpoint
+
+The gate measures patterns. It does not measure whether a page is
+good to look at. Gate green is never reported as good. Every build
+report separates two verdicts:
+
+- Gate result: the mechanical checks, with their numbers.
+- Visual judgment: pending until the owner looks, or the owner's
+  verdict in the owner's words.
+
+Calibration examples, both gate-green and eye-rejected:
+
+- A coffee roastery demo passed every gate and still read as stiff.
+  The composition was a linear stack under a changed skin. That
+  rejection produced the stiffness audit.
+- A vinyl collection demo passed the format gate three builds in a
+  row. The eye rejected a generic dashboard skeleton, then a copied
+  prompt-tutorial concept, then a copied composition. That sequence
+  produced this document.
+
+When the eye rejects a gate-green build, the rejection is data about
+the direction. Record it in the taste profile before proposing the
+next direction. Never defend the build with its scores.
