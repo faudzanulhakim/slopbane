@@ -2,7 +2,7 @@
 """Reference grammar compiler: screenshot -> token candidates.
 
 Reads the reference screenshots in <project>/.slopbane/refs/ and
-compiles measurable grammar into a DESIGN.md token table snippet:
+compiles measurable grammar into a DESIGN.md token frontmatter snippet:
 dominant ground/ink/accent colors with WCAG pairs, whitespace
 ratio, edge density (busy vs calm), and color-count discipline.
 The agent still writes the direction; this makes the reference's
@@ -102,13 +102,12 @@ def main():
     print(f"- edge density: {sum(ed)/len(ed):.3f} ({'busy' if sum(ed)/len(ed) > 0.12 else 'calm'})")
     print(f"- color buckets: {int(sum(cb)/len(cb))} average ({'disciplined' if sum(cb)/len(cb) < 400 else 'rich'})")
     print()
-    print("| token | value | role |")
-    print("|---|---|---|")
-    print(f"| --ground | {ground} | dominant surface |")
-    print(f"| --ink | {ink} | darkest frequent color (text) |")
-    print(f"| --accent | {accent} | second surface / accent |")
+    print("colors:")
+    print(f'  ground: {{ value: "{ground}", job: "dominant surface" }}')
+    print(f'  ink: {{ value: "{ink}", job: "darkest frequent color, text" }}')
+    print(f'  accent: {{ value: "{accent}", job: "second surface, accent" }}')
     for h in ranked[3:6]:
-        print(f"| (support) | {h} | supporting color |")
+        print(f'  # supporting color measured: {h} (name its job before use)')
     return 0
 
 

@@ -3,7 +3,8 @@
 
 The builder receives the filled DESIGN.md as its spec, but nothing checked
 whether the shipped HTML actually uses the tokens it declares. This tool
-parses the Tokens table in DESIGN.md (hex colors, font families) and
+parses the token frontmatter in DESIGN.md (hex colors, font families;
+the legacy tokens table is read as fallback for older projects) and
 compares them with the colors and font families actually used in the HTML
 (inline <style>, style attributes, and linked local stylesheets).
 
@@ -21,6 +22,9 @@ import os
 import re
 import sys
 from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import design_tokens
 
 GENERIC_FONTS = {
     "sans-serif", "serif", "monospace", "system-ui", "ui-sans-serif",
@@ -51,25 +55,13 @@ def parse_tokens(design_path):
             fam = re.sub(r"\b(display|body|mono|untuk.*)$", "", fam).strip()
             if fam and len(fam) > 2:
                 fonts.add(fam)
-    in_tokens = False
-    for line in text.splitlines():
-        if re.match(r"^##\s+Tokens\b", line, re.I):
-            in_tokens = True
-            continue
-        if in_tokens and re.match(r"^##\s+", line):
-            break
-        if not in_tokens or not line.strip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 2 or cells[0].lower() in ("token", "---"):
-            continue
-        name, value = cells[0], cells[1]
-        for m in re.finditer(r"#[0-9a-fA-F]{3,8}\b", value):
-            colors.add(norm_hex(m.group(0)[:7] if len(m.group(0)) > 7 else m.group(0)))
-        if "font" in name.lower():
-            fam = re.sub(r"\d{3}\b", "", value).strip().strip("'\"")
-            if fam:
-                fonts.add(fam.lower())
+    # Token frontmatter is the single source of truth; the legacy
+    # markdown tokens table is read as fallback so older projects
+    # stay measured. Substitute families count as on-spec fonts:
+    # shipping the recorded fallback is compliance, not drift.
+    read = design_tokens.read_tokens(text)
+    colors.update(read["colors"].values())
+    fonts.update(read["fonts"])
     return colors, fonts
 
 

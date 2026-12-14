@@ -92,6 +92,27 @@ this section does not apply. The five-second rule and the
 category grammar lead there, and the DESIGN.md records one line
 saying so instead of the four lines above.
 
+## Token frontmatter and known gaps (v1.8.0)
+
+Tokens live in the YAML frontmatter at the top of DESIGN.md, the
+single source of truth the gate validates. See
+`references/design-md-format.md` for the schema. The rules that
+shape the direction round:
+
+- Closed vocabulary per group (colors, typography, spacing,
+  rounded). Role names only: accent, accent-2, warning. Hue names
+  are not token names.
+- Every token carries value + job. Typography family roles also
+  carry substitute, with tracking or weight corrections noted in
+  the job when the fallback needs them.
+- Body prose references tokens as {colors.accent} instead of
+  repeating hex values. References must resolve.
+- A Known gaps section records one specific uncovered state,
+  surface, or limit, or none with a recorded reason.
+
+Operate and Read surfaces may record the exemption lines instead,
+the same pattern as the composition record.
+
 ## Presenting design choices at project start
 
 When a project starts, the user picks the design direction from presented options, not from a single take-it-or-leave-it proposal. Present 2-3 directions (the assigned world plus challengers that survive the category grammar), each as a compact card:

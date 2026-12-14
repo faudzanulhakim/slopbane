@@ -20,6 +20,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import design_tokens
+
 SECTIONS = [
     ("Direction decision", r"direction decision"),
     ("Visual traits", r"visual traits"),
@@ -78,9 +81,27 @@ def main():
     blocks = ["BUILD SPEC (from DESIGN.md - follow exactly; do not invent a different direction):"]
     if decision:
         blocks.append(f"Direction decision: {decision}")
+    # Tokens live in the frontmatter (single source of truth); render
+    # them as CSS variables with their jobs. The legacy ## Tokens
+    # section is the fallback for older projects.
+    read = design_tokens.read_tokens(text)
+    tokens_body = ""
+    if read["source"] == "frontmatter":
+        lines = []
+        for group in design_tokens.GROUPS:
+            for name, fields in read["tokens"].get(group, {}).items():
+                var = design_tokens.css_var_name(group, name)
+                line = f"- {var}: {fields.get('value', '')}"
+                if fields.get("substitute"):
+                    line += f" (substitute: {fields['substitute']})"
+                if fields.get("job"):
+                    line += f" - {fields['job']}"
+                lines.append(line)
+        tokens_body = "\n".join(lines)
     got_core = False
     for label, pattern in SECTIONS:
-        body = find(sections, pattern)
+        body = tokens_body if label == "Tokens" and tokens_body \
+            else find(sections, pattern)
         if body:
             if label in ("Tokens", "Signature decisions"):
                 got_core = True

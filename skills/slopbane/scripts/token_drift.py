@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Token drift: DESIGN.md is a contract, not a diary.
 
-Reads the token table from DESIGN.md (hex values listed there) and
+Reads the token frontmatter from DESIGN.md (hex values listed there) and
 scans the code for hex colors and font sizes that are not in the
-table. Off-token values are drift: either the token table grows a
-row with a reason, or the code comes back on-token.
+frontmatter. Off-token values are drift: either the token frontmatter
+grows a token with a job, or the code comes back on-token.
 
 Usage: token_drift.py <project> [--design DESIGN.md]
 Exit 0 on-token, 2 drift, 1 no DESIGN.md. Stdlib only.
@@ -38,7 +38,7 @@ def main():
     tokens = {h.lower() for h in HEX.findall(dtext)} | {norm_oklch(o) for o in OKLCH.findall(dtext)}
     sizes = {s for s in SIZE.findall(dtext)}
     if not tokens:
-        print("token drift: DESIGN.md lists no color tokens; fill the token table first")
+        print("token drift: DESIGN.md lists no color tokens; fill the token frontmatter first")
         return 1
     drift = collections.Counter()
     size_drift = collections.Counter()

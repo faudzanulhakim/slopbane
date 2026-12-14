@@ -25,6 +25,17 @@ the gate when the record is missing its load-bearing sections:
     moment, Thread - or one line recording that the composition does
     not apply (Operate/Read surfaces: the five-second rule and the
     category grammar lead there).
+  - Token frontmatter (v1.8.0): the YAML token block at the top of
+    DESIGN.md is the single source of truth for tokens (see
+    references/design-md-format.md). Closed vocabulary per group,
+    value + job on every token, substitute on typography family
+    roles, strict-subset YAML parsing so a malformed block fails
+    loudly instead of parsing into the wrong record. Body references
+    like {colors.accent} must resolve. Operate/Read surfaces may
+    record the exemption line instead.
+  - Known gaps (v1.8.0): one specific uncovered state, surface, or
+    limit, or none with a recorded reason. A build that claims no
+    gaps and gives no reason has not looked.
   - reference screenshots present in .slopbane/refs/ (warn if absent)
 
 Usage: design_gate.py <project> [--strict]
@@ -35,6 +46,9 @@ import argparse
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import design_tokens
 
 def section_body(text, title_rx):
     m = re.search(r"^##.*" + title_rx + r".*?$(.*?)(?=^##|\Z)", text, re.I | re.M | re.S)
@@ -88,12 +102,16 @@ def product_direction_ok(text):
     return audience and action and len(lines) >= 3
 
 
-def tokens_depth_ok(text):
-    body = section_body(text, r"tokens") or text
-    low = body.lower()
-    type_tok = any(w in low for w in ("font", "type", "size", "ukuran"))
-    space_tok = any(w in low for w in ("space", "spacing", "gap", "jarak", "padding", "grid unit"))
-    return type_tok and space_tok
+def token_frontmatter_ok(text):
+    return design_tokens.frontmatter_errors(text)
+
+
+def token_refs_ok(text):
+    return design_tokens.refs_errors(text)
+
+
+def known_gaps_ok(text):
+    return design_tokens.known_gaps_errors(text)
 
 
 VAGUE_WORDS = re.compile(
@@ -211,7 +229,9 @@ CHECKS = [
     ("Visual traits section", lambda t: bool(re.search(r"^##.*visual traits", t, re.I | re.M))),
     ("Material system section", lambda t: bool(re.search(r"^##.*material system", t, re.I | re.M))),
     ("taken/developed/refused record", lambda t: all(w in t.lower() for w in ("taken", "developed", "refused")) or all(w in t.lower() for w in ("diambil", "dikembangkan", "ditolak"))),
-    ("tokens table", lambda t: bool(re.search(r"^##.*token", t, re.I | re.M)) or t.count("#") >= 6 and "|" in t),
+    ("Token frontmatter (closed vocabulary, job per token)", token_frontmatter_ok),
+    ("Token references resolve", token_refs_ok),
+    ("Known gaps recorded", known_gaps_ok),
     ("Signature decisions (>=3)", signature_ok),
     ("Signature includes a layout decision", signature_layout_ok),
     ("Seed layout consequence", seed_layout_ok),
@@ -219,7 +239,6 @@ CHECKS = [
     ("Direction decision recorded", direction_decision_ok),
     ("Anti-stack composition record (arc + object + moment + thread)", composition_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),
-    ("Tokens include type + spacing", tokens_depth_ok),
     ("Signature decisions are concrete (no vague-only bullets)", signature_concrete_ok),
     ("Visual traits depth (>=3 lines)", traits_depth_ok),
 ]
@@ -237,8 +256,13 @@ def main():
     text = open(path, encoding="utf-8", errors="replace").read()
     failed = []
     for name, fn in CHECKS:
-        ok = fn(text)
-        print(f"  {'PASS' if ok else 'FAIL'}  {name}")
+        result = fn(text)
+        if isinstance(result, tuple):
+            ok, detail = result
+        else:
+            ok, detail = result, ""
+        print(f"  {'PASS' if ok else 'FAIL'}  {name}"
+              + (f" ({detail})" if detail and not ok else ""))
         if not ok:
             failed.append(name)
     # Starter plan (§7.2): only when DESIGN.md declares `Starter:`.

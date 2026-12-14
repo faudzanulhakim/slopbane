@@ -601,15 +601,24 @@ def main():
                     "(no hooks/hook_stop_gate.py above the skill dir)")
     repo_root = os.path.normpath(os.path.join(scripts, "..", "..", ".."))
     mode = [py, os.path.join(scripts, "mode.py")]
-    MIN_DESIGN = ("# P\n\n## Product direction\n\n- Audience: test\n"
+    MIN_DESIGN = ("---\n"
+                  "colors:\n"
+                  "  ground: { value: \"#ffffff\", job: \"page ground\" }\n"
+                  "  ink: { value: \"#111111\", job: \"text\" }\n"
+                  "  accent: { value: \"#2563eb\", job: \"single accent\" }\n"
+                  "typography:\n"
+                  "  display: { value: \"system-ui\", substitute: \"system-ui\", job: \"display type, system stack\" }\n"
+                  "  body: { value: \"system-ui\", substitute: \"system-ui\", job: \"body type, system stack\" }\n"
+                  "spacing:\n"
+                  "  section: { value: \"24px\", job: \"section padding\" }\n"
+                  "rounded:\n"
+                  "  card: { value: \"4px\", job: \"card radius\" }\n"
+                  "---\n\n# P\n\n## Product direction\n\n- Audience: test\n"
                   "- Primary action: test\n\n## Visual traits\n\n"
                   "- Trait one\n- Trait two\n- Trait three\n\n"
                   "## Material system\n\n- Type voice: system-ui\n\n"
-                  "## Tokens\n\n| token | value | job |\n"
-                  "| --ground | #fff | ground |\n| --ink | #111 | text |\n"
-                  "| --font-sans | system-ui | type |\n"
-                  "| --space-section | 24px | padding |\n\n"
                   "## Signature decisions\n\n- Specific decision one.\n\n"
+                  "## Known gaps\n\n- Minimal probe record: states beyond the happy path are not covered.\n\n"
                   "## References\n\n- https://example.com/\n")
     MINI_SLOP = (
         "<!doctype html><html><head><title>Slop</title>"
@@ -623,7 +632,36 @@ def main():
         "<div class=\"card\"><h3>\U00002728 Beautiful</h3><p>Stunning design.</p></div>"
         "<div class=\"card\"><h3>\U0001F512 Secure</h3><p>Enterprise-grade security.</p></div>"
         "</section></body></html>\n")
-    SCAFFOLD_DESIGN = """# Trailhead Supply \u2014 clean-modern (kit-list spec-sheet store)
+    SCAFFOLD_DESIGN = """---
+colors:
+  ground: { value: "#f6f7fb", job: "page ground" }
+  ink: { value: "#131722", job: "text" }
+  muted: { value: "#5b6577", job: "secondary text" }
+  accent: { value: "#2563eb", job: "primary accent" }
+  accent-2: { value: "#7c3aed", job: "gradient end" }
+  accent-3: { value: "#38bdf8", job: "secondary accent" }
+  tint: { value: "#dbe7fb", job: "pale blue tint" }
+  warning: { value: "#f59e0b", job: "warning chip" }
+  error: { value: "#ef4444", job: "alert chip" }
+  success: { value: "#059669", job: "ok chip" }
+  info: { value: "#84cc16", job: "trail condition chip" }
+  card: { value: "#ffffff", job: "card surface" }
+typography:
+  display: { value: "Plus Jakarta Sans", substitute: "Plus Jakarta Sans", job: "display type, open font" }
+  body: { value: "Plus Jakarta Sans", substitute: "Plus Jakarta Sans", job: "body type, open font" }
+  h1: { value: "34px", job: "hero heading size" }
+  base: { value: "15px", job: "body size" }
+  small: { value: "13px", job: "caption size" }
+spacing:
+  section: { value: "24px", job: "section padding" }
+  card: { value: "20px", job: "card padding" }
+  grid-gap: { value: "24px", job: "grid gap" }
+rounded:
+  card: { value: "16px", job: "card radius" }
+  pill: { value: "99px", job: "pill radius" }
+---
+
+# Trailhead Supply \u2014 clean-modern (kit-list spec-sheet store)
 
 Direction decision: delegated \u2014 kit-list spec-sheet store, not a hero-led storefront. The store sells the kit list, not the lifestyle.
 
@@ -648,31 +686,6 @@ Direction decision: delegated \u2014 kit-list spec-sheet store, not a hero-led s
 - Cards: white #ffffff, radius 16px, shadow 0 10px 24px rgba ink at 20%.
 - Buttons: radius 99px pills, padding 12px 24px.
 
-## Tokens
-
-| token | value | job |
-|---|---|---|
-| --ground | #f6f7fb | page ground |
-| --ink | #131722 | text |
-| --muted | #5b6577 | secondary text |
-| --brand | #2563eb | primary accent |
-| --violet | #7c3aed | gradient end |
-| --sky | #38bdf8 | secondary accent |
-| --pale | #dbe7fb | pale blue tint |
-| --amber | #f59e0b | warning chip |
-| --red | #ef4444 | alert chip |
-| --green | #059669 | ok chip |
-| --lime | #84cc16 | trail condition chip |
-| --card | #ffffff | card surface |
-| --font-sans | Plus Jakarta Sans | display and body type |
-| --type-h1 | 34px | hero heading size |
-| --type-body | 15px | body size |
-| --type-small | 13px | caption size |
-| --space-section | 24px | section padding |
-| --space-card | 20px | card padding |
-| --gap-grid | 24px | grid gap |
-| --radius-card | 16px | card radius |
-| --radius-pill | 99px | pill radius |
 
 ## Signature decisions
 
@@ -711,6 +724,11 @@ Composition arc: see the kit list -> check the spec table -> read the route card
 Dominant object: the route card carrying the elevation chart, overlapping the gradient lede edge.
 Wow moment: none - static fixture, no script; the peak is the gradient lede with the overlapping route card.
 Thread: none - the gradient lede and the route card are separate elements, not one continuous element; the spec table carries the page.
+
+## Known gaps
+
+- Reference screenshots are stand-ins rendered from repo example pages; live retailer pages were not captured in this sandbox.
+- Static fixture with no script: the order flow and stock states beyond the chips are not built or tested.
 """
     with tempfile.TemporaryDirectory() as td:
         def gs_run(code, proj=None):
@@ -2568,10 +2586,23 @@ print("rounds OK")
         dproj = os.path.join(td, "dproj")
         os.makedirs(dproj)
         design = (
+            "---\n"
+            "colors:\n"
+            "  ground: { value: \"#000000\", job: \"dark ground\" }\n"
+            "  ink: { value: \"#f5f0e8\", job: \"text on dark\" }\n"
+            "  accent: { value: \"#ea580c\", job: \"orange price chip accent\" }\n"
+            "typography:\n"
+            "  display: { value: \"Georgia\", substitute: \"Georgia\", job: \"display type, system serif\" }\n"
+            "  body: { value: \"system-ui\", substitute: \"system-ui\", job: \"body type, system stack\" }\n"
+            "spacing:\n"
+            "  section: { value: \"24px\", job: \"section padding\" }\n"
+            "rounded:\n"
+            "  card: { value: \"4px\", job: \"card radius\" }\n"
+            "---\n"
             "# D\n\nrefs https://a.example https://b.example https://c.example\n"
             "## Product direction\n- Audience: shop owners on phones\n- Primary action: checkout with saldo\n- States: empty cart, insufficient saldo\n"
             "## Visual traits\n- navy ink on light ground\n- hard offset shadows\n- price chips orange\n## Material system\n- y\n"
-            "taken: a developed: b refused: c\n## Tokens\n| --ground | #000 |\n| --font-display | serif |\n| --space-unit | 4px |\n"
+            "taken: a developed: b refused: c\n"
             "## Signature decisions\n- gold accent on CTAs\n- serif display type\n"
             "- dark ground\n## Seed layout consequence\n- x\n"
             "## Reference skeletons\n- lead: hero card grid\n"
@@ -2579,7 +2610,8 @@ print("rounds OK")
             "Composition arc: see the product -> check the orange price chip -> checkout with saldo.\n"
             "Dominant object: the product card with the orange price chip.\n"
             "Wow moment: none - synthetic probe fixture, no build.\n"
-            "Thread: none - no thread in this probe fixture; the product card carries the page.\n")
+            "Thread: none - no thread in this probe fixture; the product card carries the page.\n"
+            "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n")
         open(os.path.join(dproj, "DESIGN.md"), "w").write(design)
         r = run([py, os.path.join(scripts, "design_gate.py"), dproj])
         check("design_gate rejects color-only signatures",
@@ -2741,7 +2773,9 @@ print("rounds OK")
         os.makedirs(os.path.join(dg, ".slopbane", "refs"), exist_ok=True)
         with open(os.path.join(dg, "DESIGN.md"), "w") as f:
             f.write("# P\n## Product direction\n- Audience: ops leads on desktop\n- Primary action: acknowledge alert\n- States: no alerts, stale data\n"
-                    "## Visual traits\n- dense rows\n- mono numerals\n- amber threshold marks\n## Material system\nx\n## Tokens\n| --font-mono | mono |\n| --space-unit | 4px |\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
+                    "## Visual traits\n- dense rows\n- mono numerals\n- amber threshold marks\n## Material system\nx\nhttps://a.com https://b.com https://c.com\ntaken developed refused\n"
+                    "Tokens: not applicable (Operate surface - category grammar leads).\n"
+                    "Known gaps: not applicable (Operate surface - the five-second rule leads).\n"
                     "## Signature decisions\n- one\n- two\n- asymmetric grid layout\n"
                     "## Seed layout consequence\nthe seed moved the nav to the bottom\n"
                     "## Reference skeletons\n- refa: sidebar hero panel table\n"
@@ -2778,6 +2812,106 @@ print("rounds OK")
             f.write("# P\nthin record\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
         check("design_gate fails a thin DESIGN.md", r.returncode == 2, r.stdout[:80])
+        # token frontmatter + known gaps gate probes: closed vocabulary,
+        # job per token, substitute on family roles, refs resolve,
+        # strict-subset YAML failures, Operate/Read exemption.
+        tok_base = (
+            "---\n"
+            "colors:\n"
+            "  ground: { value: \"#f7f5ef\", job: \"page ground\" }\n"
+            "  ink: { value: \"#1c1a15\", job: \"text\" }\n"
+            "  accent: { value: \"#b3541e\", job: \"single accent\" }\n"
+            "typography:\n"
+            "  display: { value: \"Georgia\", substitute: \"Georgia\", job: \"display type, system serif\" }\n"
+            "  body: { value: \"system-ui\", substitute: \"system-ui\", job: \"body type, system stack\" }\n"
+            "spacing:\n"
+            "  section: { value: \"64px\", job: \"section padding\" }\n"
+            "rounded:\n"
+            "  card: { value: \"4px\", job: \"card radius\" }\n"
+            "---\n"
+            "# D\n\nrefs https://a.example https://b.example https://c.example\n"
+            "## Product direction\n- Audience: shop owners on phones\n- Primary action: checkout with saldo\n- States: empty cart, insufficient saldo\n"
+            "## Visual traits\n- navy ink on light ground\n- hard offset shadows\n- price chips in {colors.accent}\n## Material system\n- y\n"
+            "taken: a developed: b refused: c\n"
+            "## Signature decisions\n- gold accent on CTAs\n- serif display type\n"
+            "- asymmetric split hero with overlap\n## Seed layout consequence\n- x\n"
+            "## Reference skeletons\n- lead: hero card grid\n"
+            "Direction decision: delegated\n"
+            "Composition arc: see the product -> check the chip -> checkout.\n"
+            "Dominant object: the product card with the accent chip.\n"
+            "Wow moment: none - synthetic probe fixture, no build.\n"
+            "Thread: none - no thread in this probe fixture; the card carries the page.\n"
+            "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n")
+        tok_proj = os.path.join(td, "tokgate")
+        os.makedirs(tok_proj, exist_ok=True)
+        def tok_gate(text):
+            open(os.path.join(tok_proj, "DESIGN.md"), "w").write(text)
+            return run([py, os.path.join(scripts, "design_gate.py"), tok_proj])
+        r = tok_gate(tok_base)
+        check("token frontmatter valid record passes design_gate",
+              r.returncode == 0, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            'accent: { value: "#b3541e", job: "single accent" }',
+            'accent: { value: "#b3541e", job: accent: beam }'))
+        check("token frontmatter rejects unquoted colon in plain scalar",
+              r.returncode == 2 and "Token frontmatter" in r.stdout
+              and "unquoted colon" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            'ground: { value: "#f7f5ef", job: "page ground" }',
+            'ground: { value: #f7f5ef, job: "page ground" }'))
+        check("token frontmatter rejects unquoted hex value",
+              r.returncode == 2 and "Token frontmatter" in r.stdout
+              and "quote hex" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "typography:",
+            '  brandish: { value: "#123456", job: "one-off hue" }\ntypography:'))
+        check("token frontmatter rejects name outside closed vocabulary",
+              r.returncode == 2 and "closed" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace("{colors.accent}", "{colors.nope}"))
+        check("token references reject a broken reference",
+              r.returncode == 2 and "Token references" in r.stdout
+              and "does not resolve" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            'ink: { value: "#1c1a15", job: "text" }',
+            'ink: { value: "#1c1a15" }'))
+        check("token frontmatter rejects a token without job",
+              r.returncode == 2 and "missing job" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            'display: { value: "Georgia", substitute: "Georgia", job: "display type, system serif" }',
+            'display: { value: "Georgia", job: "display type, system serif" }'))
+        check("token frontmatter rejects typography without substitute",
+              r.returncode == 2 and "missing substitute" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n",
+            ""))
+        check("design_gate rejects missing known gaps",
+              r.returncode == 2 and "Known gaps" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.split("---\n", 2)[2].replace(
+            "## Known gaps\n- Synthetic probe fixture: no build, no screenshots, states beyond checkout not covered.\n",
+            "Tokens: not applicable (Operate surface - category grammar leads).\n"
+            "Known gaps: not applicable (Operate surface - the five-second rule leads).\n"
+            "Composition: not applicable (Operate surface - the five-second rule leads).\n").replace(
+            "price chips in {colors.accent}", "price chips orange"))
+        check("token and known gaps exemption passes on Operate surface",
+              r.returncode == 0, r.stdout[-200:])
+        # consumers read the frontmatter: export + spec compliance
+        tok_out2 = os.path.join(td, "tokout2")
+        open(os.path.join(tok_proj, "DESIGN.md"), "w").write(tok_base)
+        r = run([py, os.path.join(scripts, "token_export.py"), tok_proj,
+                 "--out", tok_out2])
+        css_out = ""
+        if os.path.isfile(os.path.join(tok_out2, "tokens.css")):
+            css_out = open(os.path.join(tok_out2, "tokens.css")).read()
+        check("token_export reads token frontmatter",
+              r.returncode == 0 and "--ground: #f7f5ef" in css_out
+              and "--font-display: Georgia" in css_out, r.stdout[:120])
+        open(os.path.join(tok_proj, "index.html"), "w").write(
+            "<style>body{background:#f7f5ef;color:#1c1a15;"
+            "font-family:Georgia,serif}.a{color:#b3541e}</style>")
+        r = run([py, os.path.join(scripts, "spec_compliance.py"), tok_proj])
+        check("spec compliance reads token frontmatter",
+              r.returncode == 0, r.stdout[-160:])
         dr = os.path.join(td, "drprobe.html")
         with open(dr, "w") as f:
             f.write("<html><body><p>Lorem ipsum dolor sit amet, John Doe, user@example.com</p></body></html>")

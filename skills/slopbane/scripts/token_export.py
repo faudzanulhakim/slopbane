@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Token export: DESIGN.md tokens -> CSS vars, Tailwind, JSON, Figma.
 
-The DESIGN.md tokens table is the single source of truth; every other
-format is generated from it so the design record and the code cannot
-drift apart (token_drift.py checks the reverse direction).
+The DESIGN.md token frontmatter is the single source of truth; every
+other format is generated from it so the design record and the code
+cannot drift apart (token_drift.py checks the reverse direction).
+The legacy markdown tokens table is read as fallback for older
+projects:
 
-Parses markdown table rows under a Tokens heading:
   | --ground | #f4f1e8 | page background |
   | --font-display | "Archivo", sans-serif | |
-Also accepts `name: value` lines in a fenced tokens block.
 
 Outputs (into <project>/tokens/ by default):
   tokens.css       :root { --ground: #f4f1e8; ... }
@@ -25,20 +25,21 @@ import os
 import re
 import sys
 
-ROW = re.compile(r"^\|\s*(--[\w-]+|[a-z][\w-]*)\s*\|\s*([^|]+?)\s*\|", re.M)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import design_tokens
+
 KV = re.compile(r"^\s*(--[\w-]+|[a-z][\w-]*)\s*[:=]\s*(.+?)\s*$", re.M)
 
 
 def parse_tokens(md):
+    # Frontmatter first (single source of truth), legacy tokens table
+    # as fallback, then `name: value` lines in a fenced tokens block.
+    read = design_tokens.read_tokens(md)
+    if read["flat"]:
+        return {k.lstrip("-"): v for k, v in read["flat"].items()}
     tokens = {}
-    # table rows anywhere (tokens tables are the norm in DESIGN.md)
-    for name, val in ROW.findall(md):
-        val = val.strip().strip("`")
-        if val and val.lower() not in ("value", "nilai") and not set(val) <= {"-", " "}:
-            tokens[name.lstrip("-")] = val
-    if not tokens:
-        for name, val in KV.findall(md):
-            tokens[name.lstrip("-")] = val.strip().strip("`")
+    for name, val in KV.findall(md):
+        tokens[name.lstrip("-")] = val.strip().strip("`")
     return tokens
 
 
@@ -66,7 +67,8 @@ def main():
         return 1
     tokens = parse_tokens(open(md_path, encoding="utf-8", errors="replace").read())
     if not tokens:
-        print("no tokens found in DESIGN.md (expected a | name | value | table)")
+        print("no tokens found in DESIGN.md (expected token frontmatter "
+              "or a legacy | name | value | table)")
         return 2
     out = args.out or os.path.join(os.path.dirname(os.path.abspath(md_path)), "tokens")
     os.makedirs(out, exist_ok=True)

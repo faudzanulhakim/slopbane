@@ -1,6 +1,6 @@
 # slopbane
 
-**Version 1.7.0** · MIT · An anti-template skill for AI coding agents.
+**Version 1.8.0** · MIT · An anti-template skill for AI coding agents.
 
 slopbane keeps generated interfaces, source code, and product copy from reading as AI templates. It settles a product-specific direction before building, holds every visual and structural choice to a purpose test, verifies the result with two deterministic scanners, and closes with a PASS/FAIL gate report backed by evidence.
 
@@ -117,7 +117,7 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + liveliness dials (ENERGY/RHYTHM/MOTION declared in DESIGN.md, measured on the build; skipped when no dials are declared; `Lever:` lines add self-chosen strictness, and three declared-and-PASSed dials may serve as the alternative leg for the evidence-mass requirement in counterweight 5b1) + stop hook gate (fast subset on stop, 3 change-counted rounds, waivers in `.slopbane/waivers.json`, `--done` to close on the user's words) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
 | `scripts/dial_check.py` | Liveliness dials: measures ENERGY/RHYTHM/MOTION declared in DESIGN.md against the build (section variety plus spacing/layout variety, shipped motion via dial_motion.mjs including sticky pins, animation-name variety and scroll-snap, type hierarchy steps, focal singleness and hue discipline from the rendered styles), plus `Lever:` lines (focal/accent FAIL, whitespace/hierarchy warn, motif never measured). Exit 0 pass/skip, 2 mismatch, 1 infra error. |
 | `scripts/builder_brief.py` | Turns a filled DESIGN.md into a compact paste-ready BUILD SPEC block for builders and other agents. |
-| `scripts/design_gate.py` | Fails a build whose DESIGN.md lacks viewed references, visual traits, material system, tokens, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
+| `scripts/design_gate.py` | Fails a build whose DESIGN.md lacks viewed references, visual traits, material system, a valid token frontmatter (closed vocabulary, job per token, substitute per family role), known gaps, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
 | `scripts/design_check.py` | Measurable design rules on the built surface: spacing scale, type hierarchy, contrast (incl. APCA), touch targets, rhythm. |
 | `scripts/skeleton_gate.py` | Page-skeleton similarity against previously shipped builds; fails near-clones. |
 | `scripts/divergence.py` | Distance of a build from the slop corpus; fails template-close results. |

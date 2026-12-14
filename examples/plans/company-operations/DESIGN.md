@@ -1,6 +1,28 @@
-# PT Nusa Nikel — company / operations page
+---
+colors:
+  ground: { value: "#f2f0eb", job: "page ground" }
+  ink: { value: "#1a1d20", job: "text" }
+  muted: { value: "#5b5f67", job: "secondary text" }
+  accent: { value: "#9a6b1f", job: "single accent, ochre" }
+  hairline: { value: "#d8d2c4", job: "hairlines and card borders" }
+  card: { value: "#fffdf8", job: "card surface" }
+typography:
+  display: { value: "Barlow", substitute: "Barlow", job: "display type, open font" }
+  body: { value: "system-ui", substitute: "system-ui", job: "body type, system stack" }
+  h1: { value: "52px", job: "hero heading size, 28px below 700px" }
+  base: { value: "16px", job: "body size" }
+  num: { value: "40px", job: "proof number size" }
+spacing:
+  section: { value: "64px", job: "section padding" }
+  card: { value: "32px", job: "card padding" }
+  grid-gap: { value: "24px", job: "grid gap" }
+rounded:
+  card: { value: "4px", job: "card radius" }
+  button: { value: "4px", job: "button radius" }
+---
+# PT Nusa Nikel: company / operations page
 
-Direction decision: delegated — a company page for PT Nusa Nikel, a fictional Sulawesi nickel miner, not a sales landing. The page states what the company does, shows the numbers, walks the process, and shows one pit.
+Direction decision: delegated: a company page for PT Nusa Nikel, a fictional Sulawesi nickel miner, not a sales landing. The page states what the company does, shows the numbers, walks the process, and shows one pit.
 
 ## Product direction
 
@@ -23,37 +45,17 @@ Direction decision: delegated — a company page for PT Nusa Nikel, a fictional 
 
 - Type voice: Barlow, system-ui, sans-serif
 - Type voice: system-ui, -apple-system, Segoe UI, sans-serif
-- Ground #f2f0eb, ink #1a1d20, muted #5b5f67; accent #9a6b1f, hairline #d8d2c4.
-- Cards: warm white #fffdf8, radius 4px, 1px hairline, no shadow.
-- Buttons: radius 4px, ink fill, padding 12px 20px.
+- Ground {colors.ground}, ink {colors.ink}, muted {colors.muted}; accent {colors.accent}, hairline {colors.hairline}.
+- Cards: card surface {colors.card}, radius {rounded.card}, 1px hairline, no shadow.
+- Buttons: radius {rounded.button}, ink fill, padding 12px 20px.
 
-## Tokens
-
-| token | value | job |
-|---|---|---|
-| --ground | #f2f0eb | page ground |
-| --ink | #1a1d20 | text |
-| --muted | #5b5f67 | secondary text |
-| --accent | #9a6b1f | single accent, ochre |
-| --hairline | #d8d2c4 | hairlines and card borders |
-| --card | #fffdf8 | card surface |
-| --font-display | Barlow | display type |
-| --font-body | system-ui | body type |
-| --type-h1 | 52px | hero heading size (28px below 700px) |
-| --type-body | 16px | body size |
-| --type-num | 40px | proof number size |
-| --space-section | 64px | section padding |
-| --space-card | 32px | card padding |
-| --gap-grid | 24px | grid gap |
-| --radius-card | 4px | card radius |
-| --radius-btn | 4px | button radius |
 
 ## Signature decisions
 
-- One sentence as the whole first screen: "From Sulawesi rock to stainless steel." — the claim is the page, with a dateline above it and one factual line below it.
+- One sentence as the whole first screen: "From Sulawesi rock to stainless steel." The claim is the page, with a dateline above it and one factual line below it.
 - The ochre rail, the ink strip and the seam frame the statement: the rail names the company vertically, the strip carries the year, the seam is the ore seam, right-aligned under the statement to balance it. The rail and the strip are what push the render far enough from a light template for the visual fingerprint to pass (16 bits, histogram 0.13); a bare statement plus action sits 8 bits from a template and fails. Both are the committed colour that keeps the render off the washed centroid.
-- Numbers before process: the proof strip is the second screen — the four operations numbers do the persuading, not a second hero.
-- One bento for the process, one dossier for one pit — the page shows one pit whole, never a grid of pits.
+- Numbers before process: the proof strip is the second screen, the four operations numbers do the persuading, not a second hero.
+- One bento for the process, one dossier for one pit, the page shows one pit whole, never a grid of pits.
 
 ## Seed layout consequence
 
@@ -98,3 +100,9 @@ Composition arc: read the one-sentence claim -> trust the four operations number
 Dominant object: Pit 3, North Ridge - one pit shown whole as a schematic dossier, never a grid of pits.
 Wow moment: none - static fixture, no script; the peak is the statement framed by the ochre rail, ink strip and ore seam.
 Thread: none - the ochre rail, ink strip and seam are three separate framing elements, not one continuous element; the statement and the pit dossier carry the page.
+
+## Known gaps
+
+- Reference screenshots are stand-ins rendered from repo example pages; live mining company pages were not captured in this sandbox.
+- Operations numbers are labelled demo data; no real production figures were sourced for this fixture.
+- One pit dossier only; other pits, safety record, and reporting pages are outside this fixture.

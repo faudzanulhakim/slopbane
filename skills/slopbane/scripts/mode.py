@@ -276,7 +276,21 @@ def cmd_init(args):
         except Exception:
             sheet = ""
         with open(design, "w", encoding="utf-8") as f:
-            f.write(f"# DESIGN: {state['project']}\n\n"
+            f.write("---\n"
+                    "colors:\n"
+                    "  ground: { value: \"TODO\", job: \"page ground\" }\n"
+                    "  surface: { value: \"TODO\", job: \"raised surface\" }\n"
+                    "  ink: { value: \"TODO\", job: \"primary text\" }\n"
+                    "  accent: { value: \"TODO\", job: \"one accent, named jobs only\" }\n"
+                    "typography:\n"
+                    "  display: { value: \"TODO\", substitute: \"TODO\", job: \"display type voice\" }\n"
+                    "  body: { value: \"TODO\", substitute: \"TODO\", job: \"body type voice\" }\n"
+                    "spacing:\n"
+                    "  unit: { value: \"4px\", job: \"spacing grid unit\" }\n"
+                    "rounded:\n"
+                    "  card: { value: \"TODO\", job: \"card radius\" }\n"
+                    "---\n\n"
+                    f"# DESIGN: {state['project']}\n\n"
                     "## Surface\n- Kind: (landing / dashboard / commerce / docs / tool)\n"
                     "- Mode: (Persuade / Operate / Read / Experience)\n"
                     "- Category grammar references: (3-5 real references + extracted grammar)\n\n"
@@ -284,8 +298,7 @@ def cmd_init(args):
                     "- Temperament:\n- Material:\n- Motion temperament:\n- Signature move:\n- Forbidden moves:\n") +
                     "\n## Identity layer (freshness)\n- Signature data treatment:\n"
                     "- Material decision + reason:\n- Motion signature:\n\n"
-                    "## Tokens\n| Role | Value | Job |\n|---|---|---|\n"
-                    "| ground | | |\n| surface | | |\n| ink | | |\n| accent | | |\n\n"
+                    "## Known gaps\n- TODO: one uncovered state, surface, or limit (or none with a reason)\n\n"
                     "## Type\n- Pairing + one-line reason:\n- Ladder (max 7 steps):\n\n"
                     "## Flow map (existing projects)\n- Screens, order, primary path, states:\n\n"
                     "## Decisions log\n- (date) decision + reason; deviations from spec are recorded here, never silent.\n")

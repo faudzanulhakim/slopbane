@@ -1,6 +1,28 @@
-# Sorrel Goods — appointment-led commerce store
+---
+colors:
+  ground: { value: "#f4f1ea", job: "page ground" }
+  ink: { value: "#20241f", job: "text" }
+  muted: { value: "#6a6f63", job: "secondary text" }
+  accent: { value: "#7a5c2e", job: "single accent, brass" }
+  hairline: { value: "#ddd6c4", job: "hairlines and card borders" }
+  card: { value: "#fffdf6", job: "card surface" }
+typography:
+  display: { value: "Didot", substitute: "Playfair Display", job: "display type, high-contrast serif; substitute tracking loosened by 0.01em" }
+  body: { value: "system-ui", substitute: "system-ui", job: "body type, system stack" }
+  h1: { value: "46px", job: "hero heading size, 28px below 700px" }
+  base: { value: "16px", job: "body size" }
+  quote: { value: "32px", job: "quote size" }
+spacing:
+  section: { value: "64px", job: "section padding" }
+  card: { value: "44px", job: "card padding" }
+  grid-gap: { value: "24px", job: "grid gap" }
+rounded:
+  card: { value: "4px", job: "card radius" }
+  button: { value: "4px", job: "button radius" }
+---
+# Sorrel Goods: appointment-led commerce store
 
-Direction decision: delegated — appointment-led commerce store for the Sorrel Goods lots, not a cart storefront. The page shows one lot per screen and the appointment is the only action.
+Direction decision: delegated: appointment-led commerce store for the Sorrel Goods lots, not a cart storefront. The page shows one lot per screen and the appointment is the only action.
 
 ## Product direction
 
@@ -11,7 +33,7 @@ Direction decision: delegated — appointment-led commerce store for the Sorrel 
 ## Visual traits
 
 - Sticky nav with brand left, links centred, one appointment CTA at the right, one hairline, no blur.
-- Hero product: the Marlowe tote shown large (600px) on a dark ink panel, right-aligned, the tote drawn in paper and brass on dark — the product is the lead. A brass kicker rail at the far left carries the store name vertically. The rail and the dark panel are the committed colour and the dark mass: a first screen that is almost all light ground fails the visual fingerprint (2 bits from a template) and the washed centroid.
+- Hero product: the Marlowe tote shown large (600px) on a dark ink panel, right-aligned, the tote drawn in paper and brass on dark, the product is the lead. A brass kicker rail at the far left carries the store name vertically. The rail and the dark panel are the committed colour and the dark mass: a first screen that is almost all light ground fails the visual fingerprint (2 bits from a template) and the washed centroid.
 - The h1 breaks after "chestnut" with a `<br>` so the two lines balance ("bridle leather" is 48% of the first line); without the break the last line is the single word "leather" and render_check fails it as unbalanced.
 - One dossier per screen: bag drawing left, facts right (maker, material, measurements, provenance, price, status).
 - One fully-attributed quote, large serif type, no avatar.
@@ -21,35 +43,15 @@ Direction decision: delegated — appointment-led commerce store for the Sorrel 
 
 - Type voice: Didot, Georgia, serif
 - Type voice: system-ui, -apple-system, Segoe UI, sans-serif
-- Ground #f4f1ea, ink #20241f, muted #6a6f63; accent #7a5c2e, hairline #ddd6c4.
-- Cards: warm white #fffdf6, radius 4px, 1px hairline, no shadow.
-- Buttons: radius 4px, ink fill, padding 12px 20px.
+- Ground {colors.ground}, ink {colors.ink}, muted {colors.muted}; accent {colors.accent}, hairline {colors.hairline}.
+- Cards: card surface {colors.card}, radius {rounded.card}, 1px hairline, no shadow.
+- Buttons: radius {rounded.button}, ink fill, padding 12px 20px.
 
-## Tokens
-
-| token | value | job |
-|---|---|---|
-| --ground | #f4f1ea | page ground |
-| --ink | #20241f | text |
-| --muted | #6a6f63 | secondary text |
-| --accent | #7a5c2e | single accent, brass |
-| --hairline | #ddd6c4 | hairlines and card borders |
-| --card | #fffdf6 | card surface |
-| --font-display | Didot | display type |
-| --font-body | system-ui | body type |
-| --type-h1 | 46px | hero heading size (28px below 700px) |
-| --type-body | 16px | body size |
-| --type-quote | 32px | quote size |
-| --space-section | 64px | section padding |
-| --space-card | 44px | card padding |
-| --gap-grid | 24px | grid gap |
-| --radius-card | 4px | card radius |
-| --radius-btn | 4px | button radius |
 
 ## Signature decisions
 
-- One lot per screen: three dossiers, three different bags, never a grid — the anti-grid is the store's identity.
-- Hero product shown large (600px, over 60% of the content width) under its name, with no lead paragraph — the product is the lead.
+- One lot per screen: three dossiers, three different bags, never a grid, the anti-grid is the store's identity.
+- Hero product shown large (600px, over 60% of the content width) under its name, with no lead paragraph, the product is the lead.
 - Appointment-led purchase: the only action on the page is booking an appointment; there is no cart, no buy button, no price filter.
 - Nav-split with the CTA inside the collapsed menu at phone widths, never beside the menu button.
 
@@ -97,3 +99,9 @@ Composition arc: see the Marlowe tote whole -> read one lot per screen -> hear o
 Dominant object: the Marlowe tote, shown large (600px, over 60% of the content width) on the dark ink panel, paper and brass on dark.
 Wow moment: none - static fixture, no script; the peak is the tote shown whole under its name with no lead paragraph.
 Thread: none - the brass kicker rail and the dark panel are two separate elements, not one continuous thread; the dominant object carries the page.
+
+## Known gaps
+
+- Reference screenshots are stand-ins rendered from repo example pages; live resale store pages were not captured in this sandbox.
+- Appointment booking is a link only; no calendar, availability, or confirmation state is built.
+- Didot is not a web font; the Playfair Display substitute is an approximation, not metric-compatible.

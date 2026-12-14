@@ -34,6 +34,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import design_tokens
 
 
 def load_deep_scan():
@@ -52,29 +54,16 @@ def norm_hex(h):
 
 
 def parse_named_tokens(design_path):
-    """Tokens table -> {token-name-lower: hex}. Same table shape as
-    spec_compliance.py, but keeps the name so ground/accent can be found."""
-    tokens = {}
+    """Token frontmatter -> {token-name-lower: hex}; the legacy tokens
+    table is read as fallback. Keeps the name so ground/accent can be
+    found."""
     try:
         text = open(design_path, encoding="utf-8", errors="replace").read()
     except OSError:
-        return tokens
-    in_tokens = False
-    for line in text.splitlines():
-        if re.match(r"^##\s+Tokens\b", line, re.I):
-            in_tokens = True
-            continue
-        if in_tokens and re.match(r"^##\s+", line):
-            break
-        if not in_tokens or not line.strip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 2 or cells[0].lower() in ("token", "---"):
-            continue
-        m = re.search(r"#[0-9a-fA-F]{3,8}\b", cells[1])
-        if m:
-            tokens[cells[0].lower()] = norm_hex(m.group(0))
-    return tokens
+        return {}
+    read = design_tokens.read_tokens(text)
+    return {"--" + name: norm_hex(value)
+            for name, value in read["colors"].items()}
 
 
 def find_token(tokens, names):

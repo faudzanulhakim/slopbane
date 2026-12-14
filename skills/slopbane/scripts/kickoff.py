@@ -11,6 +11,7 @@ section, then runs design_gate --strict and exits with its verdict. A build
 (or a builder handoff) that starts here cannot silently skip research: the
 gate stays red until refs are captured and the record is filled.
 """
+# slopbane-disable vague-todo: scaffold placeholders keep the design gate red until the record is filled
 import argparse
 import json
 import os
@@ -19,7 +20,22 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-SCAFFOLD = """# DESIGN.md: {name}
+SCAFFOLD = """---
+colors:
+  ground: {{ value: "TODO", job: "page ground" }}
+  ink: {{ value: "TODO", job: "primary text" }}
+  accent: {{ value: "TODO", job: "one accent, named jobs only" }}
+typography:
+  display: {{ value: "TODO", substitute: "TODO", job: "display type voice" }}
+  body: {{ value: "TODO", substitute: "TODO", job: "body type voice" }}
+  base: {{ value: "TODO", job: "base font size, type scale at most 7 steps" }}
+spacing:
+  unit: {{ value: "4px", job: "spacing grid unit, all spacing multiples" }}
+rounded:
+  card: {{ value: "TODO", job: "card radius" }}
+---
+
+# DESIGN.md: {name}
 
 Direction decision: TBD
 
@@ -62,20 +78,13 @@ card/list anatomy, density, one not-generated tell). Screenshots live in
 ## Reference skeletons
 - TODO-name: topbar, hero, grid, footer
 
-## Tokens
-| token | value | job |
-|---|---|---|
-| --ground | TODO | page ground |
-| --ink | TODO | primary text |
-| --accent | TODO | one accent, named jobs only |
-| --font-display | TODO | display type voice |
-| --size-base | TODO | base font size (type scale <= 7 steps) |
-| --space-unit | 4px | spacing grid unit (all spacing multiples) |
-
 ## Signature decisions
 - TODO: a screenshot-visible decision present in no reference
 - TODO: second
 - TODO: third (at least one signature must move the layout itself: grid, asymmetry, overlap, region order, density - color/type-only signatures fail the gate)
+
+## Known gaps
+- TODO: one uncovered state, surface, or limit, named specifically (or none with a reason)
 {starter_section}"""
 
 STARTER_SECTION = """
