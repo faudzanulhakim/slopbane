@@ -281,6 +281,11 @@ fn rules() -> &'static Vec<Rule> {
             Rule { id: "no-disabled-state", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "disabled controls in markup with no disabled styling, the state exists but is undesigned", check: None },
             Rule { id: "monotonous-spacing", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "every section padded identically, rhythm replaced by repetition", check: None },
             Rule { id: "pointer-no-raf", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "pointermove writes styles without requestAnimationFrame, layout thrash on every mousemove", check: None },
+            // Second-wave tells (v2.0.0, references/clean-modern.md): dose bars.
+            Rule { id: "eyebrow-density", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "eyebrow label over every heading, structure replaced by a stamp", check: None },
+            Rule { id: "radius-monotony", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "one border-radius value on every element, radius carries no role", check: None },
+            Rule { id: "centered-everything", category: "ui", severity: "advisory", scopes: UI_EXT, pattern: "", message: "everything centered, the page never commits to an edge", check: None },
+            Rule { id: "middle-dot-meta", category: "copy", severity: "advisory", scopes: COPY_EXT, pattern: "", message: "middle-dot meta lines repeated, separators doing the hierarchy work", check: None },
         ]
     })
 }
@@ -628,6 +633,30 @@ fn tw_color_rx() -> &'static Regex {
 fn tag_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"</?([a-zA-Z][a-zA-Z0-9-]*)").unwrap())
+}
+fn eyebrow_density_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"(?i)class(Name)?\s*=\s*["'][^"']*\b(eyebrow|kicker|overline)\b"#).unwrap())
+}
+fn h2_tag_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)<h2\b").unwrap())
+}
+fn rounded_class_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\brounded-(sm|md|lg|xl|2xl|3xl)\b").unwrap())
+}
+fn center_signal_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)text-align\s*:\s*center|text-center\b").unwrap())
+}
+fn left_signal_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?i)text-align\s*:\s*left|text-left\b").unwrap())
+}
+fn dot_meta_rx() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"\s·\s|&middot;").unwrap())
 }
 fn triad_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -2527,6 +2556,29 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         if pointer_move && text.contains(".style") && !low.contains("requestanimationframe") {
             add(rule_by_id("pointer-no-raf"), 1, "pointermove writes styles without requestAnimationFrame", &mut findings);
         }
+        // Second-wave dose rules (v2.0.0), mirror of slopbane.py.
+        let eyebrows = eyebrow_density_rx().find_iter(&text).count();
+        let h2_count = h2_tag_rx().find_iter(&text).count();
+        if eyebrows >= 4 && h2_count >= 3 && eyebrows >= h2_count {
+            add(rule_by_id("eyebrow-density"), 1, &format!("{eyebrows} eyebrow labels over {h2_count} headings"), &mut findings);
+        }
+        let radius_decls: Vec<String> = radius_val_rx().captures_iter(&text)
+            .map(|c| c[1].split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase())
+            .filter(|v| v != "0" && v != "0px" && !v.contains("999") && v != "50%")
+            .collect();
+        let rounded_classes: Vec<String> = rounded_class_rx().captures_iter(&text).map(|c| c[1].to_string()).collect();
+        let distinct_radius: HashSet<&String> = radius_decls.iter().collect();
+        let distinct_rounded: HashSet<&String> = rounded_classes.iter().collect();
+        if radius_decls.len() >= 8 && distinct_radius.len() == 1 {
+            add(rule_by_id("radius-monotony"), 1, &format!("{} border-radius declarations, all '{}'", radius_decls.len(), radius_decls[0]), &mut findings);
+        } else if rounded_classes.len() >= 8 && distinct_rounded.len() == 1 {
+            add(rule_by_id("radius-monotony"), 1, &format!("{} rounded-{} classes, no other radius step", rounded_classes.len(), rounded_classes[0]), &mut findings);
+        }
+        let center_signals = center_signal_rx().find_iter(&text).count();
+        let left_signals = left_signal_rx().find_iter(&text).count();
+        if center_signals >= 8 && left_signals <= 1 {
+            add(rule_by_id("centered-everything"), 1, &format!("{center_signals} centering signals, {left_signals} left-aligned"), &mut findings);
+        }
         if [".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"].contains(&ext.as_str()) {
             let label_fors: HashSet<String> = label_for_rx().captures_iter(&text).map(|c| c[1].to_string()).collect();
             let label_spans: Vec<(usize, usize)> = label_span_rx().find_iter(&text).map(|m| (m.start(), m.end())).collect();
@@ -2580,6 +2632,11 @@ fn scan_file(path: &str, data: &[u8]) -> FileResult {
         }
         if triads >= 3 {
             add(rule_by_id("triad-copy"), 1, &format!("{triads} adjective triads"), &mut findings);
+        }
+        // Middle-dot meta (v2.0.0): separator-built meta lines repeated.
+        let dot_meta = count_outside(dot_meta_rx(), &text, &spans);
+        if dot_meta >= 6 {
+            add(rule_by_id("middle-dot-meta"), 1, &format!("{dot_meta} middle-dot meta separators"), &mut findings);
         }
         // M2+M5 slop-word: hits in visible copy only; purpose above the
         // dose bar, advisory below.

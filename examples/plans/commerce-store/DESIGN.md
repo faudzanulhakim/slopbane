@@ -110,6 +110,13 @@ Product ritual: a buyer studies one lot whole, then books an appointment to see 
 Not copied from reference: the cart storefront grid of the reference retailers; one lot per screen leads instead.
 Taste profile: appointment-led commerce with one object per screen; direction delegated for this fixture.
 
+## States
+Empty state: not applicable (static fixture page; the lot list is fixed content, no data load)
+Loading state: not applicable (static fixture page; nothing fetches)
+Error state: not applicable (static fixture page; the appointment action is not wired in this fixture)
+Success state: not applicable (static fixture page; no booking completes here)
+Signature interaction: not applicable (static fixture with no script; the appointment panel is the visual peak)
+
 ## Known gaps
 
 - Reference screenshots are stand-ins rendered from repo example pages; live resale store pages were not captured in this sandbox.

@@ -146,6 +146,28 @@ object line, and the not-copied line. The taste record is one
 `Taste profile:` line, or a `Taste experiment:` line when the
 direction leaves the profile on purpose.
 
+## States and signature interaction records (v2.0.0)
+
+Two body records join the format. Full doctrine lives in
+`references/clean-modern.md`. The shapes the gate reads:
+
+```markdown
+## States
+Empty state: the crate shows three starter records and one add action.
+Loading state: skeleton rows hold the list height while records load.
+Error state: the failed sync names the record and offers retry.
+Success state: the saved record lands at the top of the crate.
+Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.
+```
+
+Each state line names what the user sees. A state that cannot occur
+records not applicable with a reason on the same line. A surface
+with no data states at all records one exemption line with the
+reason: `States record: not applicable (static page, no data load)`.
+The signature interaction names the element and the movement; a
+vague-only record fails. Operate and Read surfaces may record the
+signature interaction as not applicable with a reason.
+
 ## Operate and Read exemption
 
 Operate and Read surfaces may record exemption lines instead of the

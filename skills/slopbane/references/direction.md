@@ -134,6 +134,23 @@ the brief unless they are the product identity. A brief that locks
 zero radius with flat blocks and packed density is a stiffness
 warning and needs an explicit owner decision first.
 
+## Clean modern record (v2.0.0)
+
+See `references/clean-modern.md`. Two records join DESIGN.md before
+BUILD, and the gate enforces them:
+
+- States record: `Empty state:`, `Loading state:`, `Error state:`
+  and `Success state:` lines for the primary surface, each naming
+  what the user sees, or not applicable with a reason.
+- Signature interaction: one named brand-driven interaction with
+  its element and movement. A vague record fails, the same bar as
+  signature decisions.
+
+The direction round also names the editorial centroid beside the
+washed and glow centroids: cream ground, serif display, terracotta
+accent, eyebrow over every heading. Landing there without a product
+reason is a direction failure.
+
 ## Presenting design choices at project start
 
 When a project starts, the user picks the design direction from presented options, not from a single take-it-or-leave-it proposal. Present 2-3 directions (the assigned world plus challengers that survive the category grammar), each as a compact card:

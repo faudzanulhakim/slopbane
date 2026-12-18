@@ -435,10 +435,10 @@ def main():
             check("saas-2026-cluster silent on support-only page (rust parity)",
                   "saas-2026-cluster" not in rule_ids([rust_bin], support_only))
         r = run(det + ["--list-rules"])
-        check("list-rules shows layers and 153 rules",
+        check("list-rules shows layers and 157 rules",
               r.returncode == 0 and "\nsaas-2026-cluster\tui\tpurpose\tdelivery\t" in r.stdout
               and "\nem-dash\tcopy\tadvisory\tstyle\t" in r.stdout
-              and r.stdout.strip().endswith("153 rules."), r.stdout[-80:])
+              and r.stdout.strip().endswith("157 rules."), r.stdout[-80:])
 
     # 4g. liveliness dials (slice 2026-12-05): DESIGN.md declares
     # Dial: ENERGY n / RHYTHM n / MOTION n (1-3 each); dial_check
@@ -629,7 +629,12 @@ def main():
         "- https://c.example concept, feature ideas only: synthetic probe URL.\n"
         "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n"
         "Product ritual: the owner checks the price chip, then pays from saldo.\n"
-        "Not copied from reference: the reference card grid composition; the split hero leads instead.\n")
+        "Not copied from reference: the reference card grid composition; the split hero leads instead.\n"
+        "Empty state: the crate shows three starter records and one add action.\n"
+        "Loading state: skeleton rows hold the list height while records load.\n"
+        "Error state: the failed sync names the record and offers retry.\n"
+        "Success state: the saved record lands at the top of the crate.\n"
+        "Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.\n")
     MINI_SLOP = (
         "<!doctype html><html><head><title>Slop</title>"
         "<style>.hero{background:linear-gradient(135deg,#7c3aed,#ec4899);"
@@ -729,6 +734,13 @@ Direction decision: delegated \u2014 kit-list spec-sheet store, not a hero-led s
 Taste profile: clean modern retail, spec-led pages the owner accepted before; no experiment declared.
 Product ritual: a hiker writes the kit list on paper, then checks each item against its spec sheet before ordering.
 Not copied from reference: the hero-led storefront composition of the reference retailers; the kit list leads instead.
+
+## States
+Empty state: not applicable (static fixture; the kit list is fixed content, no data load)
+Loading state: not applicable (static fixture; nothing fetches)
+Error state: not applicable (static fixture; the order action is not wired here)
+Success state: not applicable (static fixture; no order completes here)
+Signature interaction: not applicable (static fixture with no script; the route card overlap is the visual peak)
 
 Note: the reference screenshots in .slopbane/refs/ are stand-ins, renders of the repo's own docs/showcase/ticketing.html, labelled as such. Live reference screenshots cannot be captured in this sandbox (Chrome here cannot reach the internet).
 
@@ -2602,6 +2614,55 @@ print("rounds OK")
         except Exception:
             ids5 = set()
         check("pointer-no-raf probe (python)", "pointer-no-raf" in ids5, ",".join(sorted(ids5)))
+        # second-wave tell probes (v2.0.0): eyebrow density, radius
+        # monotony, centered everything, middle-dot meta. Each rule
+        # gets a firing fixture and a silent control, python + rust.
+        sw_eye = "".join(
+            f'<p class="eyebrow">Section {i}</p><h2>Heading {i}</h2>'
+            for i in range(5))
+        sw_rad = "".join(f".c{i}{{border-radius:12px}}" for i in range(9))
+        sw_cen = "".join(f'<p class="text-center">line {i}</p>' for i in range(9))
+        sw_dot = "".join(f"<p>Jakarta \u00b7 2026 \u00b7 Hall {i}</p>" for i in range(7))
+        sw_pos = os.path.join(td, "second-wave.html")
+        open(sw_pos, "w").write(
+            "<html><head><title>Probe</title><style>" + sw_rad +
+            "</style></head><body>" + sw_eye + sw_cen + sw_dot +
+            "</body></html>")
+        sw_neg = os.path.join(td, "second-wave-neg.html")
+        open(sw_neg, "w").write(
+            "<html><head><title>Probe</title><style>"
+            ".a{border-radius:4px}.b{border-radius:8px}"
+            ".c{border-radius:16px}.d{border-radius:24px}</style></head>"
+            "<body><p class=\"eyebrow\">One</p><h2>A</h2><h2>B</h2><h2>C</h2>"
+            "<p class=\"text-center\">hero</p><p class=\"text-left\">body</p>"
+            "<p>Jakarta \u00b7 2026</p></body></html>")
+        want_sw = {"eyebrow-density", "radius-monotony",
+                   "centered-everything", "middle-dot-meta"}
+        rsw = run([py, os.path.join(scripts, "slopbane.py"), "--json", sw_pos])
+        try:
+            dsw = json.loads(rsw.stdout)
+            ids_sw = {f["rule"] for res in dsw["results"] for f in res["findings"]}
+        except Exception:
+            ids_sw = set()
+        check("second-wave tells probe (python)", want_sw <= ids_sw,
+              ",".join(sorted(want_sw - ids_sw)))
+        rswn = run([py, os.path.join(scripts, "slopbane.py"), "--json", sw_neg])
+        try:
+            dswn = json.loads(rswn.stdout)
+            ids_swn = {f["rule"] for res in dswn["results"] for f in res["findings"]}
+        except Exception:
+            ids_swn = set()
+        check("second-wave tells silent on control (python)",
+              not (want_sw & ids_swn), ",".join(sorted(want_sw & ids_swn)))
+        if os.path.isfile(rust_bin):
+            rrsw = run([rust_bin, "--json", sw_pos])
+            try:
+                drsw = json.loads(rrsw.stdout)
+                rids_sw = {f["rule"] for res in drsw["results"] for f in res["findings"]}
+            except Exception:
+                rids_sw = set()
+            check("second-wave tells probe (rust parity)", rids_sw == ids_sw,
+                  ",".join(sorted(ids_sw ^ rids_sw)))
         # design_gate: signature must include a layout decision
         dproj = os.path.join(td, "dproj")
         os.makedirs(dproj)
@@ -2806,7 +2867,12 @@ print("rounds OK")
                     "- https://a.com concept, feature ideas only: synthetic probe URL, no live reference viewed.\n"
                     "- https://b.com concept, feature ideas only: synthetic probe URL.\n"
                     "- https://c.com concept, feature ideas only: synthetic probe URL.\n"
-                    "Taste profile: synthetic probe fixture; direction user-picked from cards.\n")
+                    "Taste profile: synthetic probe fixture; direction user-picked from cards.\n"
+                    "Empty state: the alert list shows the last quiet hour and the acknowledge action.\n"
+                    "Loading state: skeleton rows hold the alert list height while alerts load.\n"
+                    "Error state: the failed feed names the source and offers retry.\n"
+                    "Success state: the acknowledged alert collapses with its timestamp shown.\n"
+                    "Signature interaction: not applicable (Operate surface; the five-second rule leads).\n")
         r = run([sys.executable, os.path.join(skill, "scripts", "design_gate.py"), dg])
         check("design_gate passes a complete DESIGN.md", r.returncode == 0 and "PASS" in r.stdout, r.stdout[:80])
         sk_env = dict(os.environ, SLOPBANE_SKELETON_REGISTRY=os.path.join(td, "skel.json"))
@@ -2957,6 +3023,30 @@ print("rounds OK")
             "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n", ""))
         check("design_gate rejects a missing taste profile",
               r.returncode == 2 and "Taste profile" in r.stdout,
+              r.stdout[-200:])
+        # clean-modern record probes (v2.0.0): states record and
+        # signature interaction. tok_base carries both records, so the
+        # valid-record PASS above covers the pass side.
+        r = tok_gate(tok_base)
+        check("states and signature interaction records pass design_gate",
+              r.returncode == 0
+              and "PASS  States recorded" in r.stdout
+              and "PASS  Signature interaction" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Error state: the failed sync names the record and offers retry.\n", ""))
+        check("design_gate rejects a missing error state",
+              r.returncode == 2 and "States recorded" in r.stdout
+              and "error" in r.stdout, r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.\n",
+            "Signature interaction: smooth modern animations everywhere.\n"))
+        check("design_gate rejects a vague signature interaction",
+              r.returncode == 2 and "Signature interaction" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.\n", ""))
+        check("design_gate rejects a missing signature interaction",
+              r.returncode == 2 and "Signature interaction" in r.stdout,
               r.stdout[-200:])
         # consumers read the frontmatter: export + spec compliance
         tok_out2 = os.path.join(td, "tokout2")
@@ -3845,7 +3935,7 @@ print("rounds OK")
                  "--agent", "muse", "--scope", "project", "--project-dir", td])
         ok = (r.returncode == 0
               and "install selftest: PASS" in r.stdout
-              and "153 rules." in r.stdout
+              and "157 rules." in r.stdout
               and os.path.isfile(os.path.join(td, ".agents", "skills", "slopbane", "SKILL.md")))
         check("installer smoke check passes on a fresh install", ok, r.stdout[-160:])
         r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),

@@ -107,6 +107,13 @@ Product ritual: a hiker checks the beam numbers against the trail ahead, then or
 Not copied from reference: the hero-led storefront of the reference retailers; the spec numbers lead instead.
 Taste profile: spec-led pages with proof numbers first; direction delegated for this fixture.
 
+## States
+Empty state: not applicable (static fixture page; the spec table is fixed content)
+Loading state: not applicable (static fixture page; nothing fetches)
+Error state: not applicable (static fixture page; the order action is not wired in this fixture)
+Success state: not applicable (static fixture page; no order completes here)
+Signature interaction: not applicable (static fixture with no script; the beam panel is the visual peak)
+
 ## Known gaps
 
 - Reference screenshots are stand-ins rendered from repo example pages; live retailer pages were not captured in this sandbox.

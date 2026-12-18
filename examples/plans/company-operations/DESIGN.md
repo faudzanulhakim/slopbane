@@ -111,6 +111,13 @@ Product ritual: a buyer checks where the ore comes from, then walks the process 
 Not copied from reference: the investor-relations news grid of the reference miners; one pit dossier leads instead.
 Taste profile: numbers first with one site shown whole; direction delegated for this fixture.
 
+## States
+Empty state: not applicable (static fixture page; operations figures are fixed content)
+Loading state: not applicable (static fixture page; nothing fetches)
+Error state: not applicable (static fixture page; no form or data call is wired here)
+Success state: not applicable (static fixture page; no action completes here)
+Signature interaction: not applicable (static fixture with no script; the pit-to-port sequence carries the page)
+
 ## Known gaps
 
 - Reference screenshots are stand-ins rendered from repo example pages; live mining company pages were not captured in this sandbox.

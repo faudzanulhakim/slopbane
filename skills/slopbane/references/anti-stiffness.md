@@ -123,3 +123,8 @@ Calibration examples, both gate-green and eye-rejected:
 When the eye rejects a gate-green build, the rejection is data about
 the direction. Record it in the taste profile before proposing the
 next direction. Never defend the build with its scores.
+
+The positive craft layer that replaces the rejected direction lives
+in `references/clean-modern.md` (v2.0.0): calm density, designed
+states, quiet signature motion, and the editorial centroid named
+beside the washed and glow centroids.

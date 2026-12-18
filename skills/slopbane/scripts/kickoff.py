@@ -65,6 +65,13 @@ Not copied from reference: TODO (one composition element deliberately not taken)
 
 Taste profile: TODO (the owner's proven taste in one line, or a Taste experiment line with explicit approval)
 
+## States
+Empty state: TODO (what the user sees with no data, and the first action)
+Loading state: TODO (what holds the layout while data loads)
+Error state: TODO (the failed thing named, plus the recovery)
+Success state: TODO (the specific outcome confirmed)
+Signature interaction: TODO (one named brand-driven interaction: element, trigger, movement, duration; or not applicable with a reason)
+
 ## Visual traits
 TODO: per reference, what you actually saw (type voice, color behavior,
 card/list anatomy, density, one not-generated tell). Screenshots live in

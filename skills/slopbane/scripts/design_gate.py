@@ -55,6 +55,16 @@ the gate when the record is missing its load-bearing sections:
     profile on purpose. An unrecorded profile means the agent's
     default taste picks the direction, and the default drifts to
     loud systems that show off instead of the owner's proven taste.
+  - States record (v2.0.0): the primary surface records its designed
+    data states before build: empty, loading, error, success. Each
+    state names what the user sees, or records not applicable with a
+    reason. A happy-path-only record ships an unfinished screen,
+    however clean the happy path looks (references/clean-modern.md).
+  - Signature interaction (v2.0.0): one named brand-driven
+    interaction or motion, recorded with its element and movement.
+    A vague record decides nothing, the same failure as a vague
+    signature decision. Operate/Read surfaces may record the
+    exemption line instead.
   - reference screenshots present in .slopbane/refs/ (warn if absent)
 
 Usage: design_gate.py <project> [--strict]
@@ -253,6 +263,65 @@ def taste_profile_ok(text):
         r"(?im)^\s*[-*]?\s*taste (profile|experiment)\s*:\s*\S+", text))
 
 
+STATE_NAMES = ("empty", "loading", "error", "success")
+
+
+def states_ok(text):
+    """States record (v2.0.0, references/clean-modern.md).
+
+    The primary surface records each designed data state on its own
+    line, naming what the user sees:
+
+      Empty state: the crate shows three starter records and one add action.
+      Loading state: skeleton rows hold the list height while records load.
+      Error state: the failed sync names the record and offers retry.
+      Success state: the saved record lands at the top of the crate.
+
+    A state that cannot occur records not applicable with a reason
+    on the same line. A whole-record exemption line covers surfaces
+    with no data states at all, with the reason named.
+    """
+    if re.search(r"(?im)^\s*[-*]?\s*states record\s*:\s*not applicable\s*\(.+\)",
+                 text):
+        return True, ""
+    missing = []
+    for name in STATE_NAMES:
+        m = re.search(r"(?im)^\s*[-*]?\s*" + name + r" state\s*:\s*(.+)$", text)
+        if not m or len(m.group(1).split()) < 3:
+            missing.append(name)
+    if missing:
+        return False, "states not recorded: " + ", ".join(missing)
+    return True, ""
+
+
+def signature_interaction_ok(text):
+    """Signature interaction record (v2.0.0, references/clean-modern.md).
+
+    One named brand-driven interaction or motion: the element, the
+    trigger, the movement. The record must carry a concrete anchor
+    (a duration, an element, a movement verb with an object), the
+    same concreteness bar as signature decisions. Operate/Read
+    surfaces record the exemption line instead.
+    """
+    m = re.search(r"(?im)^\s*[-*]?\s*signature interaction\s*:\s*(.+)$", text)
+    if not m:
+        return False, "no signature interaction recorded"
+    body = m.group(1).strip()
+    if re.match(r"(?i)not applicable\s*\(.+\)", body):
+        return True, ""
+    if len(body.split()) < 4:
+        return False, "signature interaction record too thin to build from"
+    concrete = CONCRETE_WORDS.search(body) or re.search(
+        r"\b(ms|milliseconds|hover|click|drag|scroll|press|tap|swipe|"
+        r"spin|slide|lift|tilt|expand|collapse|flip|pull|push)\b", body, re.I)
+    if not concrete:
+        return False, "signature interaction is vague-only, name the element and movement"
+    if VAGUE_WORDS.search(body) and not re.search(r"\d", body) \
+            and not CONCRETE_WORDS.search(body):
+        return False, "signature interaction is vague-only, name the element and movement"
+    return True, ""
+
+
 
 # The 23 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
@@ -339,6 +408,8 @@ CHECKS = [
     ("Reference provenance recorded (shipped vs concept)", provenance_ok),
     ("Identity record (ritual + dominant object + not copied)", identity_ok),
     ("Taste profile recorded", taste_profile_ok),
+    ("States recorded (empty, loading, error, success)", states_ok),
+    ("Signature interaction recorded", signature_interaction_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),
     ("Signature decisions are concrete (no vague-only bullets)", signature_concrete_ok),
     ("Visual traits depth (>=3 lines)", traits_depth_ok),

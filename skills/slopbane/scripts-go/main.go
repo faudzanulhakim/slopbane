@@ -256,6 +256,11 @@ var rules = []*Rule{
 	{"no-disabled-state", "ui", "advisory", uiExt, "", "disabled controls in markup with no disabled styling, the state exists but is undesigned", nil, nil},
 	{"monotonous-spacing", "ui", "advisory", uiExt, "", "every section padded identically, rhythm replaced by repetition", nil, nil},
 	{"pointer-no-raf", "ui", "advisory", uiExt, "", "pointermove writes styles without requestAnimationFrame, layout thrash on every mousemove", nil, nil},
+	// Second-wave tells (v2.0.0, references/clean-modern.md): dose bars.
+	{"eyebrow-density", "ui", "advisory", uiExt, "", "eyebrow label over every heading, structure replaced by a stamp", nil, nil},
+	{"radius-monotony", "ui", "advisory", uiExt, "", "one border-radius value on every element, radius carries no role", nil, nil},
+	{"centered-everything", "ui", "advisory", uiExt, "", "everything centered, the page never commits to an edge", nil, nil},
+	{"middle-dot-meta", "copy", "advisory", copyExt, "", "middle-dot meta lines repeated, separators doing the hierarchy work", nil, nil},
 }
 
 func videoSegments(line string) []string {
@@ -531,6 +536,13 @@ var (
 	mutedRx     = regexp.MustCompile(`(?i)\bmuted\b`)
 	thanksRx    = regexp.MustCompile(`(?i)thank you|thanks|terima kasih|berhasil terkirim|pesan terkirim|message sent|successfully (sent|submitted)|we('ll| will) be in touch`)
 	sectionPadRx = regexp.MustCompile(`(?i)\bsection[^{]*\{[^}]*?padding\s*:\s*([^;}{]+)`)
+	eyebrowDensityRx = regexp.MustCompile(`(?i)class(Name)?\s*=\s*["'][^"']*\b(eyebrow|kicker|overline)\b`)
+	h2TagRx = regexp.MustCompile(`(?i)<h2\b`)
+	radiusDeclRx = regexp.MustCompile(`(?i)border-radius\s*:\s*([^;}{]+)`)
+	roundedClassRx = regexp.MustCompile(`\brounded-(sm|md|lg|xl|2xl|3xl)\b`)
+	centerSignalRx = regexp.MustCompile(`(?i)text-align\s*:\s*center|text-center\b`)
+	leftSignalRx = regexp.MustCompile(`(?i)text-align\s*:\s*left|text-left\b`)
+	dotMetaRx = regexp.MustCompile(`\s·\s|&middot;`)
 	disabledAttrRx = regexp.MustCompile(`(?i)<(button|input|select|textarea)\b[^>]*\bdisabled\b`)
 )
 
@@ -2246,6 +2258,40 @@ func scanFile(path string, data []byte) FileResult {
 		if pointerMove && strings.Contains(text, ".style") && !strings.Contains(low, "requestanimationframe") {
 			add(byID["pointer-no-raf"], 1, "pointermove writes styles without requestAnimationFrame")
 		}
+		// Second-wave dose rules (v2.0.0), mirror of slopbane.py.
+		eyebrows := len(eyebrowDensityRx.FindAllStringIndex(text, -1))
+		h2Count := len(h2TagRx.FindAllStringIndex(text, -1))
+		if eyebrows >= 4 && h2Count >= 3 && eyebrows >= h2Count {
+			add(byID["eyebrow-density"], 1, fmt.Sprintf("%d eyebrow labels over %d headings", eyebrows, h2Count))
+		}
+		var radiusDecls []string
+		for _, m := range radiusDeclRx.FindAllStringSubmatch(text, -1) {
+			v := strings.Join(strings.Fields(strings.ToLower(m[1])), " ")
+			if v != "0" && v != "0px" && !strings.Contains(v, "999") && v != "50%" {
+				radiusDecls = append(radiusDecls, v)
+			}
+		}
+		var roundedClasses []string
+		for _, m := range roundedClassRx.FindAllStringSubmatch(text, -1) {
+			roundedClasses = append(roundedClasses, m[1])
+		}
+		distinctOf := func(vals []string) int {
+			seen := map[string]bool{}
+			for _, v := range vals {
+				seen[v] = true
+			}
+			return len(seen)
+		}
+		if len(radiusDecls) >= 8 && distinctOf(radiusDecls) == 1 {
+			add(byID["radius-monotony"], 1, fmt.Sprintf("%d border-radius declarations, all '%s'", len(radiusDecls), radiusDecls[0]))
+		} else if len(roundedClasses) >= 8 && distinctOf(roundedClasses) == 1 {
+			add(byID["radius-monotony"], 1, fmt.Sprintf("%d rounded-%s classes, no other radius step", len(roundedClasses), roundedClasses[0]))
+		}
+		centerSignals := len(centerSignalRx.FindAllStringIndex(text, -1))
+		leftSignals := len(leftSignalRx.FindAllStringIndex(text, -1))
+		if centerSignals >= 8 && leftSignals <= 1 {
+			add(byID["centered-everything"], 1, fmt.Sprintf("%d centering signals, %d left-aligned", centerSignals, leftSignals))
+		}
 		if ext == ".html" || ext == ".htm" || ext == ".jsx" || ext == ".tsx" || ext == ".vue" || ext == ".svelte" {
 			labelFors := map[string]bool{}
 			for _, m := range labelForRx.FindAllStringSubmatch(text, -1) {
@@ -2311,6 +2357,10 @@ func scanFile(path string, data []byte) FileResult {
 		}
 		if triads >= 3 {
 			add(byID["triad-copy"], 1, fmt.Sprintf("%d adjective triads", triads))
+		}
+		// Middle-dot meta (v2.0.0): separator-built meta lines repeated.
+		if dotMeta := countOutside(dotMetaRx, text, spans); dotMeta >= 6 {
+			add(byID["middle-dot-meta"], 1, fmt.Sprintf("%d middle-dot meta separators", dotMeta))
 		}
 		// M2+M5 slop-word: hits in visible copy only; purpose above the
 		// dose bar, advisory below.

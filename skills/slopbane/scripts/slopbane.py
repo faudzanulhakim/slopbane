@@ -476,6 +476,18 @@ RULES = [
      "every section padded identically, rhythm replaced by repetition"),
     ("pointer-no-raf", "ui", "advisory", UI_EXT, None,
      "pointermove writes styles without requestAnimationFrame, layout thrash on every mousemove"),
+    # Second-wave tells (v2.0.0, references/clean-modern.md): the
+    # editorial centroid. Each rule is a dose bar, never a single
+    # instance: one eyebrow, one radius, one centered block and one
+    # middle dot are all legitimate choices.
+    ("eyebrow-density", "ui", "advisory", UI_EXT, None,
+     "eyebrow label over every heading, structure replaced by a stamp"),
+    ("radius-monotony", "ui", "advisory", UI_EXT, None,
+     "one border-radius value on every element, radius carries no role"),
+    ("centered-everything", "ui", "advisory", UI_EXT, None,
+     "everything centered, the page never commits to an edge"),
+    ("middle-dot-meta", "copy", "advisory", COPY_EXT, None,
+     "middle-dot meta lines repeated, separators doing the hierarchy work"),
 ]
 
 SEVERITY_WEIGHT = {"hard": 10, "purpose": 5, "quality": 3, "advisory": 1}
@@ -1756,6 +1768,43 @@ def scan_file(path):
         pointer_move = "pointermove" in low or "mousemove" in low
         if pointer_move and ".style" in text and "requestanimationframe" not in low:
             add(by_id["pointer-no-raf"], 1, "pointermove writes styles without requestAnimationFrame")
+        # Second-wave dose rules (v2.0.0). Eyebrow density counts
+        # eyebrow-labelled elements against h2 headings: at least 4
+        # labels and at least as many labels as headings means the
+        # label stamps every section. One kicker over the hero stays
+        # eyebrow-chip territory.
+        eyebrows = len(re.findall(
+            r"class(Name)?\s*=\s*[\"'][^\"']*\b(eyebrow|kicker|overline)\b",
+            text, re.I))
+        h2_count = len(re.findall(r"<h2\b", text, re.I))
+        if eyebrows >= 4 and h2_count >= 3 and eyebrows >= h2_count:
+            add(by_id["eyebrow-density"], 1,
+                f"{eyebrows} eyebrow labels over {h2_count} headings")
+        # Radius monotony: many radius declarations, one distinct
+        # non-zero value. The opposite failure of radius-sprawl.
+        # Pill values are excluded; pill-everything owns those.
+        radius_decls = [" ".join(v.strip().lower().split()) for v in
+                        re.findall(r"border-radius\s*:\s*([^;}{]+)", text, re.I)]
+        radius_decls = [v for v in radius_decls
+                        if v not in ("0", "0px") and "999" not in v and v != "50%"]
+        rounded_classes = re.findall(
+            r"\brounded-(sm|md|lg|xl|2xl|3xl)\b", text)
+        if len(radius_decls) >= 8 and len(set(radius_decls)) == 1:
+            add(by_id["radius-monotony"], 1,
+                f"{len(radius_decls)} border-radius declarations, all '{radius_decls[0]}'")
+        elif len(rounded_classes) >= 8 and len(set(rounded_classes)) == 1:
+            add(by_id["radius-monotony"], 1,
+                f"{len(rounded_classes)} rounded-{rounded_classes[0]} classes, no other radius step")
+        # Centered everything: centering signals dominate and left
+        # alignment barely exists. A centered hero alone is
+        # centered-hero; this is the whole page refusing an edge.
+        center_signals = len(re.findall(
+            r"text-align\s*:\s*center|text-center\b", text, re.I))
+        left_signals = len(re.findall(
+            r"text-align\s*:\s*left|text-left\b", text, re.I))
+        if center_signals >= 8 and left_signals <= 1:
+            add(by_id["centered-everything"], 1,
+                f"{center_signals} centering signals, {left_signals} left-aligned")
         if ext in {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"}:
             label_fors = set(re.findall(r"<label[^>]*\bfor\s*=\s*[\"']([^\"']+)[\"']", text, re.I))
             label_spans = [(m.start(), m.end())
@@ -1797,6 +1846,13 @@ def scan_file(path):
                 triads += 1
         if triads >= 3:
             add(by_id["triad-copy"], 1, f"{triads} adjective triads")
+        # Middle-dot meta (v2.0.0): separator-built meta lines
+        # repeated. Counted outside excluded spans so code and style
+        # content never counts as copy.
+        dot_meta = count_outside(re.compile(r"\s·\s|&middot;"), text, spans)
+        if dot_meta >= 6:
+            add(by_id["middle-dot-meta"], 1,
+                f"{dot_meta} middle-dot meta separators")
         # M2+M5 slop-word: hits in visible copy only; purpose above the
         # dose bar, advisory below.
         _slop_hits, _slop_forms, _slop_occ = slop_word_hits(text, lines, spans)

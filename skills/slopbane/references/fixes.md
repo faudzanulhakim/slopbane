@@ -75,6 +75,10 @@ Every finding carries a layer, derived from its severity. The layer never change
 - **no-disabled-state**: style `:disabled` (and `[disabled]`) so the state reads as intentional: reduced contrast, no hover response, cursor unchanged. A disabled control that looks enabled is a trap.
 - **monotonous-spacing**: vary section padding by content weight: hero and closing sections breathe, dense sections tighten. One value everywhere is rhythm replaced by repetition.
 - **pointer-no-raf**: batch pointer-driven style writes into `requestAnimationFrame`, or move the effect to CSS. Direct style writes on every pointermove thrash layout.
+- **eyebrow-density**: delete the label over most headings. Keep an eyebrow only where it carries category information the heading cannot. Structure comes from heading size and spacing, not a stamp repeated down the page.
+- **radius-monotony**: give each element role its radius from the token scale: small controls small, cards the card radius, sheets the largest. One value everywhere means radius stopped carrying hierarchy.
+- **centered-everything**: commit to an edge. Body copy, lists and data align left; centering stays for the one hero moment that earns it.
+- **middle-dot-meta**: build the meta line from type hierarchy instead of separators: label and value pairs, a table row, or one sentence. Dots repeated down the page are structure faked with punctuation.
 
 ## Copy
 
