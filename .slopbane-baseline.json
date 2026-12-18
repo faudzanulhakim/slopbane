@@ -1,5 +1,11 @@
 {
   "keys": [
+    "skills/slopbane/references/fixes.md|trusted-by|88|- **why-us-heading**: \"Why choose us\" / \"Kenapa kami\" fits every business on earth. Name the brand and the specific reason: \"Kenapa NaikSos\" backed by checkable",
+    "skills/slopbane/scripts-go/main.go|placeholder-identity|1308|var yourCompanyRx = regexp.MustCompile(`(?i)\\bYour Company\\b`)",
+    "skills/slopbane/scripts-go/main.go|placeholder-identity|2378|// M1 placeholder-identity ('Your Company' helper) and trusted-by",
+    "skills/slopbane/scripts-rust/src/main.rs|placeholder-identity|813|R.get_or_init(|| rx(r\"\\bYour Company\\b\"))",
+    "skills/slopbane/scripts-rust/src/main.rs|placeholder-identity|1715|// (line_no, snippet) for a standalone 'Your Company' placeholder.",
+    "skills/slopbane/scripts-rust/src/main.rs|placeholder-identity|2654|// M1 placeholder-identity ('Your Company' helper) and trusted-by",
     "README.md|em-dash|16|- **Starter frame + sections library (Persuade, v1.5.0).** `starter/starter.html` + `starter/starter.css` is a structural frame, not a look (placeholder tokens ",
     "README.md|trusted-by|5|slopbane keeps generated interfaces, source code, and product copy from reading as AI templates. It settles a product-specific direction before building, holds ",
     "docs/demo/index.html|font-size-sprawl|1|9 distinct font-size values",
