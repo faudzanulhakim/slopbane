@@ -33,8 +33,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
 .cover .sub{color:#e8dcc4}
 .cover .scene{background:rgba(30,24,18,.72);backdrop-filter:blur(6px)}
 .stage{margin-top:-52px;position:relative;z-index:2}
-.panel-photo{margin:-26px -26px 20px;height:168px;overflow:hidden;border-radius:14px 34px 0 0}
-.panel-photo img{width:100%;height:100%;object-fit:cover;object-position:center 60%;transition:filter .5s ease}
+.panel-photo{margin:-26px -26px 6px;height:150px;overflow:hidden;border-radius:14px 34px 0 0;
+  -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent)}
+.panel-photo img{width:100%;height:100%;object-fit:cover;object-position:82% 78%;transform:scale(1.85);transform-origin:82% 78%;transition:filter .5s ease}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .wordmark{font-family:Sora,system-ui,sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
 .wordmark i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);
@@ -60,14 +61,16 @@ h1 em{font-style:italic;color:var(--accent-soft)}
 .plan-head span{color:var(--dim);font-size:13px}
 svg.plan{width:100%;height:auto;display:block}
 .room{cursor:pointer}
-.room .floor{fill:#2a2118;stroke:#453723;stroke-width:2;transition:fill .9s ease}
-.room .glow{fill:var(--accent);opacity:0;transition:opacity .95s ease;pointer-events:none}
-.room .furn{fill:#3d2f1f;stroke:none}
-.room .rug{fill:#4a3421;opacity:.85}
-.room text{fill:var(--ink);font:600 15px Sora,system-ui,sans-serif;pointer-events:none}
-.room .st{fill:var(--dim);font:500 12px "IBM Plex Sans",system-ui,sans-serif}
-.room.selected .floor{stroke:var(--accent);stroke-width:2.5}
-.door{stroke:#8a6f45;stroke-width:3;fill:none;stroke-linecap:round}
+.room .floor{transition:fill .9s ease}
+.room .glow{opacity:0;transition:opacity .95s ease;pointer-events:none}
+.room text{fill:var(--ink);font:600 14px Sora,system-ui,sans-serif;pointer-events:none}
+.room .st{fill:#c9b48f;font:500 11.5px "IBM Plex Sans",system-ui,sans-serif}
+.wall{stroke:#e6d7ba;stroke-width:7;stroke-linecap:square;fill:none;pointer-events:none}
+.door{stroke:#a07c4c;stroke-width:2.5;fill:none;stroke-linecap:round;pointer-events:none}
+.door-leaf{stroke:#d9c49c;stroke-width:4;stroke-linecap:round;pointer-events:none}
+.sel-ring{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-dasharray:1 0;opacity:0;transition:opacity .3s;pointer-events:none}
+.room.selected .sel-ring{opacity:1}
+.room:focus-visible .sel-ring{opacity:1;stroke:var(--accent-soft)}
 .lockdot{fill:#7fb069;transition:fill .4s}
 .panel{background:var(--surface);border-radius:14px 34px 34px 34px;padding:26px;
   box-shadow:0 30px 70px rgba(0,0,0,.45);transform:translateY(18px)}
@@ -99,7 +102,6 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;cursor:point
 footer{color:var(--dim);font-size:13px;line-height:1.7;margin-top:44px;max-width:64ch}
 footer a{color:var(--accent-soft)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.room:focus-visible .floor{stroke:var(--accent-soft);stroke-width:3}
 @media (max-width:820px){.stage{grid-template-columns:1fr}.panel{transform:none}}
 @media (prefers-reduced-motion:reduce){
   *{transition:none !important;animation:none !important}
@@ -130,48 +132,126 @@ footer a{color:var(--accent-soft)}
     <section class="plan-card" aria-label="Denah rumah">
       <div class="plan-head"><b>Denah rumah</b><span id="plan-status">4 ruangan menyala, pintu terkunci</span></div>
       <svg class="plan" viewBox="0 0 640 460" role="group" aria-label="Denah rumah dari atas">
+        <defs>
+          <radialGradient id="lampGlow" cx="50%" cy="46%" r="72%">
+            <stop offset="0%" stop-color="#ffcf87" stop-opacity=".95"/>
+            <stop offset="55%" stop-color="#f5a524" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#f5a524" stop-opacity="0"/>
+          </radialGradient>
+          <pattern id="deck" width="16" height="16" patternUnits="userSpaceOnUse">
+            <rect width="16" height="16" fill="#332619"/><path d="M0 15.2H16" stroke="#241a10" stroke-width="1.6"/>
+          </pattern>
+          <pattern id="tile" width="22" height="22" patternUnits="userSpaceOnUse">
+            <rect width="22" height="22" fill="#26302e"/><path d="M0 .8H22M.8 0V22" stroke="#1a2220" stroke-width="1.4"/>
+          </pattern>
+        </defs>
+
         <g class="room" data-room="keluarga" tabindex="0" role="button" aria-label="Ruang Keluarga">
-          <rect class="floor" x="8" y="8" width="330" height="270" rx="26"/>
-          <rect class="glow" x="8" y="8" width="330" height="270" rx="26"/>
-          <rect class="rug" x="70" y="120" width="200" height="120" rx="22"/>
-          <rect class="furn" x="60" y="96" width="220" height="34" rx="14"/>
-          <rect class="furn" x="118" y="168" width="104" height="44" rx="12"/>
-          <circle class="furn" cx="296" cy="52" r="17"/>
-          <text x="30" y="48">Ruang Keluarga</text>
-          <text class="st" x="30" y="70" data-status>82%</text>
+          <rect class="floor" x="14" y="14" width="324" height="272" fill="#3a2a1a"/>
+          <rect class="glow" x="14" y="14" width="324" height="272" fill="url(#lampGlow)"/>
+          <rect x="86" y="118" width="196" height="128" rx="18" fill="#6b4423"/>
+          <rect x="98" y="130" width="172" height="104" rx="14" fill="none" stroke="#8a5a2e" stroke-width="3"/>
+          <path d="M52 92 h238 v40 h-196 v86 h-42 z" fill="#7a5a38"/>
+          <path d="M52 92 h238 v40 h-196 v86 h-42 z" fill="none" stroke="#97744a" stroke-width="3"/>
+          <rect x="66" y="102" width="52" height="24" rx="9" fill="#a9743f"/>
+          <rect x="126" y="102" width="52" height="24" rx="9" fill="#8a5a2e"/>
+          <rect x="186" y="102" width="52" height="24" rx="9" fill="#c08a4a"/>
+          <rect x="140" y="168" width="96" height="42" rx="10" fill="#4c3319"/>
+          <circle cx="188" cy="189" r="9" fill="#d9c49c"/>
+          <rect x="268" y="196" width="54" height="70" rx="12" fill="#5d4126"/>
+          <circle cx="308" cy="52" r="20" fill="#3f5a34"/><circle cx="292" cy="64" r="13" fill="#4c6b3e"/><circle cx="322" cy="68" r="11" fill="#35502c"/>
+          <circle cx="52" cy="252" r="12" fill="#f5a524" opacity=".85"/><path d="M52 240v-14" stroke="#a07c4c" stroke-width="3"/>
+          <text x="36" y="52">Ruang Keluarga</text>
+          <text class="st" x="36" y="72" data-status>82%, AC 24°</text>
+          <rect class="sel-ring" x="20" y="20" width="312" height="260"/>
         </g>
+
         <g class="room" data-room="kamar" tabindex="0" role="button" aria-label="Kamar Utama">
-          <rect class="floor" x="352" y="8" width="280" height="200" rx="26"/>
-          <rect class="glow" x="352" y="8" width="280" height="200" rx="26"/>
-          <rect class="furn" x="430" y="60" width="160" height="110" rx="16"/>
-          <rect class="furn" x="446" y="72" width="58" height="30" rx="10"/>
-          <rect class="furn" x="516" y="72" width="58" height="30" rx="10"/>
-          <text x="374" y="48">Kamar Utama</text>
-          <text class="st" x="374" y="70" data-status>64%, AC 24°</text>
+          <rect class="floor" x="338" y="14" width="288" height="200" fill="#34261c"/>
+          <rect class="glow" x="338" y="14" width="288" height="200" fill="url(#lampGlow)"/>
+          <rect x="438" y="44" width="168" height="142" rx="14" fill="#5d4a63"/>
+          <rect x="438" y="44" width="168" height="34" rx="14" fill="#77607f"/>
+          <rect x="450" y="54" width="64" height="30" rx="11" fill="#e8dcc4"/>
+          <rect x="528" y="54" width="64" height="30" rx="11" fill="#dfd0b4"/>
+          <path d="M438 118 h168 v54 a14 14 0 0 1 -14 14 h-140 a14 14 0 0 1 -14 -14 z" fill="#8a6a4a"/>
+          <rect x="402" y="52" width="28" height="28" rx="7" fill="#4c3319"/><circle cx="416" cy="66" r="7" fill="#ffcf87"/>
+          <rect x="402" y="150" width="28" height="28" rx="7" fill="#4c3319"/><circle cx="416" cy="164" r="7" fill="#ffcf87" opacity=".55"/>
+          <rect x="356" y="150" width="64" height="50" rx="8" fill="#4a3826"/>
+          <text x="362" y="52">Kamar Utama</text>
+          <text class="st" x="362" y="72" data-status>64%, AC 24°</text>
+          <rect class="sel-ring" x="344" y="20" width="276" height="188"/>
         </g>
+
         <g class="room" data-room="dapur" tabindex="0" role="button" aria-label="Dapur">
-          <rect class="floor" x="352" y="222" width="280" height="150" rx="26"/>
-          <rect class="glow" x="352" y="222" width="280" height="150" rx="26"/>
-          <rect class="furn" x="374" y="318" width="236" height="36" rx="10"/>
-          <circle class="furn" cx="430" cy="336" r="11"/><circle class="furn" cx="472" cy="336" r="11"/>
-          <text x="374" y="262">Dapur</text>
-          <text class="st" x="374" y="284" data-status>90%</text>
+          <rect class="floor" x="338" y="214" width="288" height="142" fill="#2e2a20"/>
+          <rect class="glow" x="338" y="214" width="288" height="142" fill="url(#lampGlow)"/>
+          <path d="M338 316 h288 v40 h-288 z" fill="#57503e"/>
+          <path d="M586 214 h40 v142 h-40 z" fill="#57503e"/>
+          <circle cx="420" cy="336" r="14" fill="#211d16"/><circle cx="420" cy="336" r="7" fill="#3d382c"/>
+          <circle cx="462" cy="336" r="11" fill="#211d16"/><circle cx="462" cy="336" r="5" fill="#3d382c"/>
+          <rect x="500" y="324" width="58" height="24" rx="6" fill="#8fa3a8"/>
+          <rect x="592" y="228" width="28" height="52" rx="6" fill="#9aa7ab"/>
+          <ellipse cx="452" cy="268" rx="62" ry="26" fill="#6b5133"/>
+          <circle cx="424" cy="268" r="12" fill="#7a5a38"/><circle cx="480" cy="268" r="12" fill="#7a5a38"/>
+          <circle cx="452" cy="268" r="8" fill="#4c6b3e"/>
+          <text x="362" y="248">Dapur</text>
+          <text class="st" x="362" y="268" data-status>90%</text>
+          <rect class="sel-ring" x="344" y="220" width="276" height="130"/>
         </g>
+
         <g class="room" data-room="teras" tabindex="0" role="button" aria-label="Teras dan Pintu Depan">
-          <rect class="floor" x="8" y="292" width="330" height="160" rx="26"/>
-          <rect class="glow" x="8" y="292" width="330" height="160" rx="26"/>
-          <path class="door" d="M120 452 L120 392 A60 60 0 0 1 180 452"/>
-          <circle class="lockdot" id="lockdot" cx="120" cy="446" r="7"/>
-          <rect class="furn" x="230" y="340" width="84" height="30" rx="12"/>
-          <text x="30" y="332">Teras</text>
-          <text class="st" x="30" y="354" data-status>pintu terkunci</text>
+          <rect class="floor" x="14" y="286" width="210" height="160" fill="url(#deck)"/>
+          <rect class="glow" x="14" y="286" width="210" height="160" fill="url(#lampGlow)"/>
+          <rect x="140" y="318" width="66" height="26" rx="10" fill="#6b5133"/>
+          <rect x="140" y="352" width="66" height="14" rx="7" fill="#7a5a38"/>
+          <circle cx="42" cy="420" r="17" fill="#3f5a34"/><circle cx="66" cy="432" r="12" fill="#4c6b3e"/>
+          <circle cx="196" cy="420" r="14" fill="#35502c"/><circle cx="178" cy="434" r="10" fill="#4c6b3e"/>
+          <text x="34" y="324">Teras</text>
+          <text class="st" x="34" y="344" data-status>pintu terkunci</text>
+          <rect class="sel-ring" x="20" y="292" width="198" height="148"/>
         </g>
+
+        <g class="room" data-room="mandi" tabindex="0" role="button" aria-label="Kamar Mandi">
+          <rect class="floor" x="224" y="286" width="114" height="160" fill="url(#tile)"/>
+          <rect class="glow" x="224" y="286" width="114" height="160" fill="url(#lampGlow)"/>
+          <rect x="236" y="330" width="54" height="34" rx="8" fill="#c9d4d1"/>
+          <ellipse cx="263" cy="347" rx="16" ry="10" fill="#8fa3a8"/>
+          <circle cx="312" cy="347" r="16" fill="#d8e2e0"/><circle cx="312" cy="347" r="9" fill="#aebfbc"/>
+          <rect x="240" y="376" width="82" height="58" rx="27" fill="#d8e2e0"/>
+          <rect x="252" y="386" width="58" height="38" rx="19" fill="#9fc4c9"/>
+          <text x="234" y="310">Kamar Mandi</text>
+          <text class="st" x="234" y="328" data-status>30%</text>
+          <rect class="sel-ring" x="230" y="292" width="102" height="148"/>
+        </g>
+
         <g class="room" data-room="gudang" tabindex="0" role="button" aria-label="Gudang">
-          <rect class="floor" x="352" y="386" width="280" height="66" rx="22"/>
-          <rect class="glow" x="352" y="386" width="280" height="66" rx="22"/>
-          <text x="374" y="416">Gudang</text>
-          <text class="st" x="374" y="438" data-status>belum ada perangkat</text>
+          <rect class="floor" x="338" y="356" width="288" height="90" fill="#241c14"/>
+          <rect class="glow" x="338" y="356" width="288" height="90" fill="url(#lampGlow)"/>
+          <rect x="356" y="372" width="252" height="58" rx="10" fill="none" stroke="#6b5a40" stroke-width="2" stroke-dasharray="7 7"/>
+          <text x="372" y="398">Gudang</text>
+          <text class="st" x="372" y="418" data-status>belum ada perangkat</text>
+          <rect class="sel-ring" x="344" y="362" width="276" height="78"/>
         </g>
+
+        <!-- walls over floors, with door gaps -->
+        <path class="wall" d="M14 14 H626 V446 H224"/>
+        <path class="wall" d="M150 446 H14 V14"/>
+        <path class="wall" d="M338 14 V150"/>
+        <path class="wall" d="M338 214 V286"/>
+        <path class="wall" d="M338 214 H560"/>
+        <path class="wall" d="M626 214 H600"/>
+        <path class="wall" d="M14 286 H250"/>
+        <path class="wall" d="M338 286 V446"/>
+        <path class="wall" d="M224 286 V360"/>
+        <path class="wall" d="M224 410 V446"/>
+        <path class="wall" d="M338 356 H560"/>
+        <!-- door swings -->
+        <path class="door" d="M338 150 A64 64 0 0 1 402 214"/><path class="door-leaf" d="M338 150 L402 214"/>
+        <path class="door" d="M560 214 A40 40 0 0 1 600 254"/><path class="door-leaf" d="M560 214 L600 254"/>
+        <path class="door" d="M250 286 A88 88 0 0 1 338 374" opacity=".0"/>
+        <path class="door" d="M224 360 A50 50 0 0 0 274 410"/><path class="door-leaf" d="M224 360 L274 410"/>
+        <path class="door" d="M150 446 A74 74 0 0 1 224 372"/><path class="door-leaf" d="M150 446 L224 372"/>
+        <circle class="lockdot" id="lockdot" cx="150" cy="440" r="7"/>
       </svg>
     </section>
 
@@ -225,9 +305,10 @@ var rooms = {
   kamar:    {name:"Kamar Utama",    bright:64, base:140, ac:true,  note:"AC menjaga 24°, lampu redup untuk membaca."},
   dapur:    {name:"Dapur",          bright:90, base:210, ac:false, note:"Lampu kerja terang, kompor induksi siaga."},
   teras:    {name:"Teras",          bright:45, base:60,  ac:false, note:"Lampu teras menyala, pintu depan di bawahnya."},
+  mandi:    {name:"Kamar Mandi",    bright:30, base:45,  ac:false, note:"Lampu cermin redup, air hangat siap."},
   gudang:   {name:"Gudang",         bright:0,  base:0,   ac:false, note:"Belum ada perangkat di ruangan ini.", empty:true}
 };
-var order = ["keluarga","kamar","dapur","teras","gudang"];
+var order = ["keluarga","kamar","dapur","teras","mandi","gudang"];
 var selected = "keluarga";
 var locked = true;
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -264,6 +345,8 @@ function render(){
   var r = rooms[selected];
   var photo = document.getElementById("panel-photo");
   photo.src = selected === "kamar" ? "../img/ruma-room.jpg" : "../img/ruma-cover.jpg";
+  photo.style.objectPosition = selected === "kamar" ? "24% 70%" : "82% 78%";
+  photo.style.transformOrigin = selected === "kamar" ? "24% 70%" : "82% 78%";
   photo.style.filter = "brightness(" + (0.45 + r.bright / 100 * 0.65).toFixed(2) + ") saturate(1.05) sepia(.18)";
   document.getElementById("panel-name").textContent = r.name;
   document.getElementById("panel-status").textContent = r.note;
@@ -322,13 +405,13 @@ function scene(name, targets, lock){
   setTimeout(saved, reduced ? 0 : order.length * 220);
 }
 document.getElementById("scene-pagi").addEventListener("click", function(){
-  scene("pagi", {keluarga:100, kamar:80, dapur:100, teras:0}, false);
+  scene("pagi", {keluarga:100, kamar:80, dapur:100, teras:0, mandi:70}, false);
 });
 document.getElementById("scene-senja").addEventListener("click", function(){
-  scene("senja", {keluarga:82, kamar:64, dapur:90, teras:45}, true);
+  scene("senja", {keluarga:82, kamar:64, dapur:90, teras:45, mandi:30}, true);
 });
 document.getElementById("scene-malam").addEventListener("click", function(){
-  scene("malam", {keluarga:12, kamar:8, dapur:0, teras:20}, true);
+  scene("malam", {keluarga:12, kamar:8, dapur:0, teras:20, mandi:10}, true);
 });
 
 render();
