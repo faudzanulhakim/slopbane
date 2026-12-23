@@ -119,6 +119,10 @@ ritual. Everything else moves quietly or not at all.
 - DESIGN.md records the signature interaction by name: the element,
   the trigger, the movement, the duration. The design gate fails a
   vague record. "Smooth animations" decides nothing.
+- Scroll feel follows `references/motion-scroll.md`. Smoothed
+  scroll is quiet stage work on Persuade surfaces. Operate
+  surfaces keep native scroll. The lerp value goes in DESIGN.md
+  beside the signature interaction it supports.
 
 ## 7. Material honesty
 
