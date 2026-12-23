@@ -22,6 +22,7 @@ not both, or the same skill name lands twice.
 """
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -63,7 +64,7 @@ AGENTS = {
 # reads ~/.gemini/config/skills, the CLI reads ~/.gemini/antigravity-cli/skills.
 # Installing to both makes /slopbane resolve on every surface.
 EXTRA_GLOBAL = {
-    "antigravity": [".gemini/antigravity-cli/skills"],
+    "antigravity": [".gemini/antigravity-cli/skills", ".agents/skills"],
 }
 # Agents that also read a second folder beside their own (collision risk).
 ALSO_READS = {
@@ -286,6 +287,38 @@ def main():
                 if not args.dry_run:
                     os.makedirs(mdir, exist_ok=True)
                     open(mfile, "w", encoding="utf-8").write(stub)
+
+    # Antigravity discovery manifest: the App does not always lift
+    # sibling mode skills from a bare folder scan (observed: only
+    # /slopbane in the slash menu until each mode was registered by
+    # hand). Naming every skill in ~/.gemini/config/skills.json is the
+    # documented way to force discovery, so one install registers all.
+    if args.scope == "global" and "antigravity" in agents:
+        names = [cname for _, _, _, cname in cmd_files]
+        if len(names) == 1:  # --remove has no source to enumerate modes
+            names += [f"{SKILL_NAME}-{m}" for m in
+                      ("start", "direction", "build", "redesign", "unslop",
+                       "code", "copy", "bolder", "quieter", "overdrive", "gate")]
+        mpath = os.path.join(base, ".gemini", "config", "skills.json")
+        data = {}
+        if os.path.isfile(mpath):
+            try:
+                data = json.load(open(mpath, encoding="utf-8"))
+            except (ValueError, OSError):
+                data = {}
+        entries = [e for e in data.get("entries", [])
+                   if not (isinstance(e, dict) and e.get("path") == "skills"
+                           and set(e.get("include_only", [])) <= set(names))]
+        if not args.remove:
+            entries.append({"path": "skills", "include_only": names})
+        data["entries"] = entries
+        print(f"{'[dry-run] would write' if args.dry_run else 'write'} {mpath} "
+              f"(antigravity discovery: {len(names)} skills)")
+        if not args.dry_run:
+            os.makedirs(os.path.dirname(mpath), exist_ok=True)
+            with open(mpath, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+                fh.write("\n")
 
     # Pointer files (project scope only; global installs load by description).
     if args.scope == "project" and not args.no_pointer:

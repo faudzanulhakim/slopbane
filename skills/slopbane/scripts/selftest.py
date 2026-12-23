@@ -3904,10 +3904,18 @@ print("rounds OK")
     with tempfile.TemporaryDirectory() as td:
         r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
                  "--agent", "antigravity", "--scope", "global", "--home", td])
+        manifest = os.path.join(td, ".gemini", "config", "skills.json")
+        names = []
+        if os.path.isfile(manifest):
+            import json as _json
+            for e in _json.load(open(manifest)).get("entries", []):
+                names += e.get("include_only", [])
         ok = (r.returncode == 0
               and os.path.exists(os.path.join(td, ".gemini", "config", "skills", "slopbane", "SKILL.md"))
-              and os.path.exists(os.path.join(td, ".gemini", "antigravity-cli", "skills", "slopbane", "SKILL.md")))
-        check("antigravity global install hits config + antigravity-cli trees", ok,
+              and os.path.exists(os.path.join(td, ".gemini", "antigravity-cli", "skills", "slopbane", "SKILL.md"))
+              and os.path.exists(os.path.join(td, ".agents", "skills", "slopbane-build", "SKILL.md"))
+              and len(names) == 12 and "slopbane-gate" in names)
+        check("antigravity global install hits all trees + discovery manifest", ok,
               r.stdout[-120:])
 
     # 16. Slash command files for every command-file agent, both scopes
