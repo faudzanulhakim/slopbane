@@ -43,4 +43,4 @@ Anti-default warning: soft elevation, hairline minimal, and print/grain are the 
 - Hard offset shadow + 2px border + mono labels is a family (hard offset), not a universal kit. Using it three builds in a row is texture convergence.
 - Mono micro-labels everywhere is a texture decision. Most consumer products do not use them.
 - Dashed/dotted separators are a motif, not a neutral choice.
-- Radius monoculture (everything 8px, everything pill) reads generated; pick a family and vary inside it with intent.
+- Radius monoculture (everything 8px, everything pill) reads generated; derive the material answers from researched references and vary radius by element role with intent.
