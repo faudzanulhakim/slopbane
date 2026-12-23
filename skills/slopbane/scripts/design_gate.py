@@ -237,6 +237,18 @@ def provenance_ok(text):
         return False, "reference without provenance class: " + ", ".join(missing[:3])
     if not entries:
         return False, "no reference provenance entries recorded"
+    # Research gate (field lesson 2026-12-23): a direction with no
+    # shipped reference behind it is the seed talking, not research.
+    # At least two shipped references, each naming the trait taken.
+    shipped = [(u, rest) for u, (cls, rest) in entries.items()
+               if cls == "shipped"]
+    if len(shipped) < 2:
+        return False, ("fewer than two shipped references recorded; "
+                       "research shipped products before building")
+    thin = [u for u, rest in shipped if len(rest.split()) < 3]
+    if thin:
+        return False, ("shipped reference without recorded traits: "
+                       + ", ".join(thin[:3]))
     return True, ""
 
 

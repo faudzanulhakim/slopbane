@@ -624,9 +624,9 @@ def main():
     # fixtures: provenance classes, taste profile, identity lines.
     ANTI_STIFFNESS_RECORD = (
         "## Reference provenance\n"
-        "- https://a.example concept, feature ideas only: synthetic probe URL, no live reference viewed.\n"
-        "- https://b.example concept, feature ideas only: synthetic probe URL.\n"
-        "- https://c.example concept, feature ideas only: synthetic probe URL.\n"
+        "- https://a.example shipped, visual-system reference: synthetic probe shipped reference traits.\n"
+        "- https://b.example shipped, visual-system reference: synthetic probe shipped reference traits.\n"
+        "- https://c.example shipped, visual-system reference: synthetic probe shipped reference traits.\n"
         "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n"
         "Product ritual: the owner checks the price chip, then pays from saldo.\n"
         "Not copied from reference: the reference card grid composition; the split hero leads instead.\n"
@@ -2864,9 +2864,9 @@ print("rounds OK")
                     "Direction decision: user-picked from direction cards\n"
                     "Composition: not applicable (Operate surface - the five-second rule leads).\n"
                     "## Reference provenance\n"
-                    "- https://a.com concept, feature ideas only: synthetic probe URL, no live reference viewed.\n"
-                    "- https://b.com concept, feature ideas only: synthetic probe URL.\n"
-                    "- https://c.com concept, feature ideas only: synthetic probe URL.\n"
+                    "- https://a.com shipped, visual-system reference: synthetic probe shipped reference traits.\n"
+                    "- https://b.com shipped, visual-system reference: synthetic probe shipped reference traits.\n"
+                    "- https://c.com shipped, visual-system reference: synthetic probe shipped reference traits.\n"
                     "Taste profile: synthetic probe fixture; direction user-picked from cards.\n"
                     "Empty state: the alert list shows the last quiet hour and the acknowledge action.\n"
                     "Loading state: skeleton rows hold the alert list height while alerts load.\n"
@@ -2999,15 +2999,20 @@ print("rounds OK")
               and "PASS  Identity record" in r.stdout
               and "PASS  Taste profile" in r.stdout, r.stdout[-200:])
         r = tok_gate(tok_base.replace(
-            "- https://b.example concept, feature ideas only: synthetic probe URL.\n", ""))
+            "- https://b.example shipped, visual-system reference: synthetic probe shipped reference traits.\n", ""))
         check("design_gate rejects a reference without provenance class",
               r.returncode == 2 and "Reference provenance" in r.stdout
               and "without provenance class" in r.stdout, r.stdout[-200:])
         r = tok_gate(tok_base.replace(
-            "- https://a.example concept, feature ideas only:",
+            "- https://a.example shipped, visual-system reference:",
             "- https://a.example concept, visual-system reference:"))
         check("design_gate rejects a concept as visual-system reference",
               r.returncode == 2 and "concept reference recorded" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(" shipped, visual-system reference:",
+                                      " concept, feature ideas only:"))
+        check("design_gate rejects a direction with no shipped reference",
+              r.returncode == 2 and "fewer than two shipped" in r.stdout,
               r.stdout[-200:])
         r = tok_gate(tok_base.replace(
             "Product ritual: the owner checks the price chip, then pays from saldo.\n", ""))

@@ -97,6 +97,56 @@ def pointer_block():
     return f"\n{MARKER}\n{POINTER}\n"
 
 
+DEFAULT_TASTE = {
+    "verdicts": [
+        {"date": "2026-12-23", "verdict": "accepted",
+         "family": "clean rounded spacious photo-led calm dark one accent",
+         "project": "owner-proven default",
+         "note": "seeded on install; replace with your own verdicts"},
+        {"date": "2026-12-23", "verdict": "rejected", "family": "poster-pop",
+         "project": "owner-proven default",
+         "note": "bright poster-pop lock-in rejected by owner eye"},
+        {"date": "2026-12-23", "verdict": "rejected", "family": "candy-commerce",
+         "project": "owner-proven default",
+         "note": "sticker color-block commerce rejected by owner eye"},
+        {"date": "2026-12-23", "verdict": "rejected", "family": "warm-paper",
+         "project": "owner-proven default",
+         "note": "warm-paper flat dashboard rejected by owner eye"},
+        {"date": "2026-12-23", "verdict": "rejected", "family": "flat-label",
+         "project": "owner-proven default",
+         "note": "print-led flat label colours rejected by owner eye"},
+        {"date": "2026-12-23", "verdict": "rejected", "family": "generic-dashboard",
+         "project": "owner-proven default",
+         "note": "generic dashboard skeleton rejected by owner eye"},
+    ],
+    "preferences": [
+        "clean, rounded, spacious, photo-led, one accent, calm dark",
+        "each build needs its own identity from the product ritual",
+    ],
+}
+
+
+def seed_taste_profile(home, dry_run):
+    """Seed owner-proven taste on a fresh machine; never overwrite.
+
+    Field lesson (2026-12-23): a fresh account with an empty taste
+    profile locked a game top-up landing into bright poster-pop.
+    The seed gives direction a starting eye; user verdicts replace it.
+    """
+    taste_home = (os.environ.get("SLOPBANE_HOME")
+                  or os.path.join(home, ".slopbane"))
+    path = os.path.join(taste_home, "taste-profile.json")
+    if os.path.isfile(path):
+        print(f"taste profile exists, kept: {path}")
+        return
+    print(f"{'[dry-run] would seed' if dry_run else 'seed'} taste profile -> {path}")
+    if not dry_run:
+        os.makedirs(taste_home, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(DEFAULT_TASTE, fh, indent=2)
+            fh.write("\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", default=None,
@@ -141,6 +191,8 @@ def main():
             return 1
 
     base = os.path.abspath(args.project_dir) if args.scope == "project" else os.path.abspath(args.home)
+    if not args.remove:
+        seed_taste_profile(os.path.abspath(args.home), args.dry_run)
 
     # Resolve target dirs, deduping shared folders.
     targets = {}

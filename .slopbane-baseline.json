@@ -578,6 +578,21 @@
     "skills/slopbane/sections/sections-library.md|em-dash|53|## 2. nav-split \u2014 Brand kiri, link tengah, CTA kanan",
     "skills/slopbane/sections/sections.md|em-dash|16|copy a plan wholesale \u2014 the plan is yours, the recipes are parts.",
     "skills/slopbane/sections/sections.md|em-dash|1|# Sections library \u2014 how to use it",
-    "skills/slopbane/sections/sections.md|em-dash|45|token before shipping \u2014 a build that ships them fails spec compliance"
+    "skills/slopbane/sections/sections.md|em-dash|45|token before shipping \u2014 a build that ships them fails spec compliance",
+    "install.py|patch-script|258|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "install.py|patch-script|261|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "install.py|patch-script|264|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "install.py|patch-script|269|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "install.py|patch-script|337|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/install.py|patch-script|310|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "skills/slopbane/scripts/install.py|patch-script|313|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "skills/slopbane/scripts/install.py|patch-script|316|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "skills/slopbane/scripts/install.py|patch-script|321|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "skills/slopbane/scripts/install.py|patch-script|389|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/install.py|console-log|469|print(\"install selftest: SKIP (nothing freshly installed)\")",
+    "skills/slopbane/scripts/install.py|console-log|474|print(f\"install selftest: {'PASS' if ok else 'FAIL'} - {detail}\")",
+    "skills/slopbane/scripts/install.py|console-log|485|print(f\"running full installed selftest (takes minutes): {st}\")",
+    "skills/slopbane/scripts/install.py|console-log|490|print(f\"install selftest: FAIL - cannot run {st} ({e})\")",
+    "skills/slopbane/scripts/install.py|console-log|494|print(f\"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}\")"
   ]
 }

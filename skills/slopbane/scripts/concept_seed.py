@@ -292,15 +292,20 @@ WORLDS = [
 ]
 
 
-REGISTRY = os.path.expanduser("~/.slopbane/used-worlds.json")
 TASTE_HOME = (os.environ.get("SLOPBANE_HOME") or os.environ.get("SLOPANE_HOME")
               or os.path.expanduser("~/.slopbane"))
+REGISTRY = os.path.join(TASTE_HOME, "used-worlds.json")
 TASTE_PATH = os.path.join(TASTE_HOME, "taste-profile.json")
 
 # Taste families are material-system names ("flat editorial", "dark
 # glow"); world families are catalog names ("print", "signage"). This
 # alias map bridges the known cases; token matching covers the rest.
 TASTE_ALIASES = {
+    "poster-pop": ["poster-pop"],
+    "candy-commerce": ["candy-commerce"],
+    "warm-paper": ["ledger", "fieldnotes", "garden", "herbarium"],
+    "flat-label": ["poster-pop", "press", "theater"],
+    "generic-dashboard": ["app-native", "barely-there"],
     "editorial": ["print"],
     "glow": ["arcade", "neon-city", "esports"],
     "costume": ["market", "bakery"],
@@ -382,25 +387,46 @@ def a_name(w):
     return w[1]
 
 
-def pick(seed_text, mode, reroll, register, avoid_used=False):
+# Vivid worlds that lock fresh accounts into one bright costume
+# (field lesson 2026-12-23). Down-weighted, never banned: a pinned
+# brief or a recorded justification still reaches them.
+DOWNWEIGHTED = {"poster-pop", "candy-commerce", "arcade", "esports",
+                "neon-city", "kinetic-type"}
+
+
+def pick(seed_text, mode, reroll, register, avoid_used=True):
     pool = [w for w in WORLDS if mode in w[4]]
     if register == "safer":
         pool = [w for w in pool if w[3] <= 2] or pool
     elif register == "bolder":
         pool = [w for w in pool if w[3] >= 2] or pool
+    # Rejected families are always excluded when the pool allows it;
+    # used worlds are avoided by default so consecutive builds diverge.
+    rejected = load_rejected()
+    fresh = [w for w in pool if not world_matches_rejected(w, rejected)]
+    if len(fresh) >= 4:
+        pool = fresh
     if avoid_used:
         used_ids = {u["world"] for u in load_used()}
-        rejected = load_rejected()
-        fresh = [w for w in pool if w[0] not in used_ids
-                 and not world_matches_rejected(w, rejected)]
+        fresh = [w for w in pool if w[0] not in used_ids]
         if len(fresh) >= 4:
             pool = fresh
     digest = hashlib.sha256(f"{seed_text}|{mode}|{reroll}|{register}".encode()).hexdigest()
     accepted = load_accepted()
     # Taste-weighted: worlds overlapping accepted families rank first;
     # the digest keeps the order deterministic for a fixed profile.
-    order = sorted(pool, key=lambda w: (-taste_weight(w, accepted),
-                                        hashlib.sha256(f"{digest}|{w[0]}".encode()).hexdigest()))
+    def rank(w):
+        # Taste nudges the roll, never locks it: a small bonus on the
+        # hash position, so accepted families surface more often
+        # without dealing the same worlds for every brief. Vivid
+        # down-weighted worlds take a large penalty instead.
+        pos = int(hashlib.sha256(f"{digest}|{w[0]}".encode()).hexdigest(), 16) / 16**64
+        if taste_weight(w, accepted):
+            pos -= 0.15
+        if w[0] in DOWNWEIGHTED and register != "bolder":
+            pos += 0.85
+        return pos
+    order = sorted(pool, key=rank)
     return order[0], order[1:4]
 
 
@@ -416,8 +442,10 @@ def main():
                     choices=["landing", "dashboard", "commerce", "docs", "tool"])
     ap.add_argument("--mix", action="store_true",
                     help="fuse assigned world (form) with first challenger (material)")
-    ap.add_argument("--avoid-used", action="store_true",
-                    help="skip worlds already used by earlier projects")
+    ap.add_argument("--avoid-used", action="store_true", default=True,
+                    help="skip worlds already used by earlier projects (default)")
+    ap.add_argument("--allow-used", dest="avoid_used", action="store_false",
+                    help="allow worlds already used by earlier projects")
     ap.add_argument("--register-used", action="store_true",
                     help="record the assigned world in the used-worlds registry")
     args = ap.parse_args()
@@ -462,7 +490,8 @@ def main():
                "surface_note": surface_note, "assigned": fmt(assigned),
                "challengers": [fmt(c) for c in challengers],
                "rejected_before": rejected,
-               "assigned_conflict": assigned_conflict}
+               "assigned_conflict": assigned_conflict,
+               "justification_required": assigned[0] in DOWNWEIGHTED}
         if mix:
             out["mix"] = mix
         print(json.dumps(out, indent=2))
@@ -478,6 +507,10 @@ def main():
               f"'{assigned_conflict}'. Re-roll with --avoid-used or name the "
               f"conflict to the user before building.\n")
 
+    if assigned[0] in DOWNWEIGHTED:
+        print("JUSTIFICATION REQUIRED: assigned world is a down-weighted "
+              "vivid world. Record in DESIGN.md why this product earns it "
+              "and which shipped reference proves the fit, or re-roll.\n")
     a = fmt(assigned)
     print(f"ASSIGNED: {a['name']} ({a['id']}, {a['family']}, energy {a['energy']})")
     print(f"  Ground: {a['ground']}")
