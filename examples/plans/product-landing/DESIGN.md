@@ -97,11 +97,13 @@ Dominant object: the HL-2 headlamp drawing, portrait 560x900 on the ink panel, p
 Wow moment: none - this fixture is static HTML with no script; the visual peak is the first screen's beam, not a working interaction.
 Thread: none - the beam is carried by two separate elements (the 120px orange kicker rail and the ink panel), not one continuous element; the dominant object carries the page.
 
+Hero imagery: drawn system, product-specific portrait drawing of the HL-2 headlamp because the beam geometry is the product claim.
+
 ## Reference provenance
 
-- https://www.rei.com/ shipped, visual-system reference: live outdoor retailer.
-- https://www.blackdiamondequipment.com/ shipped, visual-system reference: live climbing equipment maker.
-- https://www.petzl.com/ shipped, visual-system reference: live headlamp maker.
+- https://www.rei.com/ shipped, visual-system reference: split hero composition, product photo imagery.
+- https://www.blackdiamondequipment.com/ shipped, visual-system reference: spec sequence layout, product object imagery.
+- https://www.petzl.com/ shipped, visual-system reference: dossier composition, headlamp photo imagery.
 
 Product ritual: a hiker checks the beam numbers against the trail ahead, then orders.
 Not copied from reference: the hero-led storefront of the reference retailers; the spec numbers lead instead.

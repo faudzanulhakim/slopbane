@@ -593,6 +593,21 @@
     "skills/slopbane/scripts/install.py|console-log|474|print(f\"install selftest: {'PASS' if ok else 'FAIL'} - {detail}\")",
     "skills/slopbane/scripts/install.py|console-log|485|print(f\"running full installed selftest (takes minutes): {st}\")",
     "skills/slopbane/scripts/install.py|console-log|490|print(f\"install selftest: FAIL - cannot run {st} ({e})\")",
-    "skills/slopbane/scripts/install.py|console-log|494|print(f\"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}\")"
+    "skills/slopbane/scripts/install.py|console-log|494|print(f\"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}\")",
+    "install.py|patch-script|264|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "install.py|patch-script|267|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "install.py|patch-script|270|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "install.py|patch-script|275|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "install.py|patch-script|343|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/install.py|console-log|475|print(\"install selftest: SKIP (nothing freshly installed)\")",
+    "skills/slopbane/scripts/install.py|console-log|480|print(f\"install selftest: {'PASS' if ok else 'FAIL'} - {detail}\")",
+    "skills/slopbane/scripts/install.py|console-log|491|print(f\"running full installed selftest (takes minutes): {st}\")",
+    "skills/slopbane/scripts/install.py|console-log|496|print(f\"install selftest: FAIL - cannot run {st} ({e})\")",
+    "skills/slopbane/scripts/install.py|console-log|500|print(f\"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}\")",
+    "skills/slopbane/scripts/install.py|patch-script|316|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "skills/slopbane/scripts/install.py|patch-script|319|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "skills/slopbane/scripts/install.py|patch-script|322|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "skills/slopbane/scripts/install.py|patch-script|327|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "skills/slopbane/scripts/install.py|patch-script|395|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))"
   ]
 }

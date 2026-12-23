@@ -128,3 +128,31 @@ The positive craft layer that replaces the rejected direction lives
 in `references/clean-modern.md` (v2.0.0): calm density, designed
 states, quiet signature motion, and the editorial centroid named
 beside the washed and glow centroids.
+
+## The pendulum template (field lesson 2026-12-23)
+
+Refusing one family must not install its opposite. After bright
+poster-pop was refused and down-weighted, the next fresh build swung
+to a generic calm-dark template: dark ground, flat vector mountain
+illustration as the hero, a three-item checklist under the headline,
+search with filter chips, and a side summary card. The owner read it
+as generated on sight. The skeleton had changed colour, not kind.
+
+Three rules close the swing:
+
+- Accepted taste constrains feel, never palette or layout. Clean,
+  rounded, spacious, photo-led, one accent, calm: calm is a feel,
+  not a dark ground default. Ground colour is derived per project
+  from the researched references.
+- Hero imagery is recorded and gated. Commerce and landing heroes
+  lead with a real photo, the product object, or the ritual scene.
+  Flat generic vector illustration is not a hero. Illustration
+  passes only as a drawn system justified as product-specific.
+- Hero checklist plus filter chips plus side summary card is a named
+  convergence pattern. The stiffness audit flags it as
+  template-skeleton. Derive the layout from the product ritual
+  instead: the counter, the crate, the plan, the receipt, whatever
+  the product actually does with hands.
+
+Reference traits must name composition and imagery type. Colour-only
+traits let any template claim it was researched.

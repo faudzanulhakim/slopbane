@@ -249,6 +249,20 @@ def provenance_ok(text):
     if thin:
         return False, ("shipped reference without recorded traits: "
                        + ", ".join(thin[:3]))
+    # Traits must name composition and imagery type, not only colours
+    # (field lesson 2026-12-23: colour-only traits let a generic
+    # calm-dark template pass as researched).
+    comp = ("composition", "layout", "skeleton", "hero", "grid",
+            "sequence", "dossier", "split", "stack", "rail", "band",
+            "column", "shelf", "plan", "arc")
+    imag = ("photo", "imagery", "image", "visual", "object", "drawing",
+            "scene", "illustration", "render", "cover", "portrait")
+    lacking = [u for u, rest in shipped
+               if not any(w in rest for w in comp)
+               or not any(w in rest for w in imag)]
+    if lacking:
+        return False, ("shipped reference traits must name composition "
+                       "and imagery type: " + ", ".join(lacking[:3]))
     return True, ""
 
 
@@ -267,6 +281,58 @@ def identity_ok(text):
         return True
     return all(k in low for k in ("product ritual:", "dominant object:")) \
         and bool(re.search(r"(deliberately )?not copied", low))
+
+
+def hero_imagery_ok(text):
+    """Hero imagery record (field lesson 2026-12-23, pendulum lock-in).
+
+    After poster-pop was refused, a fresh build swung to the opposite
+    template: calm dark ground, flat vector mountain illustration as
+    hero, checklist, search chips, summary card. Refusing one family
+    must not install another. A Persuade build records its hero
+    imagery on one line:
+
+      Hero imagery: photo of the counter at dawn, steam over the tray.
+      Hero imagery: product object, the tote shown whole at 600px.
+      Hero imagery: ritual scene, the roll spread on the light table.
+      Hero imagery: drawn system, product-specific schematic of Pit 3
+        because the pit itself cannot be photographed whole.
+
+    Flat generic vector illustration (mountains, abstract shapes,
+    stock scenes) as the hero visual fails. Illustration passes only
+    as a drawn system justified as product-specific. Commerce and
+    landing surfaces need a real photo, the product object, or the
+    ritual scene. Operate/Read surfaces record the exemption line.
+    """
+    low = text.lower()
+    if re.search(r"(hero imagery|composition|anti-stack)\s*:\s*"
+                 r"(not applicable|n/a|operate|read)", low):
+        return True, ""
+    m = re.search(r"(?im)^\s*[-*]?\s*hero imagery\s*:\s*(.+)$", text)
+    if not m:
+        return False, ("no hero imagery recorded; name the photo, "
+                       "product object, or ritual scene that leads")
+    body = m.group(1).strip().lower()
+    generic = ("flat vector", "generic illustration", "stock illustration",
+               "abstract shape", "abstract illustration", "mountain illustration",
+               "vector illustration", "flat illustration", "generic vector")
+    if any(g in body for g in generic) and "drawn system" not in body:
+        return False, ("flat generic vector illustration is not a hero; "
+                       "use a real photo, the product object, or the ritual scene")
+    if "illustration" in body and "drawn system" not in body:
+        return False, ("illustration hero needs a drawn system justified "
+                       "as product-specific, or a photo/object/scene")
+    if "drawn system" in body:
+        if not any(w in body for w in ("product-specific", "because",
+                                       "schematic", "diagram of")):
+            return False, ("drawn system hero needs its product-specific "
+                           "justification on the same line")
+        return True, ""
+    if any(w in body for w in ("photo", "product object", "ritual scene",
+                               "object shown", "scene of", "cover photo")):
+        return True, ""
+    return False, ("hero imagery must name a real photo, the product "
+                   "object, the ritual scene, or a justified drawn system")
 
 
 def taste_profile_ok(text):
@@ -425,6 +491,7 @@ CHECKS = [
     ("Reference provenance recorded (shipped vs concept)", provenance_ok),
     ("Identity record (ritual + dominant object + not copied)", identity_ok),
     ("Taste profile recorded", taste_profile_ok),
+    ("Hero imagery record (photo/object/scene, no flat generic vector)", hero_imagery_ok),
     ("States recorded (empty, loading, error, success)", states_ok),
     ("Signature interaction recorded", signature_interaction_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),

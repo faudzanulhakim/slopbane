@@ -624,9 +624,9 @@ def main():
     # fixtures: provenance classes, taste profile, identity lines.
     ANTI_STIFFNESS_RECORD = (
         "## Reference provenance\n"
-        "- https://a.example shipped, visual-system reference: synthetic probe shipped reference traits.\n"
-        "- https://b.example shipped, visual-system reference: synthetic probe shipped reference traits.\n"
-        "- https://c.example shipped, visual-system reference: synthetic probe shipped reference traits.\n"
+        "- https://a.example shipped, visual-system reference: split hero composition, product photo imagery.\n"
+        "- https://b.example shipped, visual-system reference: split hero composition, product photo imagery.\n"
+        "- https://c.example shipped, visual-system reference: split hero composition, product photo imagery.\n"
         "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n"
         "Product ritual: the owner checks the price chip, then pays from saldo.\n"
         "Not copied from reference: the reference card grid composition; the split hero leads instead.\n"
@@ -634,7 +634,8 @@ def main():
         "Loading state: skeleton rows hold the list height while records load.\n"
         "Error state: the failed sync names the record and offers retry.\n"
         "Success state: the saved record lands at the top of the crate.\n"
-        "Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.\n")
+        "Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.\n"
+        "Hero imagery: product object, the record shown whole on the platter.\n")
     MINI_SLOP = (
         "<!doctype html><html><head><title>Slop</title>"
         "<style>.hero{background:linear-gradient(135deg,#7c3aed,#ec4899);"
@@ -2864,9 +2865,9 @@ print("rounds OK")
                     "Direction decision: user-picked from direction cards\n"
                     "Composition: not applicable (Operate surface - the five-second rule leads).\n"
                     "## Reference provenance\n"
-                    "- https://a.com shipped, visual-system reference: synthetic probe shipped reference traits.\n"
-                    "- https://b.com shipped, visual-system reference: synthetic probe shipped reference traits.\n"
-                    "- https://c.com shipped, visual-system reference: synthetic probe shipped reference traits.\n"
+                    "- https://a.com shipped, visual-system reference: split hero composition, product photo imagery.\n"
+                    "- https://b.com shipped, visual-system reference: split hero composition, product photo imagery.\n"
+                    "- https://c.com shipped, visual-system reference: split hero composition, product photo imagery.\n"
                     "Taste profile: synthetic probe fixture; direction user-picked from cards.\n"
                     "Empty state: the alert list shows the last quiet hour and the acknowledge action.\n"
                     "Loading state: skeleton rows hold the alert list height while alerts load.\n"
@@ -2999,7 +3000,7 @@ print("rounds OK")
               and "PASS  Identity record" in r.stdout
               and "PASS  Taste profile" in r.stdout, r.stdout[-200:])
         r = tok_gate(tok_base.replace(
-            "- https://b.example shipped, visual-system reference: synthetic probe shipped reference traits.\n", ""))
+            "- https://b.example shipped, visual-system reference: split hero composition, product photo imagery.\n", ""))
         check("design_gate rejects a reference without provenance class",
               r.returncode == 2 and "Reference provenance" in r.stdout
               and "without provenance class" in r.stdout, r.stdout[-200:])
@@ -3029,6 +3030,25 @@ print("rounds OK")
         check("design_gate rejects a missing taste profile",
               r.returncode == 2 and "Taste profile" in r.stdout,
               r.stdout[-200:])
+        # pendulum lock-in probes (2026-12-23): generic calm-dark
+        # template with flat vector hero must fail the imagery record.
+        r = tok_gate(tok_base.replace(
+            "Hero imagery: product object, the record shown whole on the platter.\n",
+            "Hero imagery: flat vector mountain illustration on a calm dark ground.\n"))
+        check("design_gate rejects flat generic vector hero imagery",
+              r.returncode == 2 and "Hero imagery" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Hero imagery: product object, the record shown whole on the platter.\n", ""))
+        check("design_gate rejects a missing hero imagery record",
+              r.returncode == 2 and "Hero imagery" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "split hero composition, product photo imagery.",
+            "calm dark colours and one accent."))
+        check("design_gate rejects colour-only reference traits",
+              r.returncode == 2 and "composition" in r.stdout
+              and "imagery" in r.stdout, r.stdout[-200:])
         # clean-modern record probes (v2.0.0): states record and
         # signature interaction. tok_base carries both records, so the
         # valid-record PASS above covers the pass side.

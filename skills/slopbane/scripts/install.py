@@ -147,9 +147,9 @@ def smoke_check(dest, source):
 DEFAULT_TASTE = {
     "verdicts": [
         {"date": "2026-12-23", "verdict": "accepted",
-         "family": "clean rounded spacious photo-led calm dark one accent",
+         "family": "clean rounded spacious photo-led one accent",
          "project": "owner-proven default",
-         "note": "seeded on install; replace with your own verdicts"},
+         "note": "feel constraint, not a palette or layout prescription; ground colour is derived per project from references, calm does not mean dark; seeded on install, replace with your own verdicts"},
         {"date": "2026-12-23", "verdict": "rejected", "family": "poster-pop",
          "project": "owner-proven default",
          "note": "bright poster-pop lock-in rejected by owner eye"},
@@ -165,9 +165,15 @@ DEFAULT_TASTE = {
         {"date": "2026-12-23", "verdict": "rejected", "family": "generic-dashboard",
          "project": "owner-proven default",
          "note": "generic dashboard skeleton rejected by owner eye"},
+        {"date": "2026-12-23", "verdict": "rejected",
+         "family": "generic-calm-dark-template",
+         "project": "owner-proven default",
+         "note": "pendulum swing rejected: dark ground plus flat vector hero plus checklist and chips skeleton reads generated"},
     ],
     "preferences": [
-        "clean, rounded, spacious, photo-led, one accent, calm dark",
+        "clean, rounded, spacious, photo-led, one accent, calm feel",
+        "accepted taste constrains feel, never palette or layout; calm is not a dark ground default",
+        "hero imagery is a real photo, the product object, or the ritual scene; flat generic vector illustration is not a hero",
         "each build needs its own identity from the product ritual",
     ],
 }

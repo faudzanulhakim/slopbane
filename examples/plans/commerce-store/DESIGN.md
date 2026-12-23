@@ -100,11 +100,13 @@ Dominant object: the Marlowe tote, shown large (600px, over 60% of the content w
 Wow moment: none - static fixture, no script; the peak is the tote shown whole under its name with no lead paragraph.
 Thread: none - the brass kicker rail and the dark panel are two separate elements, not one continuous thread; the dominant object carries the page.
 
+Hero imagery: product object, the Marlowe tote shown whole on the ink panel.
+
 ## Reference provenance
 
-- https://www.fashionphile.com/ shipped, visual-system reference: live pre-owned designer retailer.
-- https://www.rebag.com/ shipped, visual-system reference: live pre-owned designer retailer.
-- https://www.1stdibs.com/ shipped, visual-system reference: live marketplace for design objects.
+- https://www.fashionphile.com/ shipped, visual-system reference: live pre-owned designer retailer, dossier composition, product photo imagery.
+- https://www.rebag.com/ shipped, visual-system reference: live pre-owned designer retailer, dossier composition, product photo imagery.
+- https://www.1stdibs.com/ shipped, visual-system reference: live marketplace for design objects, dossier composition, product photo imagery.
 
 Product ritual: a buyer studies one lot whole, then books an appointment to see it in person.
 Not copied from reference: the cart storefront grid of the reference retailers; one lot per screen leads instead.

@@ -29,6 +29,10 @@ Five deterministic probes on the built HTML (source only, no browser):
   thread-segmented  >=2 separate thread/curve fragments and no single
                     continuous thread element - the organising idea
                     diluted into segments (the ARANG lesson).
+  template-skeleton the pendulum template (field lesson 2026-12-23):
+                    hero checklist + filter chips + side summary card
+                    on one page - refusing poster-pop installed the
+                    generic calm-dark commerce skeleton instead.
 
 No scaffold-repeat probe: the starter frame gives every section the
 same `.wrap` by design, so a shared wrapper cannot be a stiffness
@@ -127,6 +131,9 @@ class StiffnessParser(HTMLParser):
         self.breakouts = 0
         self.thread_fragments = 0
         self.thread_continuous = False
+        self.check_items = 0
+        self.chips = 0
+        self.summary_cards = 0
 
     def _current_section(self):
         for _tag, _attrs, sidx, _gidx in reversed(self.stack):
@@ -168,6 +175,14 @@ class StiffnessParser(HTMLParser):
             self.sections.append(Section(tag, attrs))
             sidx = len(self.sections) - 1
         self.stack.append((tag, attrs, sidx, grid_idx))
+        joined = " ".join(classes).lower()
+        if any(w in joined for w in ("checklist", "check-item", "check_item")):
+            self.check_items += 1
+        if any(w in joined for w in ("chip", "filter-pill", "filter-chip")):
+            self.chips += 1
+        if any(w in joined for w in ("summary", "order-card", "cart-card",
+                                     "checkout-card", "receipt-card")):
+            self.summary_cards += 1
         sec = self._current_section()
         if sec is not None:
             if tag in ("img", "svg"):
@@ -258,6 +273,17 @@ def check(html_path):
                          "no overlap/offset/bleed/rotate/dominant element "
                          "or geometric break on the page"))
 
+    # 6. template-skeleton: hero checklist + filter chips + side
+    # summary card, the generic commerce convergence pattern.
+    check_glyphs = text.count("\u2713") + text.count("\u2714")
+    checklist = parser.check_items >= 1 or check_glyphs >= 2
+    if checklist and parser.chips >= 3 and parser.summary_cards >= 1:
+        findings.append(("template-skeleton",
+                         "hero checklist + "
+                         f"{parser.chips} filter chips + side summary card: "
+                         "the generic calm-dark commerce skeleton; derive "
+                         "the layout from the product ritual instead"))
+
     # 5. thread-segmented: a declared thread in fragments, none continuous.
     if parser.thread_fragments >= 2 and not parser.thread_continuous:
         findings.append(("thread-segmented",
@@ -287,7 +313,8 @@ def main():
     for fid, detail in findings:
         print(f"  FAIL  {fid} - {detail}")
     for fid in ("equal-cells", "header-formula",
-                "uniform-weight", "no-breakout", "thread-segmented"):
+                "uniform-weight", "no-breakout", "thread-segmented",
+                "template-skeleton"):
         if fid not in {f for f, _ in findings}:
             print(f"  PASS  {fid}")
     print(f"stiffness check: {len(findings)} finding(s) "
