@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartHome Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:flex}
+aside{width:230px;min-height:100vh;background:#111827;padding:24px 18px;border-right:1px solid #1f2937}
+.logo{font-size:20px;font-weight:800;margin-bottom:28px}
+nav a{display:block;color:#94a3b8;text-decoration:none;padding:11px 12px;border-radius:10px;margin-bottom:4px}
+nav a.on{background:linear-gradient(90deg,#6366f1,#a855f7);color:#fff}
+main{flex:1;padding:28px}
+.hero{background:linear-gradient(120deg,#4f46e5,#9333ea);border-radius:20px;padding:30px;margin-bottom:24px}
+.hero h1{margin:0 0 8px;font-size:30px}
+.hero p{margin:0;opacity:.85}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:20px}
+.card .icon{font-size:24px;margin-bottom:10px}
+.card .label{color:#94a3b8;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.card .value{font-size:30px;font-weight:800;margin-top:4px}
+.card .delta{color:#22c55e;font-size:13px;margin-top:4px}
+.panel{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:22px;margin-bottom:24px}
+.panel h2{margin:0 0 16px;font-size:17px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:11px 8px;border-bottom:1px solid #334155;text-align:left}
+th{color:#94a3b8;font-weight:600}
+.pill{background:rgba(34,197,94,.15);color:#22c55e;padding:3px 10px;border-radius:99px;font-size:12px}
+button{background:linear-gradient(90deg,#6366f1,#a855f7);color:#fff;border:0;
+  padding:12px 22px;border-radius:12px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<aside>
+  <div class="logo">🏠 SmartHome</div>
+  <nav>
+    <a class="on" href="#">Dashboard</a>
+    <a href="#">Devices</a>
+    <a href="#">Rooms</a>
+    <a href="#">Automations</a>
+    <a href="#">Energy</a>
+    <a href="#">Security</a>
+    <a href="#">Settings</a>
+  </nav>
+</aside>
+<main>
+  <div class="hero">
+    <h1>Welcome back 👋</h1>
+    <p>Your smart home is running smoothly. Here is what is happening today.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="icon">💡</div><div class="label">Lights On</div><div class="value">12</div><div class="delta">▲ 8% vs yesterday</div></div>
+    <div class="card"><div class="icon">🌡️</div><div class="label">Temperature</div><div class="value">24°</div><div class="delta">▲ 2% vs yesterday</div></div>
+    <div class="card"><div class="icon">⚡</div><div class="label">Energy Usage</div><div class="value">1,079 W</div><div class="delta">▼ 5% vs yesterday</div></div>
+    <div class="card"><div class="icon">🔒</div><div class="label">Security</div><div class="value">Armed</div><div class="delta">All doors locked</div></div>
+  </div>
+  <div class="panel">
+    <h2>Energy Consumption</h2>
+    <svg viewBox="0 0 800 200" width="100%" height="200" aria-hidden="true">
+      <polyline points="0,160 100,120 200,140 300,80 400,100 500,60 600,90 700,50 800,70"
+        fill="none" stroke="#818cf8" stroke-width="3"/>
+      <polyline points="0,180 100,160 200,165 300,130 400,140 500,110 600,125 700,100 800,115"
+        fill="none" stroke="#c084fc" stroke-width="3"/>
+    </svg>
+  </div>
+  <div class="panel">
+    <h2>Devices</h2>
+    <table>
+      <tr><th>Device</th><th>Room</th><th>Status</th><th>Power</th></tr>
+      <tr><td>Living Room Light</td><td>Living Room</td><td><span class="pill">Online</span></td><td>148 W</td></tr>
+      <tr><td>Bedroom AC</td><td>Bedroom</td><td><span class="pill">Online</span></td><td>500 W</td></tr>
+      <tr><td>Kitchen Light</td><td>Kitchen</td><td><span class="pill">Online</span></td><td>189 W</td></tr>
+      <tr><td>Front Door Lock</td><td>Porch</td><td><span class="pill">Locked</span></td><td>2 W</td></tr>
+    </table>
+  </div>
+  <button>Add Device</button>
+</main>
+</body>
+</html>

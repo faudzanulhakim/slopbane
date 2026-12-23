@@ -1,264 +1,459 @@
 #!/usr/bin/env python3
-"""Direction cards: three mini mockups, user picks before the full build.
+"""Direction cards: render research-derived directions for a user pick.
 
-Field lesson (2026-11-28): six full builds were rejected in a row
-because direction was guessed each time. This generator renders the
-same mini surface (header, hero strip, card, button, input) in three
-different material families from references/material-system.md, side
-by side, so the user chooses a direction in one glance instead of
-after six rebuilds.
+Field lesson (2026-12-23): this tool used to embed seven fixed visual
+families and render the product surface inside each one. The owner
+rejected the result as generic: whatever the product, the design came
+from the embedded list, so every website converged on the same seven
+looks. Embedded families are the template. They are gone.
+
+The flow now starts outside this tool. The agent researches shipped
+references on the internet first, summarizes what each reference does
+well, then derives three to five directions from those references, the
+seed world, and the product ritual. Each direction is authored by the
+agent as a mini surface with real product content and written into a
+directions JSON file. This tool only validates that file and renders
+the cards side by side so the user picks. It refuses to invent design:
+without --directions it exits with research instructions.
+
+Directions JSON schema:
+  {
+    "project": "Ruma Node",
+    "seed": "airport baggage tags and claim checks",
+    "directions": [
+      {
+        "name": "Claim check ledger",
+        "reference_url": "https://www.sonos.com/en-us/home",
+        "reference_name": "Sonos home pages",
+        "taken": "the trait borrowed from the reference, in one line",
+        "composition": "arc and dominant object, in one line",
+        "palette": ["#f4efe4", "#141310", "#e4572e"],
+        "typography": "type voices and their jobs, in one line",
+        "html": "<div class=\\"claim\\">real product content</div>",
+        "css": ".dir-claim-check-ledger .claim { color: #141310; }"
+      }
+    ]
+  }
+
+CSS must be scoped under .dir-<slug>, where the slug comes from the
+direction name lowercased with non-alphanumerics folded to dashes.
+
+Validation (all deterministic, stdlib only):
+  - 3 to 5 directions, each with every field filled in
+  - reference_url present, http(s), at least 2 distinct hosts overall
+  - palettes of valid hex values; near-identical primaries warned,
+    all primaries near-identical failed
+  - skeleton similarity: tag and depth sequences of the html fragments
+    compared pairwise; over 80 percent similar fails
+  - banned defaults: the old default accents, a blue to purple
+    gradient, a gradient hero class, placeholder copy, script tags
 
 Usage:
-  direction_cards.py --project "Nama Toko" --out cards.html [--accent "#2b5cff"]
-  direction_cards.py --project "LacakAset" --out cards.html \
-      --headline "14 aset, 4 butuh perhatian" --cta "Checkout aset" \
-      --rows "ThinkPad X1 Carbon|terlambat 1 hari;MacBook Pro 14|2 jam lagi"
-Families rendered: modern, vivid, app, soft, hard, dark-instrument, hairline
-(drop with --skip <family>). Families the taste profile records as
-rejected are skipped by default (use --include-rejected to show them);
-the family key is the canonical material-system name, so it matches
-the taste profile and the detector rule of the same name.
-
-Field lesson (2026-11-30): generic swatch cards read as recycled
-families and were rejected as slop themselves. Pass --rows with the
-product's real core-surface content so each card shows the actual
-product surface in that material, not a placeholder mockup. Stdlib only.
+  direction_cards.py --directions directions.json --out cards.html
+  direction_cards.py --project "Ruma Node" --directions d.json --out c.html
 """
 import argparse
+import difflib
 import html
+import json
+import math
 import os
+import re
 import sys
+from html.parser import HTMLParser
+from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import taste_profile  # noqa: E402  (same scripts dir; reads the taste profile)
+
+REQUIRED_FIELDS = ("name", "reference_url", "reference_name", "taken",
+                   "composition", "palette", "typography", "html", "css")
+BANNED_HEXES = ("#2b5cff", "#7c3aed")
+PLACEHOLDER_COPY = ("lorem" " ipsum", "first card", "second card",
+                    "main headline for", "one supporting sentence")
+SKELETON_LIMIT = 0.80
+PALETTE_NEAR = 40.0
+
+RESEARCH_FIRST = """\
+direction_cards.py renders directions, it does not invent them.
+No --directions file was given, so there is nothing honest to render.
+
+Do the research first:
+  1. Search the internet for shipped references in this product's world.
+     Collect real products, not concept shots or template galleries.
+  2. Summarize each reference: composition, dominant object, palette,
+     type voices, and the one trait worth borrowing.
+  3. Derive 3 to 5 directions from those references, the seed world,
+     and the product ritual. Each direction gets its own structure.
+     Picking from an embedded family list is forbidden; there is none.
+  4. Author each direction as a mini surface with the product's real
+     content (real headline, real rows, real action) and write the
+     directions JSON described in this script's docstring.
+  5. Re-run: direction_cards.py --directions <file> --out cards.html
+"""
 
 
-def _norm(name):
-    return " ".join(str(name).lower().replace("-", " ").split())
+def slugify(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")
+    return slug or "direction"
 
 
-def rejected_families():
-    """Families the taste profile records as rejected, normalized so
-    'dark-instrument' and 'dark instrument' are the same family."""
+def parse_hex(value):
+    m = re.fullmatch(r"#([0-9a-fA-F]{6})", str(value).strip())
+    if not m:
+        return None
+    h = m.group(1)
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def rgb_distance(a, b):
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+
+def hue_degrees(rgb):
+    r, g, b = (c / 255.0 for c in rgb)
+    mx, mn = max(r, g, b), min(r, g, b)
+    if mx == mn:
+        return None
+    d = mx - mn
+    if mx == r:
+        h = (60 * ((g - b) / d) + 360) % 360
+    elif mx == g:
+        h = 60 * ((b - r) / d) + 120
+    else:
+        h = 60 * ((r - g) / d) + 240
+    return h
+
+
+class SkeletonParser(HTMLParser):
+    """Tag and depth sequence of a fragment, text stripped."""
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+            "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tokens = []
+        self.depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        self.tokens.append(f"{tag}@{self.depth}")
+        if tag not in self.VOID:
+            self.depth += 1
+
+    def handle_startendtag(self, tag, attrs):
+        self.tokens.append(f"{tag}@{self.depth}")
+
+    def handle_endtag(self, tag):
+        if tag not in self.VOID and self.depth > 0:
+            self.depth -= 1
+
+
+def skeleton(fragment):
+    parser = SkeletonParser()
     try:
+        parser.feed(fragment)
+        parser.close()
+    except Exception:
+        return []
+    return parser.tokens
+
+
+def skeleton_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def gradient_stops(css):
+    """Hex stops of every gradient function in the css, per gradient."""
+    out = []
+    for m in re.finditer(r"(?:linear|radial|conic)-gradient\(([^)]*)\)",
+                         css, re.IGNORECASE):
+        out.append(re.findall(r"#[0-9a-fA-F]{6}", m.group(1)))
+    return out
+
+
+def is_blue_purple_gradient(stops):
+    hues = [hue_degrees(parse_hex(s)) for s in stops]
+    hues = [h for h in hues if h is not None]
+    has_blue = any(195 <= h < 255 for h in hues)
+    has_purple = any(255 <= h < 325 for h in hues)
+    return has_blue and has_purple
+
+
+def validate(data):
+    """Return (errors, warnings). Errors block rendering."""
+    errors, warnings = [], []
+    if not isinstance(data, dict):
+        return ["directions file must contain a JSON object"], warnings
+    directions = data.get("directions")
+    if not isinstance(directions, list):
+        return ["directions file needs a 'directions' list"], warnings
+    if len(directions) < 3:
+        errors.append(
+            f"only {len(directions)} direction(s); research first and "
+            "derive at least 3 directions from distinct references")
+    if len(directions) > 5:
+        errors.append(
+            f"{len(directions)} directions is a catalog, not a choice; "
+            "keep the strongest 3 to 5")
+
+    hosts, slugs, primaries, skeletons = [], {}, [], []
+    for i, d in enumerate(directions):
+        label = f"direction {i + 1}"
+        if not isinstance(d, dict):
+            errors.append(f"{label}: must be a JSON object")
+            continue
+        name = str(d.get("name", "")).strip()
+        if name:
+            label = f"direction '{name}'"
+        for field in REQUIRED_FIELDS:
+            value = d.get(field)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                errors.append(f"{label}: missing '{field}'")
+        for field in ("taken", "composition", "typography"):
+            value = str(d.get(field, "")).strip()
+            if value and len(value) < 12:
+                errors.append(
+                    f"{label}: '{field}' is too thin to steer a build; "
+                    "state the actual decision in one line")
+        slug = slugify(name)
+        if slug in slugs:
+            errors.append(f"{label}: name collides with '{slugs[slug]}' "
+                          f"after slugifying to '{slug}'")
+        slugs[slug] = name
+
+        url = str(d.get("reference_url", "")).strip()
+        if url:
+            parsed = urlparse(url)
+            if parsed.scheme not in ("http", "https") or not parsed.netloc:
+                errors.append(f"{label}: reference_url must be an http(s) "
+                              f"URL to a shipped reference, got '{url}'")
+            else:
+                hosts.append(parsed.netloc.lower())
+
+        palette = d.get("palette")
+        if isinstance(palette, list):
+            if len(palette) < 2:
+                errors.append(f"{label}: palette needs at least 2 hex values")
+            rgbs = [parse_hex(v) for v in palette]
+            if any(rgb is None for rgb in rgbs):
+                errors.append(f"{label}: palette values must be #rrggbb hex")
+            elif rgbs:
+                primaries.append((name, rgbs[0]))
+        elif palette is not None:
+            errors.append(f"{label}: palette must be a list of hex values")
+
+        fragment = str(d.get("html", ""))
+        css = str(d.get("css", ""))
+        blob = (fragment + "\n" + css).lower()
+        for banned in BANNED_HEXES:
+            if banned in blob or banned in json.dumps(palette).lower():
+                errors.append(
+                    f"{label}: banned default accent {banned} present; "
+                    "derive color from the reference and the product")
+        if "<script" in blob:
+            errors.append(f"{label}: script tags are not allowed in a card")
+        if "</style" in css.lower():
+            errors.append(f"{label}: css must not close its style element")
+        for phrase in PLACEHOLDER_COPY:
+            if phrase in blob:
+                errors.append(f"{label}: placeholder copy '{phrase}' found; "
+                              "use the product's real content")
+        for stops in gradient_stops(css):
+            if is_blue_purple_gradient(stops):
+                errors.append(
+                    f"{label}: blue to purple gradient is the banned "
+                    "default hero; take color behavior from the reference")
+        classes = re.findall(r'class="([^"]*)"', fragment)
+        for cls in classes:
+            words = cls.lower().split()
+            if any("gradient" in w and "hero" in w for w in words):
+                errors.append(f"{label}: gradient hero class '{cls}' is a "
+                              "banned default")
+        if css.strip() and f".dir-{slug}" not in css:
+            errors.append(
+                f"{label}: css must be scoped under .dir-{slug} so cards "
+                "cannot leak styles into each other")
+        tokens = skeleton(fragment)
+        if fragment.strip() and len(tokens) < 4:
+            errors.append(f"{label}: html fragment is too small to judge; "
+                          "author the product's real core surface")
+        skeletons.append((name, tokens))
+
+    if directions and len(set(hosts)) < 2:
+        errors.append(
+            "all directions trace to one reference host; research wider "
+            "and derive directions from at least 2 distinct shipped "
+            "references")
+
+    if len(primaries) >= 2:
+        distances = []
+        for i in range(len(primaries)):
+            for j in range(i + 1, len(primaries)):
+                dist = rgb_distance(primaries[i][1], primaries[j][1])
+                distances.append(dist)
+                if dist < PALETTE_NEAR:
+                    warnings.append(
+                        f"palettes of '{primaries[i][0]}' and "
+                        f"'{primaries[j][0]}' start near-identical "
+                        f"(primary distance {dist:.0f}); check the "
+                        "directions really diverge")
+        if distances and max(distances) < PALETTE_NEAR:
+            errors.append(
+                "every direction starts from a near-identical primary "
+                "color; the palettes converged before the user picked")
+
+    for i in range(len(skeletons)):
+        for j in range(i + 1, len(skeletons)):
+            sim = skeleton_similarity(skeletons[i][1], skeletons[j][1])
+            if sim > SKELETON_LIMIT:
+                errors.append(
+                    f"directions '{skeletons[i][0]}' and "
+                    f"'{skeletons[j][0]}' share {sim:.0%} of their tag "
+                    "structure; that is one skeleton in two skins. "
+                    "Re-derive one composition from its reference")
+    return errors, warnings
+
+
+def taste_advisories():
+    """Rejected traits from the taste profile, advisory only."""
+    try:
+        import taste_profile
         data = taste_profile.load()
     except Exception:
-        return set()
-    return {_norm(v.get("family", "")) for v in data.get("verdicts", [])
-            if v.get("verdict") == "rejected" and v.get("family")}
-
-FAMILIES = {
-    "modern": {
-        "name": "Modern popular",
-        "answers": "depth: layered soft shadow + gradient hero · edge: 1px tinted · geometry: round 20px, pill CTAs · surface: glass header, rich imagery · type: rounded grotesk, oversized numerals",
-        "css": """
-          .c{background:#f6f7fb;color:#131722;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:rgba(255,255,255,.7);backdrop-filter:blur(8px);border-bottom:1px solid rgba(19,23,34,.06)}
-          .c .wm{font-weight:800;font-size:17px}
-          .c .hero{background:linear-gradient(120deg,ACCENT,#7c3aed);color:#fff;border-radius:20px;margin:16px 18px 0;padding:20px;box-shadow:0 14px 30px rgba(124,58,237,.28)}
-          .c .hero h3{font-size:22px;line-height:1.15;margin-bottom:6px}
-          .c .hero p{font-size:13px;color:rgba(255,255,255,.85);margin-bottom:14px}
-          .c .btn{background:#fff;color:#131722;border:0;border-radius:99px;padding:11px 22px;font-weight:800;font-size:13px}
-          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
-          .c .card{flex:1;background:#fff;border:1px solid rgba(19,23,34,.06);border-radius:18px;padding:14px;box-shadow:0 6px 18px rgba(19,23,34,.06)}
-          .c .card b{display:block;font-size:14px;margin-bottom:3px}
-          .c .card span{font-size:12px;color:#5b6577}
-          .c input{width:100%;border:1px solid rgba(19,23,34,.1);background:#fff;border-radius:99px;padding:10px 14px;font-size:13px;margin-top:10px}
-        """,
-    },
-    "vivid": {
-        "name": "Vivid pop (color-block)",
-        "answers": "depth: flat color fields, no shadow · edge: none, color meets color · geometry: big blocks, square-ish · surface: saturated sections · type: chunky grotesque, prices oversized",
-        "css": """
-          .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:ACCENT;color:#fff}
-          .c .wm{font-weight:900;font-size:18px;letter-spacing:-.02em}
-          .c .hero{background:#ffd400;margin:0;padding:22px 18px}
-          .c .hero h3{font-size:26px;line-height:1.05;font-weight:900;margin-bottom:6px}
-          .c .hero p{font-size:13px;color:#111;margin-bottom:14px}
-          .c .btn{background:#111;color:#fff;border:0;border-radius:8px;padding:12px 22px;font-weight:900;font-size:13px}
-          .c .row{display:flex;gap:0;margin:0}
-          .c .card{flex:1;padding:16px 18px}
-          .c .card:first-child{background:#7dd3fc}
-          .c .card:last-child{background:#fda4af}
-          .c .card b{display:block;font-size:15px;font-weight:900;margin-bottom:3px}
-          .c .card span{font-size:12px;color:#111}
-          .c input{width:100%;border:2px solid #111;background:#fff;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:10px}
-        """,
-    },
-    "app": {
-        "name": "App-native (mobile grammar)",
-        "answers": "depth: soft shadow under pockets · edge: borderless fills · geometry: radius 20px, pills · surface: warm ground, saturated pockets · type: rounded grotesque, greeting + oversized numerals",
-        "css": """
-          .c{background:#fff9f0;color:#1d1a12;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:linear-gradient(180deg,#fde68a,#fff9f0)}
-          .c .wm{font-weight:900;font-size:17px}
-          .c .hero{background:#23211d;color:#f7f3e8;border-radius:22px;margin:6px 18px 0;padding:20px}
-          .c .hero h3{font-size:24px;line-height:1.15;margin-bottom:6px}
-          .c .hero p{font-size:13px;color:#cbbf9f;margin-bottom:14px}
-          .c .btn{background:#f59e0b;color:#1d1a12;border:0;border-radius:99px;padding:11px 22px;font-weight:900;font-size:13px}
-          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
-          .c .card{flex:1;border-radius:18px;padding:14px}
-          .c .card:first-child{background:#ddd6fe}
-          .c .card:last-child{background:#7dd3fc}
-          .c .card b{display:block;font-size:14px;margin-bottom:3px}
-          .c .card span{font-size:12px;color:#1d1a12}
-          .c input{width:100%;border:0;background:#fff;border-radius:99px;padding:10px 14px;font-size:13px;margin-top:10px}
-        """,
-    },
-    "soft": {
-        "name": "Soft elevation",
-        "answers": "depth: soft layered shadow · edge: borderless · geometry: round 20px · surface: matte steps · type: grotesque calm",
-        "css": """
-          .c{background:#f4f6fa;color:#101826;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px}
-          .c .wm{font-weight:800;font-size:17px}
-          .c .hero{background:#fff;border-radius:20px;margin:0 18px;padding:20px;box-shadow:0 10px 32px rgba(16,24,38,.08)}
-          .c .hero h3{font-size:21px;line-height:1.2;margin-bottom:6px}
-          .c .hero p{font-size:13px;color:#5b6577;margin-bottom:14px}
-          .c .btn{background:ACCENT;color:#fff;border:0;border-radius:99px;padding:11px 22px;font-weight:800;font-size:13px;box-shadow:0 8px 20px rgba(16,24,38,.18)}
-          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
-          .c .card{flex:1;background:#fff;border-radius:18px;padding:14px;box-shadow:0 8px 24px rgba(16,24,38,.07)}
-          .c .card b{display:block;font-size:14px;margin-bottom:3px}
-          .c .card span{font-size:12px;color:#5b6577}
-          .c input{width:100%;border:0;background:#eef2f8;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
-        """,
-    },
-    "hard": {
-        "name": "Hard offset (neo-brutalist)",
-        "answers": "depth: 5px hard shadow · edge: 3px black · geometry: square · surface: flat fills · type: grotesk uppercase",
-        "css": """
-          .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:3px solid #111}
-          .c .wm{font-weight:800;font-size:17px;text-transform:uppercase}
-          .c .hero{background:ACCENT;color:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;margin:16px 18px 0;padding:20px}
-          .c .hero h3{font-size:22px;line-height:1.1;text-transform:uppercase;margin-bottom:6px}
-          .c .hero p{font-size:13px;margin-bottom:14px}
-          .c .btn{background:#ffc700;color:#111;border:3px solid #111;padding:11px 22px;font-weight:800;font-size:13px;box-shadow:4px 4px 0 #111}
-          .c .row{display:flex;gap:12px;margin:16px 18px 18px}
-          .c .card{flex:1;background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:14px}
-          .c .card b{display:block;font-size:14px;margin-bottom:3px}
-          .c .card span{font-size:12px;color:#4d4d4d}
-          .c input{width:100%;border:3px solid #111;padding:10px 12px;font-size:13px;margin-top:10px}
-        """,
-    },
-    "dark-instrument": {
-        "name": "Dark instrument",
-        "answers": "depth: surface steps, no shadow · edge: 1px hairline · geometry: 6px · surface: flat dark · type: sans + mono numerals",
-        "css": """
-          .c{background:#101418;color:#d7dee6;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #232b33}
-          .c .wm{font-weight:800;font-size:16px;letter-spacing:.04em}
-          .c .hero{background:#161c22;border:1px solid #232b33;border-radius:6px;margin:16px 18px 0;padding:20px}
-          .c .hero h3{font-size:20px;line-height:1.2;margin-bottom:6px}
-          .c .hero p{font-size:13px;color:#7d8a99;margin-bottom:14px}
-          .c .btn{background:ACCENT;color:#fff;border:0;border-radius:6px;padding:11px 22px;font-weight:800;font-size:13px}
-          .c .row{display:flex;gap:12px;margin:14px 18px 18px}
-          .c .card{flex:1;background:#161c22;border:1px solid #232b33;border-radius:6px;padding:14px}
-          .c .card b{display:block;font-size:14px;margin-bottom:3px;font-variant-numeric:tabular-nums}
-          .c .card span{font-size:12px;color:#7d8a99}
-          .c input{width:100%;background:#1b222a;border:1px solid #232b33;border-radius:6px;color:#d7dee6;padding:10px 12px;font-size:13px;margin-top:10px}
-        """,
-    },
-    "hairline": {
-        "name": "Hairline minimal",
-        "answers": "depth: none · edge: 1px hairline · geometry: 4px · surface: white · type: editorial grotesk, dense",
-        "css": """
-          .c{background:#fff;color:#111;font-family:Helvetica,Arial,sans-serif}
-          .c .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e3e3e3}
-          .c .wm{font-weight:700;font-size:16px;letter-spacing:-.02em}
-          .c .hero{border-bottom:1px solid #e3e3e3;margin:0 18px;padding:20px 0}
-          .c .hero h3{font-size:24px;line-height:1.15;letter-spacing:-.02em;margin-bottom:6px}
-          .c .hero p{font-size:13px;color:#666;margin-bottom:14px}
-          .c .btn{background:#111;color:#fff;border:0;border-radius:4px;padding:11px 22px;font-weight:700;font-size:13px}
-          .c .row{display:flex;gap:12px;margin:16px 18px 18px}
-          .c .card{flex:1;border:1px solid #e3e3e3;border-radius:4px;padding:14px}
-          .c .card b{display:block;font-size:14px;margin-bottom:3px}
-          .c .card span{font-size:12px;color:#666}
-          .c input{width:100%;border:1px solid #e3e3e3;border-radius:4px;padding:10px 12px;font-size:13px;margin-top:10px}
-        """,
-    },
-}
+        return []
+    lines = []
+    for verdict in data.get("verdicts", []):
+        if verdict.get("verdict") == "rejected" and verdict.get("family"):
+            lines.append(
+                f"taste profile: '{verdict['family']}' was rejected "
+                "before; do not let a direction drift back into it "
+                "without naming the conflict")
+    return lines
 
 
-def card_html(key, fam, project, accent, headline="", sub="", cta="", rows=None):
-    css = fam["css"].replace("ACCENT", accent).replace(".c ", f".c-{key} ").replace(".c{", f".c-{key}{{")
-    p = html.escape(project)
-    h = html.escape(headline) if headline else f"Main headline for {p}"
-    s = html.escape(sub) if sub else "One supporting sentence that states the product value plainly."
-    b = html.escape(cta) if cta else "Get started"
-    if rows:
-        cards = "".join(
-            f'<div class="card"><b>{html.escape(t)}</b><span>{html.escape(d)}</span></div>'
-            for t, d in rows[:3])
-    else:
-        cards = ('<div class="card"><b>First card</b><span>Short detail</span><input placeholder="Search..."></div>'
-                 '<div class="card"><b>Second card</b><span>Short detail</span><input placeholder="Email"></div>')
+def card_html(direction):
+    slug = slugify(direction["name"])
+    swatches = "".join(
+        f'<span class="sw" style="background:{html.escape(str(c))}"></span>'
+        for c in direction["palette"])
+    url = html.escape(str(direction["reference_url"]), quote=True)
     return f"""
 <section class="direction-card">
-  <h2>{fam["name"]}</h2>
-  <p class="answers">{fam["answers"]}</p>
-  <div class="c-{key}">
-    <div class="hd"><span class="wm">{p}</span><span style="font-size:12px;opacity:.7">Menu · Sign in</span></div>
-    <div class="hero"><h3>{h}</h3><p>{s}</p><button class="btn">{b}</button></div>
-    <div class="row">{cards}</div>
-  </div>
-</section>
-<style>{css}</style>"""
+  <h2>{html.escape(str(direction["name"]))}</h2>
+  <dl class="meta">
+    <div><dt>Reference</dt><dd><a href="{url}">{html.escape(str(direction["reference_name"]))}</a></dd></div>
+    <div><dt>Taken</dt><dd>{html.escape(str(direction["taken"]))}</dd></div>
+    <div><dt>Composition</dt><dd>{html.escape(str(direction["composition"]))}</dd></div>
+    <div><dt>Typography</dt><dd>{html.escape(str(direction["typography"]))}</dd></div>
+    <div><dt>Palette</dt><dd class="swatches">{swatches}</dd></div>
+  </dl>
+  <div class="dir-{slug} surface">{direction["html"]}</div>
+  <style>{direction["css"]}</style>
+</section>"""
+
+
+def render_page(project, seed, directions):
+    seed_note = f" Seed world: {html.escape(str(seed))}." if seed else ""
+    cards = "".join(card_html(d) for d in directions)
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Direction cards: {html.escape(project)}</title>
+<style>
+  *{{box-sizing:border-box}}
+  body{{font-family:system-ui,sans-serif;background:#f2f2f2;color:#1a1a1a;margin:0;padding:24px}}
+  h1{{font-size:20px;margin:0 0 4px}}
+  .sub{{color:#555;font-size:13px;margin:0 0 20px}}
+  .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:20px;align-items:start}}
+  .direction-card{{background:#fff;border:1px solid #ddd;padding:16px}}
+  .direction-card h2{{font-size:16px;margin:0 0 10px}}
+  .meta{{margin:0 0 14px;font-size:12px}}
+  .meta div{{display:grid;grid-template-columns:92px 1fr;gap:8px;padding:3px 0}}
+  .meta dt{{color:#777}}
+  .meta dd{{margin:0}}
+  .swatches .sw{{display:inline-block;width:18px;height:18px;border:1px solid #ccc;margin-right:4px;vertical-align:middle}}
+  .surface{{border:1px solid #e2e2e2;overflow:hidden}}
+</style></head><body>
+<h1>Pick a visual direction: {html.escape(project)}</h1>
+<p class="sub">Each direction was derived from a shipped reference found in research. Pick one; the full build follows that choice.{seed_note}</p>
+<div class="grid">{cards}</div>
+</body></html>"""
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--project", required=True)
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--accent", default="#2b5cff")
-    ap.add_argument("--skip", default="")
+    ap = argparse.ArgumentParser(
+        description="Render research-derived direction cards for a user pick.")
+    ap.add_argument("--project", default="",
+                    help="project name; defaults to the JSON 'project' field")
+    ap.add_argument("--out", default="", help="output HTML path")
+    ap.add_argument("--directions", default="",
+                    help="directions JSON authored after reference research")
+    ap.add_argument("--validate-only", action="store_true",
+                    help="validate the directions JSON and exit")
+    # Removed embedded-family options, accepted so old invocations fail
+    # with guidance instead of an argparse error.
+    for flag in ("--accent", "--skip", "--headline", "--sub", "--cta",
+                 "--rows", "--seed", "--seed-idea"):
+        ap.add_argument(flag, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--include-rejected", action="store_true",
-                    help="also render families the taste profile records as rejected")
-    ap.add_argument("--headline", default="", help="hero headline from the product's real copy")
-    ap.add_argument("--sub", default="", help="hero supporting sentence from the product's real copy")
-    ap.add_argument("--cta", default="", help="primary action label from the product")
-    ap.add_argument("--rows", default="",
-                    help="product core-surface rows as 'Title|detail;Title|detail' (max 3 rendered)")
+                    help=argparse.SUPPRESS)
     args = ap.parse_args()
-    # "dark" is the pre-rename key; it still works as a --skip alias.
-    skip = {("dark-instrument" if s.strip() == "dark" else s.strip())
-            for s in args.skip.split(",") if s.strip()}
-    rows = []
-    for part in args.rows.split(";"):
-        if "|" in part:
-            t, d = part.split("|", 1)
-            rows.append((t.strip(), d.strip()))
-    rejected = set() if args.include_rejected else rejected_families()
-    skipped_taste = []
-    cards = []
-    for k, f in FAMILIES.items():
-        if k in skip:
-            continue
-        if _norm(k) in rejected or _norm(f["name"]) in rejected:
-            skipped_taste.append(f["name"])
-            continue
-        cards.append(card_html(k, f, args.project, args.accent, args.headline, args.sub,
-                               args.cta, rows or None))
-    for name in skipped_taste:
-        print(f"skipped rejected family: {name} (taste profile; use --include-rejected to show it)")
-    page = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Direction cards: {html.escape(args.project)}</title>
-<style>
-  *{{box-sizing:border-box}}
-  body{{font-family:Helvetica,Arial,sans-serif;background:#ececec;color:#111;margin:0;padding:24px}}
-  h1{{font-size:20px;margin:0 0 4px}} .sub{{color:#555;font-size:13px;margin-bottom:20px}}
-  .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}}
-  .direction-card h2{{font-size:15px;margin:0 0 2px}} .answers{{font-size:12px;color:#555;margin:0 0 10px}}
-  .direction-card>div{{border:1px solid #ccc;background:#fff}}
-</style></head><body>
-<h1>Pick a visual direction: {html.escape(args.project)}</h1>
-<p class="sub">Same content, different material. Pick one family; the full build follows that choice.</p>
-<div class="grid">{''.join(cards)}</div>
-</body></html>"""
-    open(args.out, "w", encoding="utf-8").write(page)
-    print(f"wrote {args.out} with {len(cards)} direction cards")
+
+    legacy_flags = (("--accent", "accent"), ("--skip", "skip"),
+                    ("--headline", "headline"), ("--sub", "sub"),
+                    ("--cta", "cta"), ("--rows", "rows"),
+                    ("--seed", "seed"), ("--seed-idea", "seed_idea"))
+    legacy = [flag for flag, attr in legacy_flags
+              if getattr(args, attr) is not None]
+    if args.include_rejected:
+        legacy.append("--include-rejected")
+    if legacy:
+        print("note: embedded-family options are removed and ignored "
+              f"({', '.join(legacy)}). Directions now come from "
+              "reference research, authored as a --directions JSON file.")
+
+    if not args.directions:
+        print(RESEARCH_FIRST, file=sys.stderr)
+        return 2
+    try:
+        with open(args.directions, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        print(f"cannot read directions file: {exc}", file=sys.stderr)
+        return 2
+
+    errors, warnings = validate(data)
+    for line in taste_advisories():
+        print(line)
+    for warning in warnings:
+        print(f"warning: {warning}")
+    if errors:
+        for error in errors:
+            print(f"error: {error}", file=sys.stderr)
+        print("directions rejected; fix the research or the authoring, "
+              "not the validator", file=sys.stderr)
+        return 2
+
+    directions = data["directions"]
+    if args.validate_only:
+        print(f"directions valid: {len(directions)} directions, "
+              f"{len({urlparse(d['reference_url']).netloc.lower() for d in directions})} "
+              "reference hosts")
+        return 0
+    project = args.project or str(data.get("project", "")).strip()
+    if not project:
+        print("error: no project name; pass --project or set 'project' "
+              "in the directions JSON", file=sys.stderr)
+        return 2
+    if not args.out:
+        print("error: --out is required when rendering", file=sys.stderr)
+        return 2
+    page = render_page(project, data.get("seed", ""), directions)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(page)
+    print(f"wrote {args.out} with {len(directions)} research-derived "
+          "direction cards")
     return 0
 
 

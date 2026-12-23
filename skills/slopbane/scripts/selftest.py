@@ -3070,48 +3070,88 @@ print("rounds OK")
             f.write("<html><body><p>Lorem ipsum dolor sit amet, John Doe, user@example.com</p></body></html>")
         r = run([sys.executable, os.path.join(skill, "scripts", "data_realism.py"), dr])
         check("data_realism flags placeholder data", r.returncode == 2 and "lorem" in r.stdout.lower(), r.stdout[:80])
+        # Direction cards render research-derived directions only.
+        # The tool embeds no visual families: the agent researches
+        # shipped references, authors a directions JSON, and the tool
+        # validates provenance, palette spread, and skeleton distance.
+        def dc_direction(name, url, palette, fragment, css):
+            return {"name": name, "reference_url": url,
+                    "reference_name": name + " reference",
+                    "taken": "one concrete trait borrowed from the reference",
+                    "composition": "one dominant object with a clear arc",
+                    "palette": palette,
+                    "typography": "one type voice with a stated job",
+                    "html": fragment, "css": css}
+        dc_dirs = [
+            dc_direction(
+                "Ledger probe", "https://teenage.engineering/products",
+                ["#f4efe4", "#141310", "#e4572e"],
+                "<header><span>PROBE</span></header><h3>Real headline</h3>"
+                "<table><tr><td>Alpha row</td><td>18 ms</td></tr>"
+                "<tr><td>Beta row</td><td>412 W</td></tr></table>"
+                "<button>Real action</button>",
+                ".dir-ledger-probe{background:#f4efe4;color:#141310}"
+                ".dir-ledger-probe table{width:100%}"),
+            dc_direction(
+                "Photo probe", "https://www.sonos.com/en-us/home",
+                ["#23211d", "#f7efe0", "#f5a623"],
+                "<figure><figcaption>Room at dusk</figcaption></figure>"
+                "<p>Real headline</p><ul><li><b>Alpha row</b>"
+                "<span>first detail</span></li></ul>"
+                "<a href=\"#\">Real action</a>",
+                ".dir-photo-probe{background:#23211d;color:#f7efe0}"
+                ".dir-photo-probe figure{min-height:90px}"),
+            dc_direction(
+                "Index probe", "https://www.ikea.com/id/en/cat/smart-home/",
+                ["#ffffff", "#111111", "#0058a3"],
+                "<article><h3>Real headline</h3><p>Supporting line.</p>"
+                "<ol><li>Alpha row</li><li>Beta row</li></ol>"
+                "<aside>Terms in the small print.</aside>"
+                "<button>Real action</button></article>",
+                ".dir-index-probe{background:#fff;color:#111}"
+                ".dir-index-probe ol{line-height:2}"),
+        ]
+        dc_json = os.path.join(td, "directions.json")
+        with open(dc_json, "w") as fh:
+            json.dump({"project": "Probe", "seed": "baggage tags",
+                       "directions": dc_dirs}, fh)
         cards_out = os.path.join(td, "cards.html")
-        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"), "--project", "Probe", "--out", cards_out])
-        check("direction_cards renders families", r.returncode == 0 and os.path.isfile(cards_out) and "Soft elevation" in open(cards_out).read(), r.stdout[:80])
-        # Taste filter: the dark card is named "dark-instrument" (same
-        # name as the taste profile family and the detector rule). A
-        # profile that rejects it must skip the card by default, render
-        # it with --include-rejected, and render all 7 with no profile.
-        dc_home = os.path.join(td, "dc-taste")
-        os.makedirs(dc_home, exist_ok=True)
-        with open(os.path.join(dc_home, "taste-profile.json"), "w") as fh:
-            json.dump({"verdicts": [{"date": "2026-12-04", "verdict": "rejected",
-                                     "family": "dark-instrument", "project": "Probe",
-                                     "note": "probe"}], "preferences": []}, fh)
-        dc_env = dict(os.environ, SLOPBANE_HOME=dc_home)
-        dc_out = os.path.join(td, "cards-dc.html")
-        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
-                            "--project", "Probe", "--out", dc_out],
-                           capture_output=True, text=True, env=dc_env)
-        dc_html = open(dc_out).read() if os.path.isfile(dc_out) else ""
-        check("direction_cards skips taste-rejected dark-instrument",
-              r.returncode == 0 and "<h2>Dark instrument</h2>" not in dc_html
-              and "skipped rejected family: Dark instrument" in r.stdout
-              and dc_html.count('<section class="direction-card">') == 6, r.stdout[:120])
-        dc_out2 = os.path.join(td, "cards-dc2.html")
-        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
-                            "--project", "Probe", "--out", dc_out2, "--include-rejected"],
-                           capture_output=True, text=True, env=dc_env)
-        dc_html2 = open(dc_out2).read() if os.path.isfile(dc_out2) else ""
-        check("direction_cards --include-rejected renders the rejected card",
-              r.returncode == 0 and "<h2>Dark instrument</h2>" in dc_html2
-              and dc_html2.count('<section class="direction-card">') == 7, r.stdout[:80])
-        dc_home_empty = os.path.join(td, "dc-taste-empty")
-        os.makedirs(dc_home_empty, exist_ok=True)
-        dc_out3 = os.path.join(td, "cards-dc3.html")
-        r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
-                            "--project", "Probe", "--out", dc_out3],
-                           capture_output=True, text=True,
-                           env=dict(os.environ, SLOPBANE_HOME=dc_home_empty))
-        dc_html3 = open(dc_out3).read() if os.path.isfile(dc_out3) else ""
-        check("direction_cards renders all 7 with no taste profile",
-              r.returncode == 0 and "<h2>Dark instrument</h2>" in dc_html3
-              and dc_html3.count('<section class="direction-card">') == 7, r.stdout[:80])
+        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                 "--directions", dc_json, "--out", cards_out])
+        cards_html = open(cards_out).read() if os.path.isfile(cards_out) else ""
+        check("direction_cards renders research-derived directions",
+              r.returncode == 0
+              and cards_html.count('<section class="direction-card">') == 3
+              and "teenage.engineering" in cards_html
+              and "sonos.com" in cards_html
+              and "ikea.com" in cards_html
+              and "Alpha row" in cards_html, r.stdout[:120])
+        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                 "--project", "Probe", "--out", cards_out])
+        check("direction_cards refuses without research",
+              r.returncode == 2 and "research" in (r.stdout + r.stderr).lower(),
+              (r.stdout + r.stderr)[:120])
+        dc_same = json.loads(json.dumps(dc_dirs))
+        dc_same[1]["html"] = dc_same[0]["html"]
+        dc_same_json = os.path.join(td, "directions-same.json")
+        with open(dc_same_json, "w") as fh:
+            json.dump({"project": "Probe", "directions": dc_same}, fh)
+        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                 "--directions", dc_same_json, "--out", cards_out])
+        check("direction_cards rejects twin skeletons",
+              r.returncode == 2 and "skeleton" in (r.stdout + r.stderr),
+              (r.stdout + r.stderr)[:120])
+        dc_grad = json.loads(json.dumps(dc_dirs))
+        dc_grad[0]["css"] += (".dir-ledger-probe h3{background:"
+                              "linear-gradient(90deg,#2563eb,#9333ea)}")
+        dc_grad_json = os.path.join(td, "directions-grad.json")
+        with open(dc_grad_json, "w") as fh:
+            json.dump({"project": "Probe", "directions": dc_grad}, fh)
+        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
+                 "--directions", dc_grad_json, "--out", cards_out])
+        check("direction_cards rejects blue purple gradient",
+              r.returncode == 2 and "gradient" in (r.stdout + r.stderr),
+              (r.stdout + r.stderr)[:120])
         tp_env = dict(os.environ, SLOPBANE_HOME=os.path.join(td, "tastehome"))
         r = subprocess.run([sys.executable, os.path.join(skill, "scripts", "taste_profile.py"), "record",
                             "--verdict", "rejected", "--family", "soft elevation", "--project", "Probe",
@@ -3266,16 +3306,6 @@ print("rounds OK")
         except ValueError:
             cs_legacy_ok = False
         check("concept_seed still honors legacy SLOPANE_HOME", cs_legacy_ok, r.stdout[:120])
-        # direction_cards renders the product's real rows
-        cards_rows = os.path.join(td, "cards_rows.html")
-        r = run([sys.executable, os.path.join(skill, "scripts", "direction_cards.py"),
-                 "--project", "Probe", "--out", cards_rows,
-                 "--headline", "Real headline", "--cta", "Real action",
-                 "--rows", "Alpha row|first detail;Beta row|second detail"])
-        rows_ok = (r.returncode == 0 and os.path.isfile(cards_rows)
-                   and "Alpha row" in open(cards_rows).read()
-                   and "Real headline" in open(cards_rows).read())
-        check("direction_cards renders product rows", rows_ok, r.stdout[:80])
         # post-edit hook: reports findings on a slop file, silent on a clean one
         hook_probe = os.path.join(td, "hookprobe.html")
         with open(hook_probe, "w") as f:

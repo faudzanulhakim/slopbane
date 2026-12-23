@@ -80,7 +80,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import design_tokens
 
 def section_body(text, title_rx):
-    m = re.search(r"^##.*" + title_rx + r".*?$(.*?)(?=^##|\Z)", text, re.I | re.M | re.S)
+    # Heading match must stay on one line: with DOTALL, a greedy .* before
+    # the title spans earlier sections and backtracks to the LAST mention
+    # of the title anywhere in the file, so a cross-reference in a later
+    # section (e.g. Known gaps) silently empties the real section body.
+    m = re.search(r"^##[^\n]*" + title_rx + r"[^\n]*$(.*?)(?=^##|\Z)",
+                  text, re.I | re.M | re.S)
     return m.group(1) if m else ""
 
 

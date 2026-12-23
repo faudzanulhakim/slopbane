@@ -14,7 +14,9 @@ Every project gets a **material system** derived from its references and its aud
 
 Two projects in a row must not share the same answers to 4+ of the 5. `scripts/convergence.py` fingerprints material traits (shadow style, radius family, mono usage, dashed separators, border density) alongside palette/type/skeleton and warns on texture convergence too.
 
-## Material families (starting points, derive from references, never copy a brand)
+## Material vocabulary (names for describing what references do)
+
+These names are vocabulary for recording a material system after it was derived from shipped references. They are not a menu to pick a design from, and no tool renders them. A direction starts from internet research on real products; the family name, if one fits, is written down afterwards as shorthand for the five answers. Choosing a name first and building to it is how every product ends up looking the same.
 
 - **Soft elevation**: borderless cards, layered soft shadows (blur 24-48, low opacity), radius 16-24, generous whitespace. Fits: consumer commerce, wellness, fintech calm. References: Apple Store, Allbirds.
 - **Hairline minimal**: 1px borders, no shadow, sharp-to-medium radius, dense type. Fits: docs, data tools, editorial commerce. References: Stripe docs, Linear.
@@ -27,13 +29,13 @@ Two projects in a row must not share the same answers to 4+ of the 5. `scripts/c
 - **Vivid pop**: flat saturated color fields meeting edge to edge, chunky type, prices and numbers oversized, no shadow. Fits: youth commerce, events, food, games. Color blocks must sort or rank something real.
 - **App-native**: mobile app grammar on any viewport: greeting by name, named pockets or cards with saturated fills, pill actions, shortcut grids, amounts with eye toggles. Fits: fintech, consumer tools, anything phone-first. One badge maximum.
 
-Anti-default warning: soft elevation, hairline minimal, and print/grain are the three families agents reach for first, and this skill's older examples skew toward them. Choosing one of the three requires naming why it fits this product better than vivid pop, app-native, hard offset, or glass. "It looked clean" is not a reason.
+Anti-default warning: soft elevation, hairline minimal, and print/grain are the three vocabularies agents reach for first, and this skill's older examples skew toward them. Landing on one of the three requires reference evidence that it fits this product better than the alternatives the research surfaced. "It looked clean" is not evidence.
 
 ## Derivation procedure
 
 1. From the reference research (see `references/reference-research.md`), note each reference's answers to the five questions.
-2. Pick the family the category's best products share, then shift at least two answers toward this project's character (audience, brand voice, seed world surface language).
-3. Record the five answers + the family name in DESIGN.md under "Material system", with one line on why each answer fits this project.
+2. Derive the five answers from what the researched references actually do, then shift at least two answers toward this project's character (audience, brand voice, seed world surface language). Name a family from the vocabulary above only if it honestly describes the derived answers.
+3. Record the five answers in DESIGN.md under "Material system", with the reference each answer came from and one line on why it fits this project.
 4. Build to the record. At verify, run the texture test (visual-verify): cover the logo and palette; could this surface treatment belong to the last project? If yes, FAIL.
 
 ## Anti-defaults

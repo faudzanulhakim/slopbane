@@ -152,15 +152,15 @@ After (23/100: 2 false positives on embedded poster data, 3 advisories, 0 purpos
 
 ![after: Panggung rebuilt from viewed DICE/Eventbrite/Songkick references - pure black, one accent with two jobs, square posters, price last](docs/img/after-ticketing.png)
 
-### Pair 2: Watchtower, log and network monitoring
+### Pair 2: Ruma Node, a local smart home hub
 
-Before (37/100, 8 findings):
+Before (88/100, 15 findings): [docs/showcase/before-ruma-node.html](docs/showcase/before-ruma-node.html)
 
-![before: Watchtower built the default way - generic stat cards, emoji icons, one chart](docs/img/before-monitoring.png)
+The default way: sidebar, purple gradient hero, emoji stat cards, one chart, a device table. It could be any product.
 
-After (0/100):
+After (7/100, 3 style advisories, 0 hard or purpose findings): [docs/showcase/ruma-node.html](docs/showcase/ruma-node.html)
 
-![after: Watchtower built from viewed Grafana/Netdata references - gauges, pressure charts, dense tables](docs/img/after-monitoring.png)
+The direction was derived from researched references instead of an embedded template list. The floor plan as interface came from a viewed [Home Assistant wall dashboard](https://silenthetaeron.com/home-assistant-dashboard-pt-1/), color as code with one loud accent from [Teenage Engineering OP-1 field](https://teenage.engineering/products/op-1), and the object that disappears into the home from IKEA DIRIGERA. The result is a living top-down floor plan that glows by each room's real light state. Clicking a room opens its dimmer, AC, and lock controls. Mode Malam dims the house room by room and locks the front door on the plan. The energy total answers every touch. Calm dark warm ground, one amber accent, asymmetric radii, spring press feedback. The repo owner approved this build on sight, then asked for one softening pass because it still felt slightly stiff. Both verdicts are part of the evidence.
 
 ## Repository layout
 
