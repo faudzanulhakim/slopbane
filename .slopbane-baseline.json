@@ -1,5 +1,7 @@
 {
   "keys": [
+    "docs/showcase/before-ruma-node.html|identical-cards|1|<!doctype html>",
+    "docs/showcase/ruma-node.html|stock-font-pair|1|<!doctype html>",
     "docs/showcase/before-ruma-node.html|emoji-icon|36|<div class=\"logo\">\ud83c\udfe0 SmartHome</div>",
     "docs/showcase/before-ruma-node.html|emoji-icon|49|<h1>Welcome back \ud83d\udc4b</h1>",
     "docs/showcase/before-ruma-node.html|emoji-icon|53|<div class=\"card\"><div class=\"icon\">\ud83d\udca1</div><div class=\"label\">Lights On</div><div class=\"value\">12</div><div class=\"delta\">\u25b2 8% vs yesterday</div></div>",
