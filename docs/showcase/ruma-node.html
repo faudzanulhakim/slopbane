@@ -24,7 +24,17 @@ body{margin:0;background:var(--ground);color:var(--ink);
   font-family:"IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
-.wrap{max-width:1120px;margin:0 auto;padding:28px 22px 64px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px 64px}
+.cover{position:relative;margin:0 -22px;padding:30px 44px 86px;border-radius:0 0 44px 18px;overflow:hidden;background:#241a10}
+.cover img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%;filter:brightness(.62) saturate(1.08) sepia(.22)}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,16,12,.42),rgba(20,16,12,.18) 42%,rgba(20,16,12,.88))}
+.cover>*{position:relative;z-index:1}
+.cover .demo-tag{background:rgba(20,16,12,.55);backdrop-filter:blur(6px)}
+.cover .sub{color:#e8dcc4}
+.cover .scene{background:rgba(30,24,18,.72);backdrop-filter:blur(6px)}
+.stage{margin-top:-52px;position:relative;z-index:2}
+.panel-photo{margin:-26px -26px 20px;height:168px;overflow:hidden;border-radius:14px 34px 0 0}
+.panel-photo img{width:100%;height:100%;object-fit:cover;object-position:center 60%;transition:filter .5s ease}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .wordmark{font-family:Sora,system-ui,sans-serif;font-weight:700;font-size:19px;letter-spacing:-.01em}
 .wordmark i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);
@@ -32,10 +42,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .demo-tag{font-size:12px;color:var(--dim);border:1px solid var(--line);
   padding:6px 12px;border-radius:99px 99px 99px 4px}
 h1{font-family:Sora,system-ui,sans-serif;font-size:clamp(34px,6vw,58px);line-height:1.04;
-  letter-spacing:-.025em;margin:44px 0 14px;max-width:14ch;font-weight:600}
+  letter-spacing:-.025em;margin:64px 0 14px;max-width:14ch;font-weight:600;text-shadow:0 2px 30px rgba(0,0,0,.45)}
 h1 em{font-style:italic;color:var(--accent-soft)}
 .sub{color:var(--dim);font-size:17px;line-height:1.6;max-width:52ch;margin:0 0 30px}
-.scenes{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:34px}
+.scenes{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:0}
 .scene{border:1px solid var(--line);background:var(--surface);color:var(--ink);
   padding:12px 22px;font:600 15px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;
   border-radius:18px 18px 18px 6px;transition:transform .35s var(--spring),background .3s,border-color .3s}
@@ -98,6 +108,8 @@ footer a{color:var(--accent-soft)}
 </head>
 <body>
 <div class="wrap">
+  <div class="cover">
+    <img class="bg" src="../img/ruma-cover.jpg" width="1600" height="1067" alt="Ruang keluarga hangat saat senja">
   <header>
     <div class="wordmark"><i></i>Ruma Node</div>
     <div class="demo-tag">Data demo, bukan hub asli</div>
@@ -111,6 +123,7 @@ footer a{color:var(--accent-soft)}
     <button class="scene" id="scene-pagi" aria-pressed="false">Pagi</button>
     <button class="scene" id="scene-senja" aria-pressed="true">Senja</button>
     <button class="scene" id="scene-malam" aria-pressed="false">Mode Malam</button>
+  </div>
   </div>
 
   <div class="stage">
@@ -163,6 +176,7 @@ footer a{color:var(--accent-soft)}
     </section>
 
     <aside class="panel" aria-label="Kontrol ruangan">
+      <div class="panel-photo"><img id="panel-photo" src="../img/ruma-cover.jpg" width="1600" height="1067" alt="Foto ruangan terpilih"></div>
       <h2 id="panel-name">Ruang Keluarga</h2>
       <p class="status" id="panel-status">Lampu menyala hangat, hub lokal merespons 18 ms.</p>
       <div class="ctl" id="ctl-dimmer">
@@ -248,6 +262,9 @@ function render(){
   document.getElementById("lockdot").style.fill = locked ? "#7fb069" : "#e4572e";
 
   var r = rooms[selected];
+  var photo = document.getElementById("panel-photo");
+  photo.src = selected === "kamar" ? "../img/ruma-room.jpg" : "../img/ruma-cover.jpg";
+  photo.style.filter = "brightness(" + (0.45 + r.bright / 100 * 0.65).toFixed(2) + ") saturate(1.05) sepia(.18)";
   document.getElementById("panel-name").textContent = r.name;
   document.getElementById("panel-status").textContent = r.note;
   document.getElementById("dimmer").value = r.bright;

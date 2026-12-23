@@ -1,7 +1,7 @@
 {
   "keys": [
-    "docs/showcase/before-ruma-node.html|identical-cards|1|<!doctype html>",
-    "docs/showcase/ruma-node.html|stock-font-pair|1|<!doctype html>",
+    "docs/showcase/before-ruma-node.html|identical-cards|1|class 'card' x4",
+    "docs/showcase/ruma-node.html|stock-font-pair|1|stock pairing: sora + inter",
     "docs/showcase/before-ruma-node.html|emoji-icon|36|<div class=\"logo\">\ud83c\udfe0 SmartHome</div>",
     "docs/showcase/before-ruma-node.html|emoji-icon|49|<h1>Welcome back \ud83d\udc4b</h1>",
     "docs/showcase/before-ruma-node.html|emoji-icon|53|<div class=\"card\"><div class=\"icon\">\ud83d\udca1</div><div class=\"label\">Lights On</div><div class=\"value\">12</div><div class=\"delta\">\u25b2 8% vs yesterday</div></div>",
@@ -18,7 +18,7 @@
     "docs/showcase/before-ruma-node.html|no-hover-feedback|1|8 interactive elements, no hover/focus feedback",
     "docs/showcase/before-ruma-node.html|radius-sprawl|1|5 distinct border-radius values",
     "docs/showcase/ruma-node.html|missing-og-image|1|head has a title but no og:image",
-    "docs/showcase/ruma-node.html|radius-sprawl|1|8 distinct border-radius values",
+    "docs/showcase/ruma-node.html|radius-sprawl|1|10 distinct border-radius values",
     "docs/showcase/ruma-node.html|font-size-sprawl|1|11 distinct font-size values",
     "install.py|patch-script|206|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
     "install.py|patch-script|209|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
