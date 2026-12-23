@@ -158,7 +158,11 @@ Before (88/100, 15 findings): [docs/showcase/before-ruma-node.html](docs/showcas
 
 The default way: sidebar, purple gradient hero, emoji stat cards, one chart, a device table. It could be any product.
 
+![before: Ruma Node built the default way - sidebar, purple gradient hero, emoji stat cards, one chart](docs/img/before-ruma-node.png)
+
 After (7/100, 3 style advisories, 0 hard or purpose findings): [docs/showcase/ruma-node.html](docs/showcase/ruma-node.html)
+
+![after: Ruma Node as a living floor plan - rooms glow by light state, one amber accent, calm dark warm ground](docs/img/after-ruma-node.png)
 
 The direction was derived from researched references instead of an embedded template list. The floor plan as interface came from a viewed [Home Assistant wall dashboard](https://silenthetaeron.com/home-assistant-dashboard-pt-1/), color as code with one loud accent from [Teenage Engineering OP-1 field](https://teenage.engineering/products/op-1), and the object that disappears into the home from IKEA DIRIGERA. The result is a living top-down floor plan that glows by each room's real light state. Clicking a room opens its dimmer, AC, and lock controls. Mode Malam dims the house room by room and locks the front door on the plan. The energy total answers every touch. Calm dark warm ground, one amber accent, asymmetric radii, spring press feedback. The repo owner approved this build on sight, then asked for one softening pass because it still felt slightly stiff. Both verdicts are part of the evidence.
 
