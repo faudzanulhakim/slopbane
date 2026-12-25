@@ -642,6 +642,8 @@ def main():
         "- Ref C: taken booking interaction; developed counter transaction; refused account wall.\n"
         "Upgrade thesis: combined version does the ritual better than each reference because object proof and transaction share one surface.\n"
         "Physical structure: the counter transaction ritual is the layout.\n"
+        "Palette source: the counter wood, painted wall and metal rail of the place itself.\n"
+        "Screenshot critique: pending first render; hero and full page vs benchmarks, stiff points named, rebuild decision.\n"
         "Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; owner verdict pending.\n")
     MINI_SLOP = (
         "<!doctype html><html><head><title>Slop</title>"
@@ -3097,6 +3099,30 @@ print("rounds OK")
         r = run([py, os.path.join(scripts, "stiffness_check.py"), bench_html])
         check("stiffness passes a benchmark-like physical place",
               r.returncode == 0, r.stdout[-300:])
+        plant_html = os.path.join(td, "plant-fixture.html")
+        with open(plant_html, "w") as fh:
+            fh.write("<html><head><style>"
+                     ".wrap{max-width:1180px}.a{max-width:1180px}.b{max-width:1180px}"
+                     ".sign{background:linear-gradient(180deg,#8a5a2b,#6b421f);font-family:Caveat}"
+                     ".plank{background:linear-gradient(180deg,#8a5a2b,#6b421f)}"
+                     ".nota{background:linear-gradient(180deg,#8a5a2b,#6b421f);font-family:Caveat}"
+                     ".price{font-family:Caveat}.zone-sign{font-family:Caveat}"
+                     "body{background:#eef3e6;color:#1e4634}.x{color:#2e7d4f}.y{color:#57a773}.z{color:#14532d}"
+                     "</style></head><body><h1>Toko Tanaman</h1>"
+                     + "".join("<section class='wrap'><div class='zone bench'>"
+                               "<div class='sign plank'>zona</div><div class='nota pin-1'>x</div>"
+                               "</div></section>" for _ in range(3))
+                     + "</body></html>")
+        r = run([py, os.path.join(scripts, "stiffness_check.py"), plant_html])
+        check("stiffness flags prop costume category palette plant shop",
+              r.returncode == 2 and "prop-costume" in r.stdout
+              and "category-palette" in r.stdout
+              and "script-font-sprawl" in r.stdout, r.stdout[-400:])
+        r = tok_gate(tok_base.replace(
+            "Palette source: the counter wood, painted wall and metal rail of the place itself.\n", ""))
+        check("design_gate rejects missing palette source contract",
+              r.returncode == 2 and "Palette source" in r.stdout,
+              r.stdout[-200:])
         r = run([py, "-c",
                  "import importlib.util,sys;"
                  "spec=importlib.util.spec_from_file_location('inst',sys.argv[1]);"

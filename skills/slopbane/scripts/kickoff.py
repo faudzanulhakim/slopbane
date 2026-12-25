@@ -78,6 +78,8 @@ Signature interaction: TODO (one named brand-driven interaction: element, trigge
 Upgrade thesis: TODO (what the combined version does better than each reference, not a clone, not an average)
 Physical structure: TODO (the activity, place or transaction ritual that is the layout)
 Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending
+Palette source: TODO (place and materials the colours come from, never the product category: plant is not green, coffee is not brown, gaming is not purple)
+Screenshot critique: pending first render; hero and full page vs references and benchmarks, stiff points named, rebuild or ship decision before delivery
 
 ## Visual traits
 TODO: per reference, what you actually saw (type voice, color behavior,

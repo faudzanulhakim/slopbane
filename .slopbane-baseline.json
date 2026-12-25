@@ -648,6 +648,7 @@
     "install.py|patch-script|278|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
     "install.py|patch-script|346|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
     "skills/slopbane/scripts/design_gate.py|long-file|1|621 lines",
+    "skills/slopbane/scripts/design_gate.py|long-file|1|674 lines",
     "skills/slopbane/scripts/install.py|console-log|478|print(\"install selftest: SKIP (nothing freshly installed)\")",
     "skills/slopbane/scripts/install.py|console-log|483|print(f\"install selftest: {'PASS' if ok else 'FAIL'} - {detail}\")",
     "skills/slopbane/scripts/install.py|console-log|494|print(f\"running full installed selftest (takes minutes): {st}\")",

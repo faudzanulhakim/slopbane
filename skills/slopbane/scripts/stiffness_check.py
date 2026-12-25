@@ -53,6 +53,11 @@ Five deterministic probes on the built HTML (source only, no browser):
   identical-cards   >=6 elements sharing one card class.
   dashboard-costume >=4 panel/module/stat/dashboard surfaces on a
                     Persuade page: a dashboard in costume.
+  prop-costume      props on repeated sections; identical zones,
+                    container repeat, script-font sprawl, repeated
+                    material gradient, category-palette centroid
+                    (plant=green, finance=green/blue, coffee=brown,
+                    gaming=purple) - field lesson 2026-12-25
   over-explaining   >=3 copy lines explaining the page own
                     cleverness instead of the product ritual.
 
@@ -88,6 +93,7 @@ Usage: stiffness_check.py <html> [--json]
 Exit 0 pass, 2 fail (3+ findings), 1 infra error. Stdlib only.
 """
 import argparse
+import colorsys
 import json
 import re
 import sys
@@ -167,6 +173,8 @@ class StiffnessParser(HTMLParser):
         self.card_classes = {}
         self.dashboard_surfaces = 0
         self.section_bands = []
+        self.props = 0
+        self.zone_classes = {}
 
     def _current_section(self):
         for _tag, _attrs, sidx, _gidx in reversed(self.stack):
@@ -236,6 +244,11 @@ class StiffnessParser(HTMLParser):
         if any(w in joined for w in ("panel", "module-card", "stat-card",
                                      "dashboard", "widget")):
             self.dashboard_surfaces += 1
+        if any(w in joined for w in ("plank","sign","nota","receipt","pin-","tape","sticker","chalkboard","price-tag","hang-tag")):
+            self.props += 1
+        for c in classes:
+            if any(w in c.lower() for w in ("zone","bench","bangku")):
+                self.zone_classes[c] = self.zone_classes.get(c, 0) + 1
         if tag == "section":
             band = next((c for c in classes if any(
                 w in c.lower() for w in
@@ -425,6 +438,63 @@ def check(html_path):
                          f"{explain} lines explaining the page own "
                          "cleverness instead of the ritual"))
 
+    # 16. prop-costume: physical props on repeated section skeleton.
+    if parser.props >= 4 and len(sections) >= 3:
+        findings.append(("prop-costume",
+                         f"{parser.props} physical props (plank/sign/nota/pin/tape) "
+                         f"across {len(sections)} sections: props pasted on a "
+                         "landing skeleton, not a place entered"))
+    # 17. identical-zones.
+    if parser.zone_classes:
+        modal, count = max(parser.zone_classes.items(), key=lambda kv: kv[1])
+        if count >= 3:
+            findings.append(("identical-zones",
+                             f"{count} identical zone/bench elements "
+                             f"'{modal[:40]}': catalog grid in costume"))
+    # 18. container-repeat: same max-width marched down page.
+    widths = re.findall(r"max-width\s*:\s*(\d+px)", text)
+    if widths:
+        modal = max(set(widths), key=widths.count)
+        if widths.count(modal) >= 3:
+            findings.append(("container-repeat",
+                             f"max-width {modal} repeated {widths.count(modal)}x: "
+                             "one container rhythm, no place depth"))
+    # 19. script-font-sprawl: handwritten accent in >2 roles.
+    script = re.findall(r"([^{}]+)\{[^}]*font-family\s*:[^;}]*"
+                        r"(Caveat|Pacifico|Satisfy|Shadows Into Light|"
+                        r"Architects Daughter|Kalam|Patrick Hand)", text, re.I)
+    if len(script) > 2:
+        findings.append(("script-font-sprawl",
+                         f"script font in {len(script)} roles: handmade formula, "
+                         "not one hand writing labels"))
+    # 20. material-repeat: same gradient material everywhere.
+    grads = re.findall(r"linear-gradient\([^)]+\)", text)
+    if grads:
+        modal = max(set(grads), key=grads.count)
+        if grads.count(modal) >= 3:
+            findings.append(("material-repeat",
+                             f"same gradient material repeated {grads.count(modal)}x: "
+                             "fake material pasted on every surface"))
+    # 21. category-palette: category cliche hues dominate.
+    cats = [(("plant","tanaman","greenhouse","florist"),(70,170),"plant=green"),
+            (("finance","fintech","bank","keuangan"),(90,260),"finance=green/blue"),
+            (("coffee","kopi","roastery"),(10,45),"coffee=brown"),
+            (("gaming","esports","top up game"),(240,320),"gaming=purple")]
+    hues=[]
+    for hx in set(re.findall(r"#([0-9a-fA-F]{6})\b", text)):
+        r,g,b=(int(hx[i:i+2],16)/255 for i in (0,2,4))
+        h,s,v=colorsys.rgb_to_hsv(r,g,b)
+        if s>0.25 and v>0.15: hues.append(h*360)
+    for words,(lo,hi),label in cats:
+        if any(w in low for w in words) and hues:
+            hits=sum(1 for h in hues if lo<=h<=hi)
+            if hits>=3 and hits>=len(hues)*0.6:
+                findings.append(("category-palette",
+                                 f"{hits}/{len(hues)} saturated colours in "
+                                 f"category cliche hue ({label}): palette from "
+                                 "product category, not place/material"))
+            break
+
     # 5. thread-segmented: a declared thread in fragments, none continuous.
     if parser.thread_fragments >= 2 and not parser.thread_continuous:
         findings.append(("thread-segmented",
@@ -458,7 +528,9 @@ def main():
                 "template-skeleton", "contained-hero",
                 "alternating-rows", "flat-box-plan", "numbered-tour",
                 "alternating-bands", "pill-density", "identical-cards",
-                "dashboard-costume", "over-explaining"):
+                "dashboard-costume", "over-explaining", "prop-costume",
+                "identical-zones", "container-repeat", "script-font-sprawl",
+                "material-repeat", "category-palette"):
         if fid not in {f for f, _ in findings}:
             print(f"  PASS  {fid}")
     print(f"stiffness check: {len(findings)} finding(s) "

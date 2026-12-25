@@ -133,4 +133,6 @@ Signature interaction: not applicable (static fixture with no script; the pit-to
 - Reference three: taken the appointment or order interaction; developed it as the closing transaction; refused account walls before value.
 Upgrade thesis: the combined version does the ritual better than each reference because object, proof and transaction share one surface instead of three pages.
 Physical structure: the counter transaction ritual is the layout, object first, proof beside it, booking at the counter edge.
+Palette source: the counter wood, painted wall and metal rail of the place itself, not the product category.
+Screenshot critique: pending first render; hero and full page vs references and benchmarks, stiff points named, rebuild decision before delivery.
 Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending.

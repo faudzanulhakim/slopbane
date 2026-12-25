@@ -194,3 +194,16 @@ cards, dashboard costume, over-explaining copy, contained hero,
 alternating rows, flat box plan. Three findings fail. The probes
 catch repetition; they do not create identity. Identity comes
 from the synthesis.
+
+## Prop costume and category palette (2026-12-25)
+
+A physical prop is not a physical structure. Planks, signs, receipts,
+pins and tape pasted onto a repeated section skeleton read as costume,
+however rich the interactions. The stiffness audit flags prop-costume,
+identical zones, container repeat, script-font sprawl (handwritten
+accent in more than two roles), repeated material gradients, and the
+category palette centroid: plant equals green, finance equals green
+or blue, coffee equals brown, gaming equals purple. Palette derives
+from the place and its materials, recorded as the palette source in
+the pre-build contract (references/builder-brief.md). No contract, no
+build: a builder handed only a topic invents the category template.

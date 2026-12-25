@@ -31,10 +31,15 @@ SECTIONS = [
     ("Signature decisions", r"signature decisions"),
     ("Seed layout consequence", r"seed layout consequence"),
     ("Reference skeletons", r"reference skeletons"),
+    ("Synthesis matrix + upgrade thesis + physical structure + palette source", r"synthesis matrix"),
     ("Taken / developed / refused", r"taken|developed|refused|diambil|dikembangkan|ditolak"),
 ]
 
 FOOTER = """HARD CONSTRAINTS (detector fails the build otherwise):
+- No section tour, no numbered 01/02/03 panels, no prop costume: physical props on a repeated card skeleton fail. The place, activity or transaction ritual IS the layout.
+- Palette comes from the place and its materials in the contract, never the product category (plant is not green, finance is not green/blue, coffee is not brown, gaming is not purple).
+- First render is a draft: screenshot hero and full page, critique against the references and benchmarks named in the contract, rebuild structure if stiff. Audit clean is not delivery.""" + """
+
 - No em-dash character anywhere. No outline:none - use :focus-visible.
 - No emoji as icons; one inline-SVG icon family.
 - Spacing on a 4px grid; radius scale <= 4 steps; shadow scale <= 3 steps; font sizes <= 7 steps.
@@ -78,6 +83,22 @@ def main():
     if m:
         decision = m.group(1).strip()
 
+    # Pre-build contract hard stop: no synthesis, no brief. A builder
+    # handed only a topic invents the category template (2026-12-25).
+    contract = []
+    for label, rx in (("synthesis matrix", r"synthesis matrix"),
+                      ("upgrade thesis", r"upgrade thesis\s*:"),
+                      ("physical structure", r"physical structure\s*:"),
+                      ("palette source", r"palette source\s*:")):
+        if not re.search(rx, text, re.I):
+            contract.append(label)
+    if contract:
+        print("builder_brief: pre-build contract missing " +
+              ", ".join(contract) +
+              " - research shipped references, synthesize, record the "
+              "upgrade thesis, physical structure and palette source; "
+              "no contract, no build", file=sys.stderr)
+        return 2
     blocks = ["BUILD SPEC (from DESIGN.md - follow exactly; do not invent a different direction):"]
     if decision:
         blocks.append(f"Direction decision: {decision}")

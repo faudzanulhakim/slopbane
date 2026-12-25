@@ -72,6 +72,7 @@ Exit 0 pass, 2 fail, 1 infra error. Stdlib only.
 """
 # slopbane-disable console-log: CLI checker; printed verdicts are the product
 import argparse
+import colorsys
 import os
 import re
 import sys
@@ -476,6 +477,56 @@ def synthesis_ok(text):
     return True, ""
 
 
+PLACE_MATERIAL = ("wall","dinding","wood","kayu","metal","logam","stone","batu",
+ "glass","kaca","floor","lantai","counter","bench","bangku","signage","uniform",
+ "seragam","room","ruang","place","tempat","material","bahan","ritual","counter",
+ "stall","warung","arena","table","meja","cabinet","kabinet","shelf","rak",
+ "vehicle","kendaraan","soil","tanah","clay","keramik","canvas","kanvas")
+CATEGORY_CLICHE = [
+ (("plant","tanaman","greenhouse","florist","nursery"), (70,170), "plant=green"),
+ (("finance","fintech","bank","keuangan"), (90,260), "finance=green/blue"),
+ (("coffee","kopi","roastery","cafe"), (10,45), "coffee=brown"),
+ (("gaming","game","esports","top up"), (240,320), "gaming=purple"),
+]
+def _hues(text):
+    out=[]
+    for hx in set(re.findall(r"#([0-9a-fA-F]{6})\b", text.split("---")[1] if text.startswith("---") else text)):
+        r,g,b=(int(hx[i:i+2],16)/255 for i in (0,2,4))
+        h,s,v=colorsys.rgb_to_hsv(r,g,b)
+        if s>0.25 and v>0.15: out.append(h*360)
+    return out
+def palette_source_ok(text):
+    """Palette derived from place/material, not product category.
+    Field lesson 2026-12-25: plant shop arrived all green because
+    category picked palette. Require Palette source line naming
+    place/material; category cliche hues without it fail."""
+    if re.search(r"(palette source|composition)\s*:\s*(not applicable|n/a|operate|read)", text.lower()):
+        return True,""
+    m=re.search(r"(?im)^\s*[-*]?\s*palette source\s*:\s*(.+)$", text)
+    if not m or len(m.group(1).split())<6:
+        return False,"no palette source recorded; palette must derive from the place and its materials, not the product category"
+    body=m.group(1).lower()
+    if not any(w in body for w in PLACE_MATERIAL):
+        return False,"palette source names no place or material; category colour is a centroid"
+    low=text.lower(); hues=_hues(text)
+    for words,(lo,hi),label in CATEGORY_CLICHE:
+        if any(w in low for w in words):
+            hits=sum(1 for h in hues if lo<=h<=hi)
+            cat_words=("because plant","because green","leaf colour","leaf color","warna daun","karena tanaman","category colour","category color")
+            if hits>=2 and any(w in body for w in cat_words):
+                return False,f"category palette centroid ({label}) justified by category, not place/material"
+    return True,""
+def screenshot_critique_ok(text):
+    """Five lines max, before delivery: hero+full vs refs/benchmarks,
+    named stiff points, rebuild decision. Pending allowed pre-build."""
+    m=re.search(r"(?im)^\s*[-*]?\s*screenshot critique\s*:\s*(.+)$", text)
+    if not m: return False,"no screenshot critique recorded (hero + full vs references/benchmarks, stiff points, rebuild decision; pending before first render)"
+    b=m.group(1).lower()
+    if "pending" in b and "hero" in b and "full" in b: return True,""
+    if all(w in b for w in ("hero","full")) and any(w in b for w in ("stiff","kaku","rebuild","ship","pass")):
+        return True,""
+    return False,"screenshot critique thin: name hero, full page, stiff points and rebuild/ship decision"
+
 # The 23 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
 # the library (a selftest probe checks the plan fixtures against it).
@@ -563,6 +614,8 @@ CHECKS = [
     ("Taste profile recorded", taste_profile_ok),
     ("Hero imagery record (photo/object/scene, no flat generic vector)", hero_imagery_ok),
     ("Research-combine-upgrade (synthesis matrix + upgrade thesis + physical structure + owner eye loop)", synthesis_ok),
+    ("Palette source (place/material, not category centroid)", palette_source_ok),
+    ("Screenshot critique (hero + full vs benchmarks)", screenshot_critique_ok),
     ("States recorded (empty, loading, error, success)", states_ok),
     ("Signature interaction recorded", signature_interaction_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),
