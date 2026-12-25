@@ -207,3 +207,18 @@ or blue, coffee equals brown, gaming equals purple. Palette derives
 from the place and its materials, recorded as the palette source in
 the pre-build contract (references/builder-brief.md). No contract, no
 build: a builder handed only a topic invents the category template.
+
+## Hero-only physical object (2026-12-25 portfolio)
+
+A night ops desk lived in the hero, then the page became plain navy
+sections: eyebrow handwriting explaining the metaphor, heading,
+paragraph, grid, repeated. Zero real images, fake CSS gauge and
+graph visuals, traffic dots on every window, navy teal amber glow.
+Skin changed, skeleton identical to the rejected rack version.
+
+Rule: one place persists throughout scroll. Section form and
+density vary. Evidence is real screenshots or photos, or explicit
+none with no fake visuals. Metaphor explained in copy means layout
+failed to embody it. Stiffness probes: section-formula-repeat,
+physical-structure-ends, no-real-assets, repeated-window-chrome,
+ai-dark-glow.

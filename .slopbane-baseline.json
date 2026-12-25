@@ -677,6 +677,8 @@
     "skills/slopbane/scripts/copy_lint.py|long-file|1|849 lines",
     "skills/slopbane/scripts/slopbane.py|long-file|1|2030 lines",
     "skills/slopbane/scripts/stiffness_check.py|long-file|1|609 lines",
-    "skills/slopbane/scripts/stiffness_check.py|long-file|1|614 lines"
+    "skills/slopbane/scripts/stiffness_check.py|long-file|1|614 lines",
+    "skills/slopbane/scripts/design_gate.py|long-file|1|726 lines",
+    "skills/slopbane/scripts/stiffness_check.py|long-file|1|696 lines"
   ]
 }

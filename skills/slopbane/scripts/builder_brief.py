@@ -38,6 +38,7 @@ SECTIONS = [
 FOOTER = """HARD CONSTRAINTS (detector fails the build otherwise):
 - No section tour, no numbered 01/02/03 panels, no prop costume: physical props on a repeated card skeleton fail. The place, activity or transaction ritual IS the layout.
 - Palette comes from the place and its materials in the contract, never the product category (plant is not green, finance is not green/blue, coffee is not brown, gaming is not purple).
+- Physical structure persists throughout scroll and every section, never hero only. No eyebrow + heading + paragraph + grid formula repeated. Real screenshots/photos as evidence, or explicit none with no fake CSS gauge/chart/graph/mockup visuals. No repeated traffic-dot window chrome. No navy + teal + amber glow default.
 - First render is a draft: screenshot hero and full page, critique against the references and benchmarks named in the contract, rebuild structure if stiff. Audit clean is not delivery.""" + """
 
 - No em-dash character anywhere. No outline:none - use :focus-visible.
@@ -89,7 +90,10 @@ def main():
     for label, rx in (("synthesis matrix", r"synthesis matrix"),
                       ("upgrade thesis", r"upgrade thesis\s*:"),
                       ("physical structure", r"physical structure\s*:"),
-                      ("palette source", r"palette source\s*:")):
+                      ("palette source", r"palette source\s*:"),
+                      ("physical continuity", r"physical continuity\s*:"),
+                      ("real evidence assets", r"real evidence assets\s*:"),
+                      ("section rhythm variation", r"section rhythm(?: variation)?\s*:")):
         if not re.search(rx, text, re.I):
             contract.append(label)
     if contract:
@@ -99,9 +103,12 @@ def main():
               "upgrade thesis, physical structure and palette source; "
               "no contract, no build", file=sys.stderr)
         return 2
+    contract_lines = [ln.strip() for ln in text.splitlines() if re.match(r"\s*[-*]?\s*(physical continuity|real evidence assets|section rhythm)", ln, re.I)]
     blocks = ["BUILD SPEC (from DESIGN.md - follow exactly; do not invent a different direction):"]
     if decision:
         blocks.append(f"Direction decision: {decision}")
+    if contract_lines:
+        blocks.append("Continuity / evidence / rhythm contract:\n" + "\n".join(contract_lines))
     # Tokens live in the frontmatter (single source of truth); render
     # them as CSS variables with their jobs. The legacy ## Tokens
     # section is the fallback for older projects.

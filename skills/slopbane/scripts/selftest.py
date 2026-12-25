@@ -643,6 +643,9 @@ def main():
         "Upgrade thesis: combined version does the ritual better than each reference because object proof and transaction share one surface.\n"
         "Physical structure: the counter transaction ritual is the layout.\n"
         "Palette source: the counter wood, painted wall and metal rail of the place itself.\n"
+        "Physical continuity: the same counter surface carries every section throughout scroll, objects rest on it beside the transaction.\n"
+        "Real evidence assets: screenshot counter-booking.png from live build; photo etalase-pagi.jpg of the place.\n"
+        "Section rhythm variation: full-bleed object opening, dense editorial list proof, calm single object booking, asymmetric overlap close.\n"
         "Screenshot critique: pending first render; hero and full page vs benchmarks, stiff points named, rebuild decision.\n"
         "Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; owner verdict pending.\n")
     MINI_SLOP = (
@@ -3118,6 +3121,37 @@ print("rounds OK")
               r.returncode == 2 and "prop-costume" in r.stdout
               and "category-palette" in r.stdout
               and "script-font-sprawl" in r.stdout, r.stdout[-400:])
+        portfolio_html = os.path.join(td, "portfolio-fixture.html")
+        with open(portfolio_html, "w") as fh:
+            fh.write("<html><head><style>body{background:#0c1220;color:#5eead4}"
+                     ".cta{background:#fbbf24;box-shadow:0 0 40px rgba(94,234,212,.5)}"
+                     ".hero{background:radial-gradient(circle,#123,#0c1220)}</style></head><body>"
+                     "<div class='hero desk'><div class='monitor'></div><div class='keyboard'></div>"
+                     "<div class='mug'></div><div class='lamp'></div><h1>Portofolio proyek</h1></div>"
+                     + "".join(
+                         "<section><p class='eyebrow'>ditempel di papan gabus</p>"
+                         f"<h2>Bagian {i}</h2><p>case study karya</p>"
+                         "<div class='grid'>"
+                         + "".join("<div class='card window-bar'><div class='gauge chart graph mockup'></div></div>" for _ in range(4))
+                         + "</div></section>" for i in range(4))
+                     + "</body></html>")
+        r = run([py, os.path.join(scripts, "stiffness_check.py"), portfolio_html])
+        check("stiffness flags hero-only physical section formula fake assets",
+              r.returncode == 2 and "section-formula-repeat" in r.stdout
+              and "physical-structure-ends" in r.stdout
+              and "no-real-assets" in r.stdout
+              and "repeated-window-chrome" in r.stdout
+              and "ai-dark-glow" in r.stdout, r.stdout[-400:])
+        for label, needle in (
+                ("physical continuity", "Physical continuity:"),
+                ("real evidence assets", "Real evidence assets:"),
+                ("section rhythm", "Section rhythm variation:")):
+            bad = "\n".join(ln for ln in tok_base.splitlines()
+                            if not ln.startswith(needle)) + "\n"
+            r = tok_gate(bad)
+            check(f"design_gate rejects missing {label}",
+                  r.returncode == 2 and label.split()[0].title() in r.stdout,
+                  r.stdout[-200:])
         r = tok_gate(tok_base.replace(
             "Palette source: the counter wood, painted wall and metal rail of the place itself.\n", ""))
         check("design_gate rejects missing palette source contract",

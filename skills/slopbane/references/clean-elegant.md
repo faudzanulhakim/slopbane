@@ -91,3 +91,8 @@ hue family, scroll weight on a phone, button press feel, grid
 edges, image ratios and card heights. Stiffness audit flags
 palette centroid, heavy scroll, stiff buttons, spacing sprawl and
 image ratio sprawl. Owner eye closes the build.
+
+Clean elegant is not navy, teal and amber glow, not a hero object
+over plain sections, and not the same eyebrow heading paragraph
+grid rhythm with tidy spacing. Continuity of place, varied section
+form, and real evidence carry character. Tidiness serves them.

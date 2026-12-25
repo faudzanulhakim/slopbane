@@ -527,6 +527,55 @@ def screenshot_critique_ok(text):
         return True,""
     return False,"screenshot critique thin: name hero, full page, stiff points and rebuild/ship decision"
 
+def physical_continuity_ok(text):
+    """Physical object persists through scroll (portfolio 2026-12-25).
+    Hero desk then plain navy sections = skin. Record how same place
+    carries every section, not hero only."""
+    if re.search(r"(physical continuity|composition)\s*:\s*(not applicable|n/a|operate|read)", text.lower()):
+        return True,""
+    m=re.search(r"(?im)^\s*[-*]?\s*physical continuity\s*:\s*(.+)$", text)
+    if not m or len(m.group(1).split())<10:
+        return False,"no physical continuity recorded; same place/object must persist through scroll, not hero only"
+    b=m.group(1).lower()
+    if "hero only" in b or "only in hero" in b or "hanya di hero" in b:
+        return False,"physical structure ends at hero; below-hero sections need the same place"
+    if not any(w in b for w in ("throughout","through scroll","every section","all sections","sepanjang","seluruh halaman","same surface","same place","permukaan yang sama")):
+        return False,"physical continuity must name persistence throughout scroll / every section"
+    return True,""
+def real_evidence_ok(text):
+    """Real screenshots/photos or explicit none+consequence.
+    Zero assets + fake CSS gauge/graph = AI tell (2026-12-25)."""
+    if re.search(r"(real evidence assets|composition)\s*:\s*(not applicable|n/a|operate|read)", text.lower()):
+        return True,""
+    m=re.search(r"(?im)^\s*[-*]?\s*real evidence assets\s*:\s*(.+)$", text)
+    if not m:
+        return False,"no real evidence assets recorded; list real screenshots/photos or explicit none with consequence"
+    b=m.group(1).strip(); low=b.lower()
+    if low.startswith("none") or "no real assets" in low or "tidak ada aset" in low:
+        if any(w in low for w in ("no fake","without fake","tanpa visual palsu","typographic","editorial","text-led","consequence","akibatnya","owner eye")) and len(b.split())>=8:
+            return True,""
+        return False,"explicit none needs consequence: no fake CSS visuals, typographic/editorial evidence instead"
+    items=[x for x in re.split(r"[;,]", b) if x.strip()]
+    real=[x for x in items if any(w in x.lower() for w in ("screenshot","photo","foto",".png",".jpg",".jpeg",".webp","http"))]
+    if len(real)>=2:
+        return True,""
+    return False,"real evidence assets need 2+ named screenshots/photos with source/file, or explicit none with consequence"
+def section_rhythm_ok(text):
+    """Section rhythm variation plan: forms/densities differ."""
+    if re.search(r"(section rhythm|composition)\s*:\s*(not applicable|n/a|operate|read)", text.lower()):
+        return True,""
+    m=re.search(r"(?im)^\s*[-*]?\s*section rhythm(?: variation)?\s*:\s*(.+)$", text)
+    if not m or len(m.group(1).split())<10:
+        return False,"no section rhythm variation plan; eyebrow+h2+paragraph+grid repeated is template"
+    b=m.group(1).lower()
+    forms=("full-bleed","overlap","editorial list","list","table","tabel","single object","one object","dense","calm","horizontal","sticky","asymmetric","asimetris","varied","bervariasi","different form","bentuk berbeda","density","kepadatan")
+    hits=sum(1 for w in forms if w in b)
+    if hits<3:
+        return False,"section rhythm plan names fewer than 3 distinct forms/densities"
+    if "same formula" in b or "formula sama" in b:
+        return False,"section rhythm repeats same formula"
+    return True,""
+
 # The 23 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
 # the library (a selftest probe checks the plan fixtures against it).
@@ -616,6 +665,9 @@ CHECKS = [
     ("Research-combine-upgrade (synthesis matrix + upgrade thesis + physical structure + owner eye loop)", synthesis_ok),
     ("Palette source (place/material, not category centroid)", palette_source_ok),
     ("Screenshot critique (hero + full vs benchmarks)", screenshot_critique_ok),
+    ("Physical continuity (same place throughout scroll, not hero only)", physical_continuity_ok),
+    ("Real evidence assets (screenshots/photos or explicit none)", real_evidence_ok),
+    ("Section rhythm variation (no eyebrow+h2+paragraph+grid repeat)", section_rhythm_ok),
     ("States recorded (empty, loading, error, success)", states_ok),
     ("Signature interaction recorded", signature_interaction_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),

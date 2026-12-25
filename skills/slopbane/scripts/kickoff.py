@@ -79,6 +79,9 @@ Upgrade thesis: TODO (what the combined version does better than each reference,
 Physical structure: TODO (the activity, place or transaction ritual that is the layout)
 Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending
 Palette source: TODO (place and materials the colours come from, never the product category: plant is not green, coffee is not brown, gaming is not purple)
+Physical continuity: TODO (same place/object throughout scroll and every section, never hero only)
+Real evidence assets: TODO (2+ real screenshots/photos with file/source, or none with consequence: no fake CSS visuals, typographic evidence)
+Section rhythm variation: TODO (3+ distinct forms/densities, never eyebrow+h2+paragraph+grid repeated)
 Screenshot critique: pending first render; hero and full page vs references and benchmarks, stiff points named, rebuild or ship decision before delivery
 
 ## Visual traits

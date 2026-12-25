@@ -22,6 +22,18 @@ Before any build or builder handoff, DESIGN.md carries:
    Benchmark palettes came from places: warm amber room, bakery
    wood and chalkboard, jade tile table, brown-gold lounge.
 
+
+6. Physical continuity: same place or object throughout scroll and
+   every section, never hero only. A desk in the hero over plain
+   sections is skin.
+7. Real evidence assets: two or more named real screenshots or
+   photos with file or source, or explicit none with consequence:
+   no fake CSS gauge, chart, graph or mockup visuals, evidence
+   becomes typographic or editorial.
+8. Section rhythm variation: three or more distinct forms or
+   densities. Eyebrow plus heading plus paragraph plus grid
+   repeated is template, however the metaphor is explained in copy.
+
 `scripts/design_gate.py` fails a missing or thin contract.
 `scripts/builder_brief.py` refuses to emit a brief without it.
 `scripts/kickoff.py` scaffolds every line.

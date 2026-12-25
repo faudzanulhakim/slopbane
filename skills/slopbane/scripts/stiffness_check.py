@@ -60,6 +60,14 @@ Five deterministic probes on the built HTML (source only, no browser):
                     gaming=purple) - field lesson 2026-12-25
   over-explaining   >=3 copy lines explaining the page own
                     cleverness instead of the product ritual.
+  section-formula-repeat >=3 sections eyebrow+h2+paragraph+grid/card
+                    in same rhythm (portfolio lesson 2026-12-25).
+  physical-structure-ends physical markers concentrated in hero,
+                    later sections plain: object was skin, not place.
+  no-real-assets    portfolio/product page, zero/few real images,
+                    fake CSS visuals (gauge/chart/graph/mockup).
+  repeated-window-chrome >=4 traffic-dot/window-bar repeats.
+  ai-dark-glow      navy ground + teal + amber + radial/box glow.
 
 No scaffold-repeat probe: the starter frame gives every section the
 same `.wrap` by design, so a shared wrapper cannot be a stiffness
@@ -143,6 +151,9 @@ class Section:
         self.h2_class = ""
         self.has_heading = False
         self.eyebrow_before_h2 = False
+        self.has_p_after_h2 = False
+        self.has_grid_or_cards = False
+        self.physical = 0
         self._seen_eyebrow = False
         self._wrapper_set = False
 
@@ -175,6 +186,11 @@ class StiffnessParser(HTMLParser):
         self.section_bands = []
         self.props = 0
         self.zone_classes = {}
+        self.img_count = 0
+        self.fake_visuals = 0
+        self.window_chrome = 0
+        self.hero_physical = 0
+        self.physical_total = 0
 
     def _current_section(self):
         for _tag, _attrs, sidx, _gidx in reversed(self.stack):
@@ -264,8 +280,26 @@ class StiffnessParser(HTMLParser):
                 "bleed", "full-bleed", "dominant", "overlap", "hero-object"))
             if contained and not bleeding:
                 self.contained_hero_imgs += 1
+        if tag == "img":
+            self.img_count += 1
+        if any(w in joined for w in ("gauge","chart","graph","node-map","mockup","fake-screen","css-illustration","avatar-circle","sparkline")):
+            self.fake_visuals += 1
+        if any(w in joined for w in ("traffic","window-bar","window-chrome","mac-dots","titlebar-dots")):
+            self.window_chrome += 1
+        physical_words = ("desk","meja","monitor","keyboard","mug","kopi","lamp","lampu","window-scene","jendela","counter","etalase","chalkboard","tile-table","cabinet","workbench","logbook","corkboard","papan-gabus","sticky-note","rack","server-rack","floor-plan","denah","shopfront","arena-bowl","receipt","nota")
+        is_physical = any(w in joined for w in physical_words)
+        if is_physical:
+            self.physical_total += 1
+            if not self.sections:
+                self.hero_physical += 1
         sec = self._current_section()
         if sec is not None:
+            if is_physical:
+                sec.physical += 1
+            if tag == "p" and sec.has_heading:
+                sec.has_p_after_h2 = True
+            if any(w in joined for w in ("grid","cards","card","tiles","list-grid")):
+                sec.has_grid_or_cards = True
             if tag in ("img", "svg"):
                 sec.media += 1
             if tag in ("h2", "h3"):
@@ -435,7 +469,7 @@ def check(html_path):
     explain = len(re.findall(
         r"(bukan di daftar|bukan sekadar|sebelum jarimu|"
         r"yang menjawab|terjepit di|dicetak di balik|"
-        r"not just a|more than just)", low))
+        r"not just a|more than just|ditempel di|dari logbook|kartu panggilan|di papan gabus|di laci meja|di atas meja ini|bukan x,? tapi)", low))
     if explain >= 3:
         findings.append(("over-explaining",
                          f"{explain} lines explaining the page own "
@@ -565,6 +599,52 @@ def check(html_path):
             f"{len(ratios)} distinct aspect ratios: images in a row "
             "share ratio, cards share height"))
 
+    # 27. section-formula-repeat
+    formula = [s for s in content if s.eyebrow_before_h2 and s.has_heading and s.has_p_after_h2 and s.has_grid_or_cards]
+    if len(formula) >= 3:
+        findings.append(("section-formula-repeat",
+            f"{len(formula)} sections repeat eyebrow + h2 + paragraph + grid/cards: "
+            "metaphor explained in copy, layout never changes; vary form and density per section"))
+    # 28. physical-structure-ends
+    later = content[1:] if len(content) > 1 else []
+    hero_phys = parser.hero_physical + (content[0].physical if content else 0)
+    later_phys = sum(s.physical for s in later)
+    if parser.physical_total >= 3 and len(later) >= 3 and hero_phys >= 3 and later_phys == 0:
+        findings.append(("physical-structure-ends",
+            f"{hero_phys} physical markers in hero, 0 across {len(later)} later sections: "
+            "physical object ends at hero, below is plain template; one place must persist through scroll"))
+    elif parser.physical_total >= 4 and len(later) >= 3 and hero_phys >= parser.physical_total * 0.75 and sum(1 for s in later if s.physical == 0) >= 3:
+        findings.append(("physical-structure-ends",
+            f"{hero_phys}/{parser.physical_total} physical markers concentrated in hero, "
+            f"{sum(1 for s in later if s.physical == 0)} later sections with none"))
+    # 29. no-real-assets / fake visuals
+    persuade_named = any(w in low for w in ("portfolio","portofolio","case study","proyek","projects","product","produk","showcase","karya"))
+    if persuade_named and parser.img_count == 0 and parser.fake_visuals >= 3:
+        findings.append(("no-real-assets",
+            f"0 real images, {parser.fake_visuals} fake CSS visuals (gauge/chart/graph/mockup): "
+            "evidence must be real screenshots/photos, or explicit none with no fake visuals"))
+    elif persuade_named and parser.img_count <= 1 and parser.fake_visuals >= 5:
+        findings.append(("no-real-assets",
+            f"{parser.img_count} real image(s) vs {parser.fake_visuals} fake CSS visuals"))
+    # 30. repeated window chrome
+    dots = text.count("●●●") + text.count("•••")
+    chrome = parser.window_chrome + dots
+    if chrome >= 4:
+        findings.append(("repeated-window-chrome",
+            f"{chrome} traffic-dot/window-bar repeats: window costume on every card"))
+    # 31. ai-dark-glow navy teal amber
+    hexes = [h.lower() for h in re.findall(r"#([0-9a-fA-F]{6})\b", text)]
+    def hue_sat(hx):
+        r,g,b=(int(hx[i:i+2],16)/255 for i in (0,2,4)); h,sat,v=colorsys.rgb_to_hsv(r,g,b); return h*360,sat,v
+    hs=[hue_sat(h) for h in hexes]
+    navy=any(200<=h<=260 and v<0.25 for h,sat,v in hs)
+    teal=any(150<=h<=190 and sat>0.3 for h,sat,v in hs)
+    amber=any(30<=h<=55 and sat>0.5 for h,sat,v in hs)
+    glow=len(re.findall(r"radial-gradient|box-shadow\s*:[^;}]*rgba", text))
+    if navy and teal and amber and glow>=2:
+        findings.append(("ai-dark-glow",
+            "navy ground + teal + amber + glow: standard AI dark-mode vocabulary, derive palette from place"))
+    # expand over-explaining handled below via extra count
     # 5. thread-segmented: a declared thread in fragments, none continuous.
     if parser.thread_fragments >= 2 and not parser.thread_continuous:
         findings.append(("thread-segmented",
@@ -602,7 +682,9 @@ def main():
                 "identical-zones", "container-repeat", "script-font-sprawl",
                 "material-repeat", "category-palette",
                 "palette-centroid", "heavy-scroll", "stiff-buttons",
-                "spacing-sprawl", "image-ratio-sprawl"):
+                "spacing-sprawl", "image-ratio-sprawl",
+                "section-formula-repeat", "physical-structure-ends",
+                "no-real-assets", "repeated-window-chrome", "ai-dark-glow"):
         if fid not in {f for f, _ in findings}:
             print(f"  PASS  {fid}")
     print(f"stiffness check: {len(findings)} finding(s) "
