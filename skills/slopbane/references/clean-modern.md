@@ -180,3 +180,12 @@ direction failure, the same as the other two.
   loading and error states on screen, not in the record alone.
 - Gate result and visual judgment stay separate in the report. The
   owner's eye closes the build.
+
+
+## Clean is a floor, not a finish
+
+A clean page can still be a section tour. Identity comes from
+researching shipped references, combining what each does best,
+and upgrading past each one, with the activity, place or
+transaction ritual as the layout. See
+`references/anti-stiffness.md`.

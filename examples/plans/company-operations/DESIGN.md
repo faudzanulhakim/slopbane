@@ -105,9 +105,9 @@ Hero imagery: drawn system, product-specific schematic diagram of Pit 3 because 
 
 ## Reference provenance
 
-- https://www.vale.com/ shipped, visual-system reference: statement hero composition, site photo imagery.
-- https://www.bhp.com/ shipped, visual-system reference: numbers band layout, operations photo imagery.
-- https://www.riotinto.com/ shipped, visual-system reference: dossier sequence composition, pit scene imagery.
+- https://www.vale.com/ shipped, visual-system reference: statement hero composition, site photo imagery, search interaction, production number content.
+- https://www.bhp.com/ shipped, visual-system reference: numbers band layout, operations photo imagery, filter interaction, schedule content.
+- https://www.riotinto.com/ shipped, visual-system reference: dossier sequence composition, pit scene imagery, order sequence interaction, spec content.
 
 Product ritual: a buyer checks where the ore comes from, then walks the process from pit to port.
 Not copied from reference: the investor-relations news grid of the reference miners; one pit dossier leads instead.
@@ -125,3 +125,12 @@ Signature interaction: not applicable (static fixture with no script; the pit-to
 - Reference screenshots are stand-ins rendered from repo example pages; live mining company pages were not captured in this sandbox.
 - Operations numbers are labelled demo data; no real production figures were sourced for this fixture.
 - One pit dossier only; other pits, safety record, and reporting pages are outside this fixture.
+
+## Synthesis matrix
+
+- Reference one: taken the dominant object composition; developed it into the ritual surface; refused the generic storefront grid.
+- Reference two: taken the proof content order; developed it beside the object; refused the news and promo march.
+- Reference three: taken the appointment or order interaction; developed it as the closing transaction; refused account walls before value.
+Upgrade thesis: the combined version does the ritual better than each reference because object, proof and transaction share one surface instead of three pages.
+Physical structure: the counter transaction ritual is the layout, object first, proof beside it, booking at the counter edge.
+Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending.

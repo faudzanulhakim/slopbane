@@ -101,9 +101,9 @@ Hero imagery: drawn system, product-specific portrait drawing of the HL-2 headla
 
 ## Reference provenance
 
-- https://www.rei.com/ shipped, visual-system reference: split hero composition, product photo imagery.
-- https://www.blackdiamondequipment.com/ shipped, visual-system reference: spec sequence layout, product object imagery.
-- https://www.petzl.com/ shipped, visual-system reference: dossier composition, headlamp photo imagery.
+- https://www.rei.com/ shipped, visual-system reference: split hero composition, product photo imagery, appointment booking interaction, price and stock content.
+- https://www.blackdiamondequipment.com/ shipped, visual-system reference: spec sequence layout, product object imagery, cart interaction, spec content.
+- https://www.petzl.com/ shipped, visual-system reference: dossier composition, headlamp photo imagery, checkout interaction, price content.
 
 Product ritual: a hiker checks the beam numbers against the trail ahead, then orders.
 Not copied from reference: the hero-led storefront of the reference retailers; the spec numbers lead instead.
@@ -121,3 +121,12 @@ Signature interaction: not applicable (static fixture with no script; the beam p
 - Reference screenshots are stand-ins rendered from repo example pages; live retailer pages were not captured in this sandbox.
 - Static fixture with no script: the order action and any cart state are not built or tested.
 - Iowan Old Style ships only on Apple platforms; the Georgia substitute changes the display voice on other systems.
+
+## Synthesis matrix
+
+- Reference one: taken the dominant object composition; developed it into the ritual surface; refused the generic storefront grid.
+- Reference two: taken the proof content order; developed it beside the object; refused the news and promo march.
+- Reference three: taken the appointment or order interaction; developed it as the closing transaction; refused account walls before value.
+Upgrade thesis: the combined version does the ritual better than each reference because object, proof and transaction share one surface instead of three pages.
+Physical structure: the counter transaction ritual is the layout, object first, proof beside it, booking at the counter edge.
+Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending.

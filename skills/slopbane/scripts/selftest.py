@@ -624,9 +624,9 @@ def main():
     # fixtures: provenance classes, taste profile, identity lines.
     ANTI_STIFFNESS_RECORD = (
         "## Reference provenance\n"
-        "- https://a.example shipped, visual-system reference: split hero composition, product photo imagery.\n"
-        "- https://b.example shipped, visual-system reference: split hero composition, product photo imagery.\n"
-        "- https://c.example shipped, visual-system reference: split hero composition, product photo imagery.\n"
+        "- https://a.example shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n"
+        "- https://b.example shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n"
+        "- https://c.example shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n"
         "Taste profile: synthetic probe fixture; no owner profile, direction delegated.\n"
         "Product ritual: the owner checks the price chip, then pays from saldo.\n"
         "Not copied from reference: the reference card grid composition; the split hero leads instead.\n"
@@ -635,7 +635,14 @@ def main():
         "Error state: the failed sync names the record and offers retry.\n"
         "Success state: the saved record lands at the top of the crate.\n"
         "Signature interaction: the record disc spins on hover of the player bar, 300ms ease-out.\n"
-        "Hero imagery: product object, the record shown whole on the platter.\n")
+        "Hero imagery: product object, the record shown whole on the platter.\n"
+        "## Synthesis matrix\n"
+        "- Ref A: taken object composition; developed ritual surface; refused storefront grid.\n"
+        "- Ref B: taken proof order; developed beside object; refused promo march.\n"
+        "- Ref C: taken booking interaction; developed counter transaction; refused account wall.\n"
+        "Upgrade thesis: combined version does the ritual better than each reference because object proof and transaction share one surface.\n"
+        "Physical structure: the counter transaction ritual is the layout.\n"
+        "Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; owner verdict pending.\n")
     MINI_SLOP = (
         "<!doctype html><html><head><title>Slop</title>"
         "<style>.hero{background:linear-gradient(135deg,#7c3aed,#ec4899);"
@@ -2865,9 +2872,9 @@ print("rounds OK")
                     "Direction decision: user-picked from direction cards\n"
                     "Composition: not applicable (Operate surface - the five-second rule leads).\n"
                     "## Reference provenance\n"
-                    "- https://a.com shipped, visual-system reference: split hero composition, product photo imagery.\n"
-                    "- https://b.com shipped, visual-system reference: split hero composition, product photo imagery.\n"
-                    "- https://c.com shipped, visual-system reference: split hero composition, product photo imagery.\n"
+                    "- https://a.com shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n"
+                    "- https://b.com shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n"
+                    "- https://c.com shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n"
                     "Taste profile: synthetic probe fixture; direction user-picked from cards.\n"
                     "Empty state: the alert list shows the last quiet hour and the acknowledge action.\n"
                     "Loading state: skeleton rows hold the alert list height while alerts load.\n"
@@ -3000,7 +3007,7 @@ print("rounds OK")
               and "PASS  Identity record" in r.stdout
               and "PASS  Taste profile" in r.stdout, r.stdout[-200:])
         r = tok_gate(tok_base.replace(
-            "- https://b.example shipped, visual-system reference: split hero composition, product photo imagery.\n", ""))
+            "- https://b.example shipped, visual-system reference: split hero composition, product photo imagery, cart interaction, price content.\n", ""))
         check("design_gate rejects a reference without provenance class",
               r.returncode == 2 and "Reference provenance" in r.stdout
               and "without provenance class" in r.stdout, r.stdout[-200:])
@@ -3044,11 +3051,64 @@ print("rounds OK")
               r.returncode == 2 and "Hero imagery" in r.stdout,
               r.stdout[-200:])
         r = tok_gate(tok_base.replace(
-            "split hero composition, product photo imagery.",
+            "split hero composition, product photo imagery, cart interaction, price content.",
             "calm dark colours and one accent."))
         check("design_gate rejects colour-only reference traits",
               r.returncode == 2 and "composition" in r.stdout
               and "imagery" in r.stdout, r.stdout[-200:])
+        # research-combine-upgrade probes (2026-12-25 correction):
+        # synthesis record passes, missing thesis fails, visual
+        # repetition flags the bengkel section tour.
+        r = tok_gate(tok_base)
+        check("synthesis matrix and upgrade thesis pass design_gate",
+              r.returncode == 0
+              and "PASS  Research-combine-upgrade" in r.stdout,
+              r.stdout[-200:])
+        r = tok_gate(tok_base.replace(
+            "Upgrade thesis: combined version does the ritual better than each reference because object proof and transaction share one surface.\n", ""))
+        check("design_gate rejects a missing upgrade thesis",
+              r.returncode == 2 and "upgrade thesis" in r.stdout,
+              r.stdout[-200:])
+        tour_html = os.path.join(td, "tour-fixture.html")
+        with open(tour_html, "w") as fh:
+            fh.write("<html><body><h1>Bengkel</h1>"
+                     + "".join(
+                         f"<section class='band-{'dark' if i % 2 == 0 else 'light'}'>"
+                         f"<h2>0{i + 1} Panel</h2>"
+                         "<div class='panel card'>x</div>"
+                         "<div class='card'>y</div>"
+                         + "<span class='pill'>a</span>" * 3
+                         + "<p>bukan di daftar fitur, yang menjawab, terjepit di rel</p>"
+                         "</section>" for i in range(4))
+                     + "</body></html>")
+        r = run([py, os.path.join(scripts, "stiffness_check.py"), tour_html])
+        check("stiffness flags numbered section tour dashboard costume",
+              r.returncode == 2
+              and "numbered-tour" in r.stdout
+              and "alternating-bands" in r.stdout
+              and "dashboard-costume" in r.stdout, r.stdout[-300:])
+        bench_html = os.path.join(td, "bench-fixture.html")
+        with open(bench_html, "w") as fh:
+            fh.write("<html><body><div class='hero-object overlap'>"
+                     "<h1>Dapur Pagi</h1><img src='etalase.jpg'></div>"
+                     "<div class='counter'><button>Pesan</button>"
+                     "<div class='receipt'>struk</div></div>"
+                     "</body></html>")
+        r = run([py, os.path.join(scripts, "stiffness_check.py"), bench_html])
+        check("stiffness passes a benchmark-like physical place",
+              r.returncode == 0, r.stdout[-300:])
+        r = run([py, "-c",
+                 "import importlib.util,sys;"
+                 "spec=importlib.util.spec_from_file_location('inst',sys.argv[1]);"
+                 "m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);"
+                 "f=[v['family'] for v in m.DEFAULT_TASTE['verdicts']];"
+                 "print(','.join(f));print(' | '.join(m.DEFAULT_TASTE['preferences']))",
+                 os.path.join(scripts, "install.py")])
+        check("taste seed leads research combine upgrade, no checklist families",
+              "research shipped references, combine" in r.stdout
+              and "thin-safe-build" not in r.stdout
+              and "clean-saas-alternating" not in r.stdout,
+              r.stdout[-200:])
         # clean-modern record probes (v2.0.0): states record and
         # signature interaction. tok_base carries both records, so the
         # valid-record PASS above covers the pass side.

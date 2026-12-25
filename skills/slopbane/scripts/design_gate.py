@@ -242,9 +242,12 @@ def provenance_ok(text):
     # At least two shipped references, each naming the trait taken.
     shipped = [(u, rest) for u, (cls, rest) in entries.items()
                if cls == "shipped"]
-    if len(shipped) < 2:
-        return False, ("fewer than two shipped references recorded; "
-                       "research shipped products before building")
+    hosts = {re.sub(r"^https?://(www\.)?", "", u).split("/")[0]
+             for u, _ in shipped}
+    if len(shipped) < 3 or len(hosts) < 3:
+        return False, ("fewer than three shipped references on "
+                       "different hosts recorded; research shipped "
+                       "products before building")
     thin = [u for u, rest in shipped if len(rest.split()) < 3]
     if thin:
         return False, ("shipped reference without recorded traits: "
@@ -257,12 +260,21 @@ def provenance_ok(text):
             "column", "shelf", "plan", "arc")
     imag = ("photo", "imagery", "image", "visual", "object", "drawing",
             "scene", "illustration", "render", "cover", "portrait")
+    inter = ("interaction", "booking", "queue", "cart", "checkout",
+             "search", "filter", "appointment", "order", "play",
+             "drag", "scrub", "estimate", "antrian", "pesan")
+    content = ("price", "harga", "stock", "stok", "schedule", "jadwal",
+               "spec", "catalog", "menu", "inventory", "data", "number",
+               "angka", "service", "layanan", "product", "produk")
     lacking = [u for u, rest in shipped
                if not any(w in rest for w in comp)
-               or not any(w in rest for w in imag)]
+               or not any(w in rest for w in imag)
+               or not any(w in rest for w in inter)
+               or not any(w in rest for w in content)]
     if lacking:
-        return False, ("shipped reference traits must name composition "
-                       "and imagery type: " + ", ".join(lacking[:3]))
+        return False, ("shipped reference traits must name composition, "
+                       "imagery, interaction and content: "
+                       + ", ".join(lacking[:3]))
     return True, ""
 
 
@@ -406,6 +418,64 @@ def signature_interaction_ok(text):
 
 
 
+def synthesis_ok(text):
+    """Research-combine-upgrade record (owner correction 2026-12-25).
+
+    The pipeline that produced approved benchmarks was never a
+    checklist: research shipped references, combine what each does
+    best, upgrade past each one. One record, four parts:
+
+      ## Synthesis matrix
+      - Ref A: taken ...; developed ...; refused ...
+      - Ref B: taken ...; developed ...; refused ...
+      - Ref C: taken ...; developed ...; refused ...
+      Upgrade thesis: combined X does Y better than each reference
+        because ...
+      Physical structure: the activity, place or transaction ritual
+        that is the layout (shopfront counter, tile table, arena).
+      Owner eye loop: first render is a draft; screenshot hero and
+        full page compared against references and benchmarks;
+        rebuild structure if it reads as a section tour; owner
+        verdict pending.
+
+    Averaging references or cloning one fails the thesis line.
+    Operate/Read surfaces record the exemption instead.
+    """
+    low = text.lower()
+    if re.search(r"(synthesis|composition|anti-stack)\s*:\s*"
+                 r"(not applicable|n/a|operate|read)", low):
+        return True, ""
+    body = section_body(text, r"synthesis matrix")
+    rows = [ln for ln in body.splitlines()
+            if all(w in ln.lower() for w in
+                   ("taken", "developed", "refused"))]
+    if len(rows) < 3:
+        return False, ("synthesis matrix needs 3+ reference rows, each "
+                       "taken/developed/refused; combine references, "
+                       "do not average or clone one")
+    missing = []
+    m = re.search(r"(?im)^\s*[-*]?\s*upgrade thesis\s*:\s*(.+)$", text)
+    if not m or len(m.group(1).split()) < 8 or not any(
+            w in m.group(1).lower() for w in
+            ("better", "past", "beyond", "lebih", "melampaui")):
+        missing.append("upgrade thesis naming what the combined "
+                       "version does better than each reference")
+    m = re.search(r"(?im)^\s*[-*]?\s*physical structure\s*:\s*(.+)$",
+                  text)
+    if not m or len(m.group(1).split()) < 5:
+        missing.append("physical structure (activity, place or "
+                       "transaction ritual as layout)")
+    m = re.search(r"(?im)^\s*[-*]?\s*owner eye loop\s*:\s*(.+)$", text)
+    if not m or not all(w in m.group(1).lower() for w in
+                        ("screenshot", "draft")):
+        missing.append("owner eye loop (draft screenshot compared "
+                       "before delivery, owner verdict pending)")
+    if missing:
+        return False, "research-combine-upgrade record thin: " + \
+            "; ".join(missing)
+    return True, ""
+
+
 # The 23 recipes in skills/slopbane/sections/sections-library.md.
 # A section plan may only name these ids; keep this list in sync with
 # the library (a selftest probe checks the plan fixtures against it).
@@ -492,6 +562,7 @@ CHECKS = [
     ("Identity record (ritual + dominant object + not copied)", identity_ok),
     ("Taste profile recorded", taste_profile_ok),
     ("Hero imagery record (photo/object/scene, no flat generic vector)", hero_imagery_ok),
+    ("Research-combine-upgrade (synthesis matrix + upgrade thesis + physical structure + owner eye loop)", synthesis_ok),
     ("States recorded (empty, loading, error, success)", states_ok),
     ("Signature interaction recorded", signature_interaction_ok),
     ("Product direction specific (audience + primary action)", product_direction_ok),

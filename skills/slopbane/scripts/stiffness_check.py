@@ -33,6 +33,28 @@ Five deterministic probes on the built HTML (source only, no browser):
                     hero checklist + filter chips + side summary card
                     on one page - refusing poster-pop installed the
                     generic calm-dark commerce skeleton instead.
+  contained-hero    the clean SaaS swing (field lesson 2026-12-25):
+                    a hero photo sealed in a rounded card or frame
+                    inside the container, headline below it, nothing
+                    bleeding or dominant. The scene is a picture of
+                    a place, never a place entered.
+  alternating-rows  >=3 media-plus-text rows or sections marching
+                    down the page, the clean SaaS feature rhythm.
+  flat-box-plan     a plan, floor plan or denah built from >=4 flat
+                    room boxes with no walls, doors, furniture or
+                    SVG drawing. Labelled boxes are a diagram of a
+                    plan, not a physical object.
+  numbered-tour     >=3 headings numbered 01/02/03 in sequence:
+                    a feature tour wearing numbers, not a place.
+  alternating-bands >=4 sections alternating two background
+                    classes in strict rhythm.
+  pill-density      >=12 pill/chip/badge elements: controls
+                    sprinkled as decoration.
+  identical-cards   >=6 elements sharing one card class.
+  dashboard-costume >=4 panel/module/stat/dashboard surfaces on a
+                    Persuade page: a dashboard in costume.
+  over-explaining   >=3 copy lines explaining the page own
+                    cleverness instead of the product ritual.
 
 No scaffold-repeat probe: the starter frame gives every section the
 same `.wrap` by design, so a shared wrapper cannot be a stiffness
@@ -113,6 +135,7 @@ class Section:
         self.media = 0
         self.wrapper = ""
         self.h2_class = ""
+        self.has_heading = False
         self.eyebrow_before_h2 = False
         self._seen_eyebrow = False
         self._wrapper_set = False
@@ -134,6 +157,16 @@ class StiffnessParser(HTMLParser):
         self.check_items = 0
         self.chips = 0
         self.summary_cards = 0
+        self.seen_h1 = False
+        self.contained_hero_imgs = 0
+        self.room_boxes = 0
+        self.plan_markers = 0
+        self.svg_count = 0
+        self.row_elements = 0
+        self.pills = 0
+        self.card_classes = {}
+        self.dashboard_surfaces = 0
+        self.section_bands = []
 
     def _current_section(self):
         for _tag, _attrs, sidx, _gidx in reversed(self.stack):
@@ -183,10 +216,47 @@ class StiffnessParser(HTMLParser):
         if any(w in joined for w in ("summary", "order-card", "cart-card",
                                      "checkout-card", "receipt-card")):
             self.summary_cards += 1
+        if tag == "h1":
+            self.seen_h1 = True
+        if tag == "svg":
+            self.svg_count += 1
+        if any(w in joined for w in ("room", "ruang", "zone-box", "space-box")):
+            self.room_boxes += 1
+        if any(w in joined for w in ("wall", "door", "furniture", "dinding",
+                                     "pintu", "perabot", "floor-plan-svg")):
+            self.plan_markers += 1
+        if any(w in joined for w in ("feature-row", "media-row", "split-row",
+                                     "alternating", "photo-text", "text-photo")):
+            self.row_elements += 1
+        if any(w in joined for w in ("pill", "chip", "badge", "tag-")):
+            self.pills += 1
+        for c in classes:
+            if "card" in c.lower():
+                self.card_classes[c] = self.card_classes.get(c, 0) + 1
+        if any(w in joined for w in ("panel", "module-card", "stat-card",
+                                     "dashboard", "widget")):
+            self.dashboard_surfaces += 1
+        if tag == "section":
+            band = next((c for c in classes if any(
+                w in c.lower() for w in
+                ("dark", "light", "band", "alt", "cream", "ink"))), "")
+            self.section_bands.append(band)
+        if tag == "img" and not self.seen_h1:
+            ancestors = " ".join(
+                " ".join(class_list(a)) for _t, a, _s, _g in self.stack).lower()
+            contained = any(w in ancestors for w in (
+                "hero-card", "hero-frame", "hero-media", "hero-photo",
+                "contained-hero", "hero-panel", "photo-card"))
+            bleeding = any(w in ancestors or w in joined for w in (
+                "bleed", "full-bleed", "dominant", "overlap", "hero-object"))
+            if contained and not bleeding:
+                self.contained_hero_imgs += 1
         sec = self._current_section()
         if sec is not None:
             if tag in ("img", "svg"):
                 sec.media += 1
+            if tag in ("h2", "h3"):
+                sec.has_heading = True
             if tag == "h2" and not sec.h2_class:
                 sec.h2_class = " ".join(classes)
             if has_word(classes, EYEBROW_WORDS) and not sec.h2_class:
@@ -284,6 +354,77 @@ def check(html_path):
                          "the generic calm-dark commerce skeleton; derive "
                          "the layout from the product ritual instead"))
 
+    # 7. contained-hero: photo card first, headline below, no bleed.
+    if parser.contained_hero_imgs >= 1 and parser.seen_h1:
+        findings.append(("contained-hero",
+                         "hero photo sealed in a card or frame before the "
+                         "headline, no bleed or dominant scene: the page "
+                         "shows a picture of a place instead of entering it"))
+
+    # 8. alternating-rows: media-plus-text rhythm marching down.
+    media_rows = sum(1 for s in content
+                     if s.media >= 1 and s.has_heading and s.text >= 80)
+    rows = max(media_rows, parser.row_elements)
+    if rows >= 3:
+        findings.append(("alternating-rows",
+                         f"{rows} media-plus-text rows or sections in one "
+                         "rhythm: the clean SaaS feature march; break the "
+                         "rhythm with the venue, object or ritual itself"))
+
+    # 9. flat-box-plan: labelled room boxes, no drawn plan.
+    low = text.lower()
+    plan_named = any(w in low for w in ("floor plan", "floorplan", "denah",
+                                        "living plan", "house plan"))
+    if plan_named and parser.room_boxes >= 4 and parser.svg_count == 0 \
+            and parser.plan_markers == 0:
+        findings.append(("flat-box-plan",
+                         f"{parser.room_boxes} flat room boxes named as a "
+                         "plan, no walls, doors, furniture or SVG drawing: "
+                         "labelled boxes are not a physical object"))
+
+    # 10. numbered-tour: 01/02/03 headings in sequence.
+    numbered = re.findall(r"<h[23][^>]*>\s*(?:<[^>]+>\s*)?0[1-9]\b",
+                          text, re.I)
+    if len(numbered) >= 3:
+        findings.append(("numbered-tour",
+                         f"{len(numbered)} numbered section headings: "
+                         "a feature tour, not a place entered"))
+    # 11. alternating-bands: strict two-band rhythm.
+    bands = [b for b in parser.section_bands if b]
+    if len(bands) >= 4 and len(set(bands)) == 2 and all(
+            bands[i] != bands[i - 1] for i in range(1, len(bands))):
+        findings.append(("alternating-bands",
+                         f"{len(bands)} sections alternating two "
+                         "background bands in strict rhythm"))
+    # 12. pill-density.
+    if parser.pills >= 12:
+        findings.append(("pill-density",
+                         f"{parser.pills} pill/chip/badge elements: "
+                         "controls sprinkled as decoration"))
+    # 13. identical-cards.
+    if parser.card_classes:
+        modal, count = max(parser.card_classes.items(),
+                           key=lambda kv: kv[1])
+        if count >= 6:
+            findings.append(("identical-cards",
+                             f"{count} elements share card class "
+                             f"'{modal[:40]}'"))
+    # 14. dashboard-costume.
+    if parser.dashboard_surfaces >= 4:
+        findings.append(("dashboard-costume",
+                         f"{parser.dashboard_surfaces} panel/module/"
+                         "stat surfaces: a dashboard in costume, "
+                         "not a physical place"))
+    # 15. over-explaining copy.
+    explain = len(re.findall(
+        r"(bukan di daftar|bukan sekadar|sebelum jarimu|"
+        r"yang menjawab|terjepit di|dicetak di balik|"
+        r"not just a|more than just)", low))
+    if explain >= 3:
+        findings.append(("over-explaining",
+                         f"{explain} lines explaining the page own "
+                         "cleverness instead of the ritual"))
+
     # 5. thread-segmented: a declared thread in fragments, none continuous.
     if parser.thread_fragments >= 2 and not parser.thread_continuous:
         findings.append(("thread-segmented",
@@ -314,7 +455,10 @@ def main():
         print(f"  FAIL  {fid} - {detail}")
     for fid in ("equal-cells", "header-formula",
                 "uniform-weight", "no-breakout", "thread-segmented",
-                "template-skeleton"):
+                "template-skeleton", "contained-hero",
+                "alternating-rows", "flat-box-plan", "numbered-tour",
+                "alternating-bands", "pill-density", "identical-cards",
+                "dashboard-costume", "over-explaining"):
         if fid not in {f for f, _ in findings}:
             print(f"  PASS  {fid}")
     print(f"stiffness check: {len(findings)} finding(s) "

@@ -71,6 +71,13 @@ Loading state: TODO (what holds the layout while data loads)
 Error state: TODO (the failed thing named, plus the recovery)
 Success state: TODO (the specific outcome confirmed)
 Signature interaction: TODO (one named brand-driven interaction: element, trigger, movement, duration; or not applicable with a reason)
+## Synthesis matrix
+- Reference one: taken TODO; developed TODO; refused TODO
+- Reference two: taken TODO; developed TODO; refused TODO
+- Reference three: taken TODO; developed TODO; refused TODO
+Upgrade thesis: TODO (what the combined version does better than each reference, not a clone, not an average)
+Physical structure: TODO (the activity, place or transaction ritual that is the layout)
+Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending
 
 ## Visual traits
 TODO: per reference, what you actually saw (type voice, color behavior,

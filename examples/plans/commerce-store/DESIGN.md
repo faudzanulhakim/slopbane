@@ -104,9 +104,9 @@ Hero imagery: product object, the Marlowe tote shown whole on the ink panel.
 
 ## Reference provenance
 
-- https://www.fashionphile.com/ shipped, visual-system reference: live pre-owned designer retailer, dossier composition, product photo imagery.
-- https://www.rebag.com/ shipped, visual-system reference: live pre-owned designer retailer, dossier composition, product photo imagery.
-- https://www.1stdibs.com/ shipped, visual-system reference: live marketplace for design objects, dossier composition, product photo imagery.
+- https://www.fashionphile.com/ shipped, visual-system reference: live pre-owned designer retailer, dossier composition, product photo imagery, appointment booking interaction, price and stock content.
+- https://www.rebag.com/ shipped, visual-system reference: live pre-owned designer retailer, dossier composition, product photo imagery, appointment booking interaction, price and stock content.
+- https://www.1stdibs.com/ shipped, visual-system reference: live marketplace for design objects, dossier composition, product photo imagery, appointment booking interaction, price and stock content.
 
 Product ritual: a buyer studies one lot whole, then books an appointment to see it in person.
 Not copied from reference: the cart storefront grid of the reference retailers; one lot per screen leads instead.
@@ -124,3 +124,12 @@ Signature interaction: not applicable (static fixture with no script; the appoin
 - Reference screenshots are stand-ins rendered from repo example pages; live resale store pages were not captured in this sandbox.
 - Appointment booking is a link only; no calendar, availability, or confirmation state is built.
 - Didot is not a web font; the Playfair Display substitute is an approximation, not metric-compatible.
+
+## Synthesis matrix
+
+- Reference one: taken the dominant object composition; developed it into the ritual surface; refused the generic storefront grid.
+- Reference two: taken the proof content order; developed it beside the object; refused the news and promo march.
+- Reference three: taken the appointment or order interaction; developed it as the closing transaction; refused account walls before value.
+Upgrade thesis: the combined version does the ritual better than each reference because object, proof and transaction share one surface instead of three pages.
+Physical structure: the counter transaction ritual is the layout, object first, proof beside it, booking at the counter edge.
+Owner eye loop: first render is a draft; screenshot hero and full page compared against references and benchmarks; rebuild structure if it reads as a section tour; owner verdict pending.

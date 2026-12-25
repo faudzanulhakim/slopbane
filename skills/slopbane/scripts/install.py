@@ -175,6 +175,9 @@ DEFAULT_TASTE = {
         "accepted taste constrains feel, never palette or layout; calm is not a dark ground default",
         "hero imagery is a real photo, the product object, or the ritual scene; flat generic vector illustration is not a hero",
         "each build needs its own identity from the product ritual",
+        "research shipped references, combine what each does best, upgrade past each one; never average, never clone",
+        "the activity, place or transaction ritual is the layout; a section tour is not a place",
+        "first render is a draft for the owner eye; screenshot hero and full page against references and benchmarks before delivery",
     ],
 }
 

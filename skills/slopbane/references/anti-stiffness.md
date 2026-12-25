@@ -156,3 +156,41 @@ Three rules close the swing:
 
 Reference traits must name composition and imagery type. Colour-only
 traits let any template claim it was researched.
+
+
+## Research, combine, upgrade (owner correction 2026-12-25)
+
+Approved benchmarks were not produced by refusing families or
+counting controls. They came from researching shipped references,
+combining what each does best, and upgrading past each one. The
+checklist era that followed produced contained hero cards,
+alternating rows, dashboard costumes and numbered section tours:
+every rule satisfied, the eye still reading generated. Those
+records and counters were rolled back.
+
+The positive pipeline, enforced by design_gate:
+
+1. Research at least three shipped references on different hosts.
+   Traits name composition, imagery, interaction and content.
+   Screenshot or open each one; a URL authored without looking
+   is not research.
+2. Synthesis matrix: per reference, taken, developed, refused.
+3. Upgrade thesis: what the combined version does better than
+   each reference. Averaging is template. Cloning is template.
+4. Physical structure: the activity, place or transaction ritual
+   is the layout. Living floor plan, bakery shopfront with tray
+   quota and paper receipt, tile table, slot cabinet with lever
+   and shared balance. A list, panel set or section tour is not
+   a place.
+5. Owner eye loop: first render is a draft. Screenshot hero and
+   full page, critique against references and benchmarks, name
+   where it is weaker, rebuild structure if it reads as a
+   section tour. Never deliver a section tour. Owner verdict
+   stays pending until the owner speaks.
+
+Visual repetition is measured on the built HTML by the stiffness
+audit: numbered tour, alternating bands, pill density, identical
+cards, dashboard costume, over-explaining copy, contained hero,
+alternating rows, flat box plan. Three findings fail. The probes
+catch repetition; they do not create identity. Identity comes
+from the synthesis.
