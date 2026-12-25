@@ -58,6 +58,9 @@ def analyze(path):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
     if len(sys.argv) < 2:
         print("usage: grammar_compile.py <project>", file=sys.stderr)
         return 1

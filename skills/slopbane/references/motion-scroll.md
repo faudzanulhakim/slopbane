@@ -176,3 +176,14 @@ both the smoothing and the parallax.
 The record names the element. It names the movement. It names
 the lerp value and the reduced motion behavior. That is a
 decision another builder can reproduce.
+
+## Performance budget (field lesson 2026-12-25)
+
+Heavy scroll is a defect the owner feels before any visual merit.
+Native scroll is the default. Phone scroll stays native always.
+Smoothed scroll is a desktop Persuade exception only. No backdrop
+blur over large areas. One parallax layer maximum, transform only.
+No scroll listener doing layout reads per frame. Lazy load images
+below the hero. Reveal once, transform and opacity only. When
+scroll feels heavy, remove smoothing first, then blur, then
+parallax. Polish never outranks scroll weight.

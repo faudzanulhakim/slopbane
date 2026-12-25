@@ -124,7 +124,10 @@ DEFAULT_TASTE = {
          "note": "pendulum swing rejected: dark ground plus flat vector hero plus checklist and chips skeleton reads generated"},
     ],
     "preferences": [
-        "clean, rounded, spacious, photo-led, one accent, calm feel",
+        "clean modern elegant tidy, rounded, spacious, photo-led, one accent, calm feel",
+        "rotate hue family between builds; green everywhere and corporate blue everywhere read generated; palette swap never fixes a template skeleton",
+        "native scroll default, phone always native, no large backdrop blur or heavy parallax; buttons soft varied radius with spring press, never uniform stiff pills",
+        "one container, one spacing scale, shared card heights and image ratios; character from place, ritual or task, never props",
         "accepted taste constrains feel, never palette or layout; calm is not a dark ground default",
         "hero imagery is a real photo, the product object, or the ritual scene; flat generic vector illustration is not a hero",
         "each build needs its own identity from the product ritual",

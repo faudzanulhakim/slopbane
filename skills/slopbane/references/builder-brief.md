@@ -46,3 +46,14 @@ First render is a draft. Before delivery, record in DESIGN.md:
     owner verdict pending.
 
 Audit clean is not delivery. The owner eye outranks every score.
+
+## Clean elegant finish constraints
+
+Default finish clean modern elegant, tidy, character from place,
+ritual or task. Rotate hue family from the last build, no green
+or blue default, palette swap never fixes a template skeleton.
+Native scroll default, phone always native, no large backdrop
+blur, one parallax layer maximum. Buttons vary radius by role,
+soft fill, spring press scale about 0.97. One container, one
+spacing scale, shared card heights and image ratios. See
+`references/clean-elegant.md`.

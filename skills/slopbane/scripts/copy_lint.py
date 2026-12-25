@@ -810,6 +810,9 @@ def iter_lint_files(paths):
 
 
 def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
     if not argv:
         print("usage: copy_lint.py <file-or-dir> [...]", file=sys.stderr)
         return 1

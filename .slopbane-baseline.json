@@ -658,6 +658,25 @@
     "skills/slopbane/scripts/install.py|patch-script|322|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
     "skills/slopbane/scripts/install.py|patch-script|325|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
     "skills/slopbane/scripts/install.py|patch-script|330|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
-    "skills/slopbane/scripts/install.py|patch-script|398|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))"
+    "skills/slopbane/scripts/install.py|patch-script|398|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "install.py|patch-script|270|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "install.py|patch-script|273|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "install.py|patch-script|276|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "install.py|patch-script|281|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "install.py|patch-script|349|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/install.py|console-log|481|print(\"install selftest: SKIP (nothing freshly installed)\")",
+    "skills/slopbane/scripts/install.py|console-log|486|print(f\"install selftest: {'PASS' if ok else 'FAIL'} - {detail}\")",
+    "skills/slopbane/scripts/install.py|console-log|497|print(f\"running full installed selftest (takes minutes): {st}\")",
+    "skills/slopbane/scripts/install.py|console-log|502|print(f\"install selftest: FAIL - cannot run {st} ({e})\")",
+    "skills/slopbane/scripts/install.py|console-log|506|print(f\"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}\")",
+    "skills/slopbane/scripts/install.py|patch-script|322|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "skills/slopbane/scripts/install.py|patch-script|325|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "skills/slopbane/scripts/install.py|patch-script|328|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "skills/slopbane/scripts/install.py|patch-script|333|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "skills/slopbane/scripts/install.py|patch-script|401|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/copy_lint.py|long-file|1|849 lines",
+    "skills/slopbane/scripts/slopbane.py|long-file|1|2030 lines",
+    "skills/slopbane/scripts/stiffness_check.py|long-file|1|609 lines",
+    "skills/slopbane/scripts/stiffness_check.py|long-file|1|614 lines"
   ]
 }

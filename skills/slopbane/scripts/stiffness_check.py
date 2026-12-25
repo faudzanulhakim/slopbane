@@ -297,6 +297,9 @@ class StiffnessParser(HTMLParser):
 def check(html_path):
     """Return a list of (id, detail) findings for one HTML file."""
     text = open(html_path, encoding="utf-8", errors="replace").read()
+    # Embedded assets are not composition evidence; stripping data
+    # URIs also keeps regex probes linear on showcase-sized files.
+    text = re.sub(r"data:[^\"')\s]+", "data:", text)
     parser = StiffnessParser()
     parser.feed(text)
     # Geometric break signals live in <style>, not in markup: a
@@ -495,6 +498,73 @@ def check(html_path):
                                  "product category, not place/material"))
             break
 
+    # 22. palette-centroid: green or blue dominates regardless of
+    # category (field lesson 2026-12-25 palette swap loop). Count
+    # occurrences, not unique tokens: a light build with three greens
+    # and no other saturated colour is still all-green.
+    centroid_hues = []
+    for hx in re.findall(r"#([0-9a-fA-F]{6})\b", text):
+        r, g, b = (int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        h, sat, val = colorsys.rgb_to_hsv(r, g, b)
+        if sat > 0.18 and val > 0.15:
+            centroid_hues.append(h * 360)
+    if len(centroid_hues) >= 3:
+        for lo, hi, label in ((70, 170, "green"), (190, 260, "blue")):
+            hits = sum(1 for h in centroid_hues if lo <= h <= hi)
+            if hits >= 3 and hits >= len(centroid_hues) * 0.6:
+                findings.append(("palette-centroid",
+                    f"{hits}/{len(centroid_hues)} saturated colour uses are {label}: "
+                    "default hue family, derive colour from place and "
+                    "material and rotate hue family between builds"))
+                break
+    # 23. heavy-scroll: smoothing combined with blur or parallax is
+    # already over budget; two backdrop blurs alone are too.
+    blur = len(re.findall(r"backdrop-filter\s*:[^;}]*blur", text))
+    heavy = []
+    if "lenis" in low:
+        heavy.append("lenis")
+    if blur:
+        heavy.append(f"{blur} backdrop blur(s)")
+    if "parallax" in low:
+        heavy.append("parallax")
+    if len(re.findall(r"addEventListener\(\s*['\"]scroll", text)) >= 2:
+        heavy.append("scroll listeners")
+    if ("lenis" in heavy and (blur >= 1 or "parallax" in heavy)) \
+            or blur >= 2 or len(heavy) >= 3:
+        findings.append(("heavy-scroll",
+            " + ".join(heavy) + ": scroll performance budget blown, "
+            "native scroll default, phone always native"))
+    # 24. stiff-buttons: one shared pill class used by many buttons
+    # counts, not only repeated radius declarations.
+    pills_r = len(re.findall(
+        r"border-radius\s*:\s*(?:9999|999|100|99|50)px|rounded-full", text))
+    buttons = len(re.findall(r"<button\b", low))
+    press = bool(re.search(
+        r":active[^}]*transform\s*:[^;}]*scale\(0?\.9", text))
+    radius_values = set(re.findall(r"border-radius\s*:\s*([^;}]+)", text))
+    if not press and len(radius_values) <= 4 and \
+            ((pills_r >= 1 and buttons >= 3) or pills_r >= 2):
+        findings.append(("stiff-buttons",
+            f"{pills_r} pill radius rule(s) across {buttons} button(s) "
+            "and no :active scale press: vary radius by role, soft "
+            "fill, spring press"))
+    # 25. spacing-sprawl: too many distinct spacing values.
+    spacing = set()
+    for decl in re.findall(
+            r"(?:gap|padding|margin)(?:-[a-z]+)?\s*:\s*([^;}]+)", text):
+        spacing.update(re.findall(r"(\d+)px", decl))
+    if len(spacing) > 10:
+        findings.append(("spacing-sprawl",
+            f"{len(spacing)} distinct spacing values: one spacing scale, "
+            "one container, tidy grid edges"))
+    # 26. image-ratio-sprawl.
+    ratios = {" ".join(x.split()) for x in re.findall(
+        r"aspect-ratio\s*:\s*([0-9./ ]+)", text)}
+    if len(ratios) > 4:
+        findings.append(("image-ratio-sprawl",
+            f"{len(ratios)} distinct aspect ratios: images in a row "
+            "share ratio, cards share height"))
+
     # 5. thread-segmented: a declared thread in fragments, none continuous.
     if parser.thread_fragments >= 2 and not parser.thread_continuous:
         findings.append(("thread-segmented",
@@ -530,7 +600,9 @@ def main():
                 "alternating-bands", "pill-density", "identical-cards",
                 "dashboard-costume", "over-explaining", "prop-costume",
                 "identical-zones", "container-repeat", "script-font-sprawl",
-                "material-repeat", "category-palette"):
+                "material-repeat", "category-palette",
+                "palette-centroid", "heavy-scroll", "stiff-buttons",
+                "spacing-sprawl", "image-ratio-sprawl"):
         if fid not in {f for f, _ in findings}:
             print(f"  PASS  {fid}")
     print(f"stiffness check: {len(findings)} finding(s) "

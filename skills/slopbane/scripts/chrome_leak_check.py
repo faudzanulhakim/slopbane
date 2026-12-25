@@ -89,7 +89,14 @@ def check_clean(baseline, what):
     return True, ""
 
 
-def main():
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if argv:
+        print("usage: python3 chrome_leak_check.py", file=sys.stderr)
+        return 1
     chrome = ship_gate.find_chrome()
     node = shutil.which("node")
     if not chrome or not node:

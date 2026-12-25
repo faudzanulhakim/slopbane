@@ -1918,6 +1918,9 @@ def scan_file(path):
 
 
 def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
     if "--list-rules" in argv:
         for r in RULES:
             print(f"{r[0]}\t{r[1]}\t{r[2]}\t{layer_of(r[2])}\t{r[5]}")
