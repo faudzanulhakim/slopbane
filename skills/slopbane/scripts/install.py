@@ -338,7 +338,7 @@ def main():
     cmd_files = [(cmd_src, cmd_body, DESC, SKILL_NAME)]
     if source:
         for m in ["start", "direction", "build", "redesign", "unslop", "code",
-                  "copy", "bolder", "quieter", "overdrive", "gate"]:
+                  "copy", "bolder", "quieter", "overdrive", "gate", "lite"]:
             mp = os.path.join(source, "commands", f"{SKILL_NAME}-{m}.md")
             if not os.path.isfile(mp):
                 continue
@@ -414,7 +414,7 @@ def main():
         if len(names) == 1:  # --remove has no source to enumerate modes
             names += [f"{SKILL_NAME}-{m}" for m in
                       ("start", "direction", "build", "redesign", "unslop",
-                       "code", "copy", "bolder", "quieter", "overdrive", "gate")]
+                       "code", "copy", "bolder", "quieter", "overdrive", "gate", "lite")]
         mpath = os.path.join(base, ".gemini", "config", "skills.json")
         data = {}
         if os.path.isfile(mpath):

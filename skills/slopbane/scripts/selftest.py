@@ -4089,7 +4089,7 @@ print("rounds OK")
               and os.path.exists(os.path.join(td, ".gemini", "config", "skills", "slopbane", "SKILL.md"))
               and os.path.exists(os.path.join(td, ".gemini", "antigravity-cli", "skills", "slopbane", "SKILL.md"))
               and os.path.exists(os.path.join(td, ".agents", "skills", "slopbane-build", "SKILL.md"))
-              and len(names) == 12 and "slopbane-gate" in names)
+              and len(names) == 13 and "slopbane-lite" in names)
         check("antigravity global install hits all trees + discovery manifest", ok,
               r.stdout[-120:])
 

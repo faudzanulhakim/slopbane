@@ -34,7 +34,7 @@ AGENT_DIRS = {
 MODE_NAMES = ["slopbane-start", "slopbane-direction", "slopbane-build",
               "slopbane-redesign", "slopbane-unslop", "slopbane-code",
               "slopbane-copy", "slopbane-bolder", "slopbane-quieter",
-              "slopbane-overdrive", "slopbane-gate"]
+              "slopbane-overdrive", "slopbane-gate", "slopbane-lite"]
 
 
 def main():

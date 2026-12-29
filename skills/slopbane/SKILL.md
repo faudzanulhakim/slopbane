@@ -80,7 +80,7 @@ One-prompt default: when the user asks for a finished result in one prompt, run 
 
 ## Modes (name one, or describe the outcome)
 
-Session control: `menu` (modes of the current phase), `status`, `resume`, `stop`. Full catalog with choice points in `references/modes.md`. State lives in `<project>/.slopbane/session.json` via `scripts/mode.py`. Every mode has a character in `references/characters.md` (name, voice, signature move, refusals, entry and exit lines): speak in character while the mode is active, say the entry line once per mode switch in the user language, honor the refusals as hard stops, and never let character override the gates or a pinned brief. Character is behavior, not costume: no mascots, no emoji, no catchphrases.
+Session control: `menu` (modes of the current phase), `status`, `resume`, `stop`. Token-saving entry: `lite` reads only `references/lite.md` (budgets: 3 research sources, max 2 references, one screenshot pass, gate once, no full selftest, 12-line report; same quality bar). Full catalog with choice points in `references/modes.md`. State lives in `<project>/.slopbane/session.json` via `scripts/mode.py`. Every mode has a character in `references/characters.md` (name, voice, signature move, refusals, entry and exit lines): speak in character while the mode is active, say the entry line once per mode switch in the user language, honor the refusals as hard stops, and never let character override the gates or a pinned brief. Character is behavior, not costume: no mascots, no emoji, no catchphrases.
 
 START: `start` The Doorman (new / redesign / audit / resume choice), `intake` The Interviewer (PRODUCT.md facts, content ask-gate).
 

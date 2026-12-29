@@ -1,0 +1,54 @@
+# Lite mode: same bar, small context
+
+Use lite when token budget matters. Lite cuts reading and reporting, never
+the quality bar. If a rule below conflicts with a fuller reference, the
+stricter rule wins.
+
+## Budgets (hard)
+
+- Read this file only. Do not load the full SKILL.md body or the reference
+  library. At most 2 references total, only when a named problem needs one.
+- Research: exactly 3 shipped references, 3 hosts, one search round.
+  Record per reference: URL, composition, imagery, interaction, content.
+  No second research round unless all 3 are unusable.
+- One screenshot pass: desktop hero + full page, mobile hero. Judge once,
+  fix once. A second pass only if the first shows a broken layout.
+- Gate once: design_gate + stiffness_check + detector on changed files.
+  Re-run only the failing check after a fix, never the whole suite.
+- No full selftest in lite. Targeted probe for the changed rule only.
+- Script output: pipe through `scripts/lite_summary.py` (head/tail/counts)
+  or grep the verdict line. Never paste full logs into context or chat.
+- Report: max 12 lines. Verdict, evidence numbers, limits, next choice.
+  No process narration, no repeated findings.
+
+## Pipeline (compressed)
+
+1. Research 3 shipped references. Synthesis matrix: taken / developed /
+   refused per reference. Upgrade thesis: what the combination does
+   better than each reference alone. Average or clone fails.
+2. Physical structure: one place, object, or transaction ritual is the
+   layout, continuous through the whole scroll. Hero-only physicality
+   with template sections below fails.
+3. Real evidence assets: at least 2 real photos or screenshots, named
+   file and source, credit where licensed. No fake CSS gauge, chart,
+   graph, or mockup standing in for evidence.
+4. Section rhythm: at least 3 different shapes or densities. Repeated
+   eyebrow + heading + paragraph + card grid fails.
+5. Clean elegant finish: tidy one container, one spacing scale, soft
+   buttons with varied radius and spring press, native scroll on phone,
+   no heavy blur or parallax stack.
+6. Palette from place and material, never product category. No all-green,
+   corporate blue, navy-teal-amber glow, cream-coral, or poster-pop
+   default. Rotate hue family between builds.
+7. Build once, screenshot once, fix the named stiff points once.
+   Owner eye outranks every score. If still template, rebuild structure;
+   do not polish, recolor, or add controls.
+8. Gate once, report in 12 lines, stop. Commit, push, release, and
+   install sync are separate decisions, never bundled.
+
+## Escalate to full mode when
+
+- The surface is a dashboard or dense tool needing the full reference set.
+- The gate fails twice on the same rule.
+- The user asks for audit depth, release, or selftest.
+Say so in one line and switch; do not silently expand the budget.
