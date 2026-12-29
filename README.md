@@ -68,7 +68,7 @@ Then invoke the skill in your agent (for example `/slopbane` or by asking for an
 
 ### Slash commands
 
-Every mode is manually invocable from the slash menu. `install.py` generates the command files in each agent's own format (Claude Code and OpenCode markdown, Cursor/Kilo/Qoder markdown, Gemini CLI TOML, Qwen Code markdown, Copilot `.prompt.md`, Pi prompt templates) at project and global scope; the plugin route ships the same files in `commands/`. Antigravity gets one sibling skill per mode plus a discovery manifest at `~/.gemini/config/skills.json` and copies under `~/.agents/skills/`, so a single global install surfaces all twelve skills in the slash menu. Cline and Kimi expose skills by name and need no file: `/slopbane` resolves from the skill name. Codex uses `$slopbane` or the `/skills` picker. Amp, DeepSeek and Hermes load the skill by description match.
+Every mode is manually invocable from the slash menu. `install.py` generates the command files in each agent's own format (Claude Code and OpenCode markdown, Cursor/Kilo/Qoder markdown, Gemini CLI TOML, Qwen Code markdown, Copilot `.prompt.md`, Pi prompt templates) at project and global scope; the plugin route ships the same files in `commands/`. Antigravity gets one sibling skill per mode plus a discovery manifest at `~/.gemini/config/skills.json` and copies under `~/.agents/skills/`, so a single global install surfaces all thirteen skills in the slash menu. Cline and Kimi expose skills by name and need no file: `/slopbane` resolves from the skill name. Codex uses `$slopbane` or the `/skills` picker. Amp, DeepSeek and Hermes load the skill by description match.
 
 | Command | What it runs |
 | --- | --- |
@@ -84,6 +84,7 @@ Every mode is manually invocable from the slash menu. `install.py` generates the
 | `/slopbane-quieter` | Lower the energy of an existing surface without changing its direction. |
 | `/slopbane-overdrive` | Maximum-energy pass without changing direction. |
 | `/slopbane-gate` | Run the full gate stack on the target and report PASS/FAIL with evidence. |
+| `/slopbane-lite` | Token-light entry: reads only `references/lite.md`, 3 research sources, max 2 references, one screenshot pass, gate once, no full selftest. Same quality bar. |
 
 Run the scanners directly at any time:
 
@@ -117,7 +118,7 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + liveliness dials (ENERGY/RHYTHM/MOTION declared in DESIGN.md, measured on the build; skipped when no dials are declared; `Lever:` lines add self-chosen strictness, and three declared-and-PASSed dials may serve as the alternative leg for the evidence-mass requirement in counterweight 5b1) + stop hook gate (fast subset on stop, 3 change-counted rounds, waivers in `.slopbane/waivers.json`, `--done` to close on the user's words) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
 | `scripts/dial_check.py` | Liveliness dials: measures ENERGY/RHYTHM/MOTION declared in DESIGN.md against the build (section variety plus spacing/layout variety, shipped motion via dial_motion.mjs including sticky pins, animation-name variety and scroll-snap, type hierarchy steps, focal singleness and hue discipline from the rendered styles), plus `Lever:` lines (focal/accent FAIL, whitespace/hierarchy warn, motif never measured). Exit 0 pass/skip, 2 mismatch, 1 infra error. |
 | `scripts/builder_brief.py` | Turns a filled DESIGN.md into a compact paste-ready BUILD SPEC block for builders and other agents. |
-| `scripts/design_gate.py` | Fails a build whose DESIGN.md lacks viewed references, visual traits, material system, a valid token frontmatter (closed vocabulary, job per token, substitute per family role), known gaps, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
+| `scripts/design_gate.py` | 30 checks. Fails a build whose DESIGN.md lacks researched shipped references, synthesis and upgrade thesis, physical continuity past the hero, real evidence assets, section rhythm variation, palette source, screenshot critique, visual traits, material system, valid token frontmatter, known gaps, or a recorded direction decision. `--strict` also requires captured reference screenshots. |
 | `scripts/design_check.py` | Measurable design rules on the built surface: spacing scale, type hierarchy, contrast (incl. APCA), touch targets, rhythm. |
 | `scripts/skeleton_gate.py` | Page-skeleton similarity against previously shipped builds; fails near-clones. |
 | `scripts/divergence.py` | Distance of a build from the slop corpus; fails template-close results. |
