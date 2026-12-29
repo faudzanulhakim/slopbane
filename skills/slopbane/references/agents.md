@@ -4,7 +4,7 @@ Two install routes exist. Pick one route per agent, never both, or the same skil
 
 ## Route 1: folder install (scripts/install.py)
 
-`python3 scripts/install.py --agent <list|all> --scope project|global` copies the skill folder into the directory each agent reads and writes a one-line pointer into the agent instruction file at project scope. `--dry-run` previews, `--remove` uninstalls, `--force` replaces.
+`python3 install.py` with no flags is the one-shot global install: it auto-detects common agents (Antigravity, Codex, Claude when none are detected), installs all thirteen entries, writes the Antigravity discovery manifest, and verifies completeness, exiting non-zero on anything missing. Explicit form: `python3 scripts/install.py --agent <list|all> --scope project|global` copies the skill folder into the directory each agent reads and writes a one-line pointer into the agent instruction file at project scope. `--dry-run` previews, `--remove` uninstalls, `--force` replaces.
 
 Project scope folders (global scope uses the same folder name under home, exceptions noted):
 
@@ -49,6 +49,8 @@ This repository ships plugin manifests so agents with plugin systems load the sk
 - Shared marketplace: `.agents/plugins/marketplace.json` for agents reading the shared catalog.
 
 Plugin copies update through their own manager, not through install.py. When the route is unknown, say which route you assume before giving update or removal steps.
+
+Manual folder copy and generic skill installers are not a complete route: only `/slopbane` surfaces, mode entries and the discovery manifest never land. Always run `install.py`. No selftest run is needed to install.
 
 ## Route 3: single file and chat
 

@@ -4093,6 +4093,27 @@ print("rounds OK")
         check("antigravity global install hits all trees + discovery manifest", ok,
               r.stdout[-120:])
 
+    # 15b. One-shot install: no --agent, no --scope. Auto-detect finds
+    # nothing in an empty home, so the common trio installs globally,
+    # all thirteen entries verified, manifest written.
+    with tempfile.TemporaryDirectory() as td:
+        r = run([sys.executable, os.path.join(skill, "scripts", "install.py"),
+                 "--home", td, "--force"])
+        manifest = os.path.join(td, ".gemini", "config", "skills.json")
+        names = []
+        if os.path.isfile(manifest):
+            import json as _json
+            for e in _json.load(open(manifest)).get("entries", []):
+                names += e.get("include_only", [])
+        ok = (r.returncode == 0
+              and "one-shot default: antigravity, codex, claude" in r.stdout
+              and "install verification: PASS - 13 entries" in r.stdout
+              and len(names) == 13 and "slopbane-lite" in names
+              and os.path.isfile(os.path.join(td, ".claude", "commands", "slopbane-lite.md"))
+              and os.path.isfile(os.path.join(td, ".agents", "skills", "slopbane-lite", "SKILL.md")))
+        check("one-shot no-flag install lands all thirteen entries", ok,
+              r.stdout[-200:])
+
     # 16. Slash command files for every command-file agent, both scopes
     with tempfile.TemporaryDirectory() as td:
         want = [".cursor/commands/slopbane.md", ".gemini/commands/slopbane.toml",

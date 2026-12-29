@@ -7,6 +7,11 @@ skill reloads every session. Folder matrix follows the public
 documentation of each agent (project scope, with global exceptions).
 
 Usage:
+  python3 install.py
+      # one-shot global install: auto-detect common agents (Antigravity,
+      # Codex, Claude when none are detected), install all 13 entries,
+      # write the Antigravity discovery manifest, verify completeness
+  python3 install.py --agent antigravity,codex,claude --scope global --force
   python3 install.py --agent claude,codex,antigravity,muse,opencode
   python3 install.py --agent all --scope global
   python3 install.py --agent hermes --scope project --project-dir ~/myapp
@@ -206,11 +211,39 @@ def seed_taste_profile(home, dry_run):
             fh.write("\n")
 
 
+
+COMMON_AGENTS = ["antigravity", "codex", "claude"]
+# Home/project markers used only when --agent is omitted.
+AGENT_MARKERS = {
+    "antigravity": [".gemini", ".config/antigravity"],
+    "codex": [".codex", ".agents"],
+    "claude": [".claude"],
+    "opencode": [".config/opencode", ".opencode"],
+    "cursor": [".cursor"],
+    "gemini": [".gemini"],
+    "kilo": [".config/kilo", ".kilo"],
+    "qoder": [".qoder"],
+    "pi": [".pi"],
+    "qwen": [".qwen"],
+}
+
+def detect_agents(base):
+    found = []
+    for name in COMMON_AGENTS + [a for a in AGENT_MARKERS if a not in COMMON_AGENTS]:
+        if any(os.path.isdir(os.path.join(base, m)) for m in AGENT_MARKERS[name]):
+            # .gemini alone is shared by Antigravity and Gemini CLI; the
+            # common trio wins unless a Gemini-only marker is present.
+            if name == "gemini" and "antigravity" in found:
+                continue
+            found.append(name)
+    return found
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", default=None,
                     help="agent(s) to install for, comma-separated, or 'all'")
-    ap.add_argument("--scope", default="project", choices=["project", "global"])
+    ap.add_argument("--scope", default=None, choices=["project", "global"],
+                    help="default: global for the one-shot no-agent install, project otherwise")
     ap.add_argument("--project-dir", default=".")
     ap.add_argument("--home", default=os.path.expanduser("~"))
     ap.add_argument("--dry-run", action="store_true")
@@ -231,14 +264,23 @@ def main():
         print("all: every agent above")
         return 0
 
+    if args.scope is None:
+        args.scope = "global" if not args.agent else "project"
     if not args.agent:
-        ap.print_usage(sys.stderr)
-        print("error: --agent is required (name one or more agents, or 'all' for every agent)", file=sys.stderr)
-        print(f"known agents: {', '.join(AGENTS)}, all", file=sys.stderr)
-        print("example: python3 install.py --agent claude", file=sys.stderr)
-        return 2
-
-    agents = list(AGENTS) if args.agent == "all" else [a.strip() for a in args.agent.split(",") if a.strip()]
+        if args.remove:
+            ap.print_usage(sys.stderr)
+            print("error: --remove needs --agent (name the agents to remove)", file=sys.stderr)
+            return 2
+        detect_base = (os.path.abspath(args.home) if args.scope == "global"
+                       else os.path.abspath(args.project_dir))
+        agents = detect_agents(detect_base)
+        if agents:
+            print(f"auto-detected agents: {', '.join(agents)}")
+        else:
+            agents = list(COMMON_AGENTS)
+            print(f"no agent folders detected; one-shot default: {', '.join(agents)}")
+    else:
+        agents = list(AGENTS) if args.agent == "all" else [a.strip() for a in args.agent.split(",") if a.strip()]
     unknown = [a for a in agents if a not in AGENTS]
     if unknown:
         print(f"error: unknown agent(s): {', '.join(unknown)}", file=sys.stderr)
@@ -465,6 +507,58 @@ def main():
             if other in installed_dirs and AGENTS[a][0] in installed_dirs and other != AGENTS[a][0]:
                 print(f"warning: {a} also reads {other}/, and {SKILL_NAME} is now in both folders. "
                       f"Remove the copy you do not need, usually the {AGENTS[a][0]}/ one.")
+
+
+    # Completeness verification: an install that surfaces only
+    # /slopbane is incomplete. Every mode entry and, for Antigravity
+    # global, the discovery manifest must be on disk, or exit 1.
+    if not args.remove and not args.dry_run:
+        names = [cname for _, _, _, cname in cmd_files]
+        missing = []
+        for rel in installed_dirs:
+            if not os.path.isfile(os.path.join(base, rel, SKILL_NAME, "SKILL.md")):
+                missing.append(os.path.join(base, rel, SKILL_NAME, "SKILL.md"))
+        for a in agents:
+            spec = COMMANDS.get(a)
+            if spec:
+                proj_rel, glob_rel, fname, fmt = spec
+                rel = proj_rel if args.scope == "project" else glob_rel
+                ext = fname[len(SKILL_NAME):]
+                for cname in names:
+                    path = os.path.join(base, rel, cname + ext)
+                    if not os.path.isfile(path):
+                        missing.append(path)
+        manifest_note = ""
+        if "antigravity" in agents:
+            for rel, covered in sorted(targets.items()):
+                if "antigravity" not in covered:
+                    continue
+                for cname in names:
+                    path = os.path.join(base, rel, cname, "SKILL.md")
+                    if not os.path.isfile(path):
+                        missing.append(path)
+            if args.scope == "global":
+                mpath = os.path.join(base, ".gemini", "config", "skills.json")
+                listed = []
+                try:
+                    listed = [n for e in json.load(open(mpath, encoding="utf-8")).get("entries", [])
+                              for n in e.get("include_only", [])]
+                except (ValueError, OSError):
+                    listed = []
+                if sorted(set(names) - set(listed)):
+                    missing.append(f"{mpath} (discovery manifest missing: "
+                                   f"{', '.join(sorted(set(names) - set(listed)))})")
+                else:
+                    manifest_note = f", discovery manifest {mpath} lists {len(names)} skills"
+        if missing:
+            print(f"install verification: FAIL - {len(missing)} missing entr"
+                  f"{'y' if len(missing) == 1 else 'ies'}:")
+            for path in missing[:20]:
+                print(f"  missing: {path}")
+            print("re-run with --force to replace an incomplete/manual install")
+            return 1
+        print(f"install verification: PASS - {len(names)} entries "
+              f"({', '.join('/' + n for n in names)}){manifest_note}")
 
     notes = sorted({AGENTS[a][3] for a in agents if AGENTS[a][3]})
     for n in notes:

@@ -6,6 +6,22 @@ slopbane keeps generated interfaces, source code, and product copy from reading 
 
 Everything runs offline. No API key, no network, no dependencies: Python 3 standard library for the scripts, plus prebuilt Rust and Go detector binaries for speed (all builds produce identical findings, parity-tested).
 
+## Install (one command)
+
+```bash
+git clone https://github.com/faudzanulhakim/slopbane.git
+cd slopbane
+python3 install.py
+```
+
+That is the whole install. With no flags the installer auto-detects your agents (Antigravity, Codex, and Claude when none are detected), installs globally, registers all thirteen entries (`/slopbane`, `/slopbane-start`, ..., `/slopbane-lite`), writes the Antigravity discovery manifest, and verifies completeness before reporting success. An incomplete install exits non-zero and names what is missing. Explicit form, same result:
+
+```bash
+python3 install.py --agent antigravity,codex,claude --scope global --force
+```
+
+Do not copy `skills/slopbane/` by hand and do not use a generic skill installer for this repo: a bare folder copy surfaces only `/slopbane` and none of the mode entries. No selftest run is needed to install; the installer verifies itself. Start a new agent session afterwards so the skills load. Other agents, project scope, plugin doors, and removal: see [Install routes](#install-routes) below.
+
 ## What it does
 
 - **Direction before building.** A one-line Design Read (surface, audience, visual language, ENERGY/RHYTHM/MOTION dials, visitor mode), an anti-convergence round that excludes the category default and its predictable opposite, and `PRODUCT.md` + `DESIGN.md` written into the project from templates.
@@ -18,41 +34,32 @@ Everything runs offline. No API key, no network, no dependencies: Python 3 stand
 - **Redesign of finished projects.** Inventory first, preserve-or-replace stated in one line, migration in per-commit slices with rollback, baseline gating so legacy findings outside the slice do not block it, and a regression pass before reporting.
 - **Honesty rules.** No invented statistics, testimonials, customers, or proof. Stand-ins are labeled in code and in the report. No check is claimed unless it ran.
 
-## Install
+## Install routes
 
-Pick one route per agent. The full install matrix, plugin doors, and trust notes live in `skills/slopbane/references/agents.md`.
+The one command at the top is the official route. Pick one route per agent. The full install matrix, plugin doors, and trust notes live in `skills/slopbane/references/agents.md`.
 
 ### Route 1: folder installer (all agents)
 
 ```bash
+python3 install.py                                   # one-shot global, auto-detect
 python3 install.py --agent <agent> --scope project   # or --scope global
 python3 install.py --list                            # show supported agents
 python3 install.py --agent opencode --scope global --dry-run
 ```
 
-Supported agents: `claude`, `codex`, `antigravity`, `opencode`, `cursor`, `cline`, `amp`, `gemini`, `hermes`, `copilot`, `kimi`, `deepseek`, `muse`, `kilo`, `qoder`, `pi`, `qwen`. The installer copies the skill folder, writes pointer files where an agent expects them, warns on name collisions, and can remove everything again with `--remove`.
+Supported agents: `claude`, `codex`, `antigravity`, `opencode`, `cursor`, `cline`, `amp`, `gemini`, `hermes`, `copilot`, `kimi`, `deepseek`, `muse`, `kilo`, `qoder`, `pi`, `qwen`. The installer copies the skill folder, generates every mode entry, writes pointer files where an agent expects them, warns on name collisions, verifies all thirteen entries (and the Antigravity discovery manifest on global installs), and can remove everything again with `--remove --agent <agent>`. If verification fails on an older manual install, re-run with `--force`.
 
 ### Route 2: plugin manifests (native doors)
 
 This repo ships plugin manifests for Claude Code (`.claude-plugin/`), Codex (`.codex-plugin/`), Cursor (`.cursor-plugin/`), Kimi (`.kimi-plugin/`), Qoder (`.qoder-plugin/`), Cline (`.cline-plugin/` plus `package.json` fields), Oh My Pi (`.omp-plugin/`), Pi (`package.json`), and Muse (`plugin.json`). Point the agent's plugin or marketplace command at this repo folder or its git URL.
 
-### Route 3: manual copy
+### Not a route: manual copy
 
-Copy `skills/slopbane/` into the agent's skills directory, for example:
-
-```bash
-cp -r skills/slopbane ~/.config/opencode/skills/     # OpenCode
-cp -r skills/slopbane ~/.claude/skills/              # Claude Code
-cp -r skills/slopbane ~/.agents/skills/              # Codex
-```
+Copying `skills/slopbane/` into a skills directory by hand, or letting a generic skill installer copy it, is not a complete install: only `/slopbane` surfaces, the twelve mode entries and the Antigravity discovery manifest never land. Always run `install.py`.
 
 ### Verify the install
 
-```bash
-python3 skills/slopbane/scripts/selftest.py
-```
-
-About 390 checks: detector binaries, cross-implementation parity (findings and baseline keys), known fixture scores, deep-scan discrimination, gate behavior, mode lifecycle, seed determinism, install matrix, project audit, liveliness dials, stop hook gate, copy-lint, looseness calibration probes, dials-as-counterweight probes. Exit 0 means the install is healthy.
+Nothing extra to run: the installer prints `install verification: PASS - 13 entries ...` and exits non-zero if anything is missing. The full selftest (`python3 skills/slopbane/scripts/selftest.py`, about 390 checks) is a development check for contributors, not an install step.
 
 ## Usage
 
@@ -112,8 +119,8 @@ Exit codes: 0 clean, 2 findings over threshold, 1 error. Detector options: `--js
 | `scripts/gate_state.py` | Stop-hook gate state: change-counted rounds, waivers, anti-trap valves, session budget. Shared by `ship_gate.py` and `hooks/hook_stop_gate.py`. |
 | `scripts/concept_seed.py` | Anti-convergence direction assignment from a 52-world catalog, taste-profile aware. `--reroll`, `--register safer\|bolder`, `--json`. |
 | `scripts/project_audit.py` | Existing-project inventory: stack, pages, components, fonts, colors, detector score per file. |
-| `scripts/install.py` | Multi-agent folder installer: `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
-| `scripts/selftest.py` | Install verification, about 390 checks. |
+| `scripts/install.py` | Multi-agent folder installer. No flags = one-shot global install with auto-detect and completeness verification. `--agent`, `--scope project\|global`, `--dry-run`, `--remove`. |
+| `scripts/selftest.py` | Development selftest, about 390 checks. Not an install step. |
 | `scripts/kickoff.py` | One-command build start: rolls the seed, prints the reference hunt plan, scaffolds DESIGN.md, runs the strict design gate. |
 | `scripts/ship_gate.py` | The single hard exit: design_gate --strict + detector (score <= 10, zero hard/purpose) + mandatory rendered-DOM gate (detector and deep_scan on the rendered DOM, render_check geometry) + liveliness dials (ENERGY/RHYTHM/MOTION declared in DESIGN.md, measured on the build; skipped when no dials are declared; `Lever:` lines add self-chosen strictness, and three declared-and-PASSed dials may serve as the alternative leg for the evidence-mass requirement in counterweight 5b1) + stop hook gate (fast subset on stop, 3 change-counted rounds, waivers in `.slopbane/waivers.json`, `--done` to close on the user's words) + design_check + deep_scan with mandatory-screenshot centroid audit (vibe <= 25, genericness <= 40, rigidity < 3) + data_realism + taste-conflict check + reference clone distance + skeleton band/clone + rendered tidiness. A build is not done until this passes. |
 | `scripts/dial_check.py` | Liveliness dials: measures ENERGY/RHYTHM/MOTION declared in DESIGN.md against the build (section variety plus spacing/layout variety, shipped motion via dial_motion.mjs including sticky pins, animation-name variety and scroll-snap, type hierarchy steps, focal singleness and hue discipline from the rendered styles), plus `Lever:` lines (focal/accent FAIL, whitespace/hierarchy warn, motif never measured). Exit 0 pass/skip, 2 mismatch, 1 infra error. |

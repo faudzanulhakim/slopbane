@@ -679,6 +679,24 @@
     "skills/slopbane/scripts/stiffness_check.py|long-file|1|609 lines",
     "skills/slopbane/scripts/stiffness_check.py|long-file|1|614 lines",
     "skills/slopbane/scripts/design_gate.py|long-file|1|726 lines",
-    "skills/slopbane/scripts/stiffness_check.py|long-file|1|696 lines"
+    "skills/slopbane/scripts/stiffness_check.py|long-file|1|696 lines",
+    "README.md|em-dash|32|- **Starter frame + sections library (Persuade, v1.5.0).** `starter/starter.html` + `starter/starter.css` is a structural frame, not a look (placeholder tokens ",
+    "install.py|patch-script|312|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "install.py|patch-script|315|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "install.py|patch-script|318|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "install.py|patch-script|323|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "install.py|patch-script|391|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/install.py|console-log|575|print(\"install selftest: SKIP (nothing freshly installed)\")",
+    "skills/slopbane/scripts/install.py|console-log|580|print(f\"install selftest: {'PASS' if ok else 'FAIL'} - {detail}\")",
+    "skills/slopbane/scripts/install.py|console-log|591|print(f\"running full installed selftest (takes minutes): {st}\")",
+    "skills/slopbane/scripts/install.py|console-log|596|print(f\"install selftest: FAIL - cannot run {st} ({e})\")",
+    "skills/slopbane/scripts/install.py|console-log|600|print(f\"install selftest: {'PASS' if r.returncode == 0 else 'FAIL'} - full selftest on {dest}\")",
+    "skills/slopbane/scripts/install.py|patch-script|364|b = body.replace(\"$ARGUMENTS\", \"{{args}}\").replace('\"\"\"', \"'''\")",
+    "skills/slopbane/scripts/install.py|patch-script|367|b = body.replace(\"$ARGUMENTS\", \"{{args}}\")",
+    "skills/slopbane/scripts/install.py|patch-script|370|b = body.replace(\"$ARGUMENTS\", \"the task described after this command\")",
+    "skills/slopbane/scripts/install.py|patch-script|375|b = body.replace(\"$ARGUMENTS\", \"the task in this conversation\")",
+    "skills/slopbane/scripts/install.py|patch-script|443|+ body.replace(\"$ARGUMENTS\", \"the task in this conversation\"))",
+    "skills/slopbane/scripts/install.py|long-file|1|606 lines",
+    "skills/slopbane/scripts/selftest.py|duplicate-block|1|8 repeated 6-line blocks"
   ]
 }
