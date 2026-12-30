@@ -45,6 +45,21 @@ stricter rule wins.
    do not polish, recolor, or add controls.
 8. Gate once, report in 12 lines, stop. Commit, push, release, and
    install sync are separate decisions, never bundled.
+9. Stack is the project's existing stack, never an assumed
+   React/Next/Tailwind default. Tokens are CSS custom properties;
+   components are state/keyboard contracts implemented in the
+   stack's idiom. New surface with no stack named: smallest thing
+   that carries it, plain HTML/CSS/JS until a requirement proves
+   otherwise. Full matrix: `references/universal-stack.md`.
+10. Interaction budget: at most one signature pointer effect
+    (magnetic, spotlight, tilt, or custom cursor) per surface,
+    named with its job. Hover/focus/press feedback on every
+    control, dropdowns keyboard-complete, scroll reveal never
+    hides no-JS content, sticky header and back-to-top quiet,
+    smooth anchor scroll only with reduced-motion respected.
+    Transform/opacity only, one rAF driver, coarse pointers and
+    reduced motion get the complete interface without effects.
+    Recipes: `references/interaction-effects.md`.
 
 ## Escalate to full mode when
 

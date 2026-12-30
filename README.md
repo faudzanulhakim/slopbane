@@ -1,6 +1,6 @@
 # slopbane
 
-**Version 2.1.0** · MIT · An anti-template skill for AI coding agents.
+**Version 2.2.0** · MIT · An anti-template skill for AI coding agents.
 
 slopbane keeps generated interfaces, source code, and product copy from reading as AI templates. It settles a product-specific direction before building, holds every visual and structural choice to a purpose test, verifies the result with two deterministic scanners, and closes with a PASS/FAIL gate report backed by evidence.
 
@@ -32,6 +32,8 @@ Do not copy `skills/slopbane/` by hand and do not use a generic skill installer 
 - **Starter frame + sections library (Persuade, v1.5.0).** `starter/starter.html` + `starter/starter.css` is a structural frame, not a look (placeholder tokens that fail spec compliance if shipped); `kickoff.py` copies it onto landing/commerce projects and scaffolds a `## Starter` section plan in DESIGN.md. `sections/sections-library.md` holds 20 section recipes + 5 page plans, chosen from the Job + direction with a one-line reason — never dealt. The ship gate runs the layout check as step 2d (full gate only, starter projects only): screen discipline, grid edges, hero fold, nav overflow, section repetition, plan conformance, and a hero headline stress test across 7 widths.
 - **A fix loop to zero.** Every rule has a concrete fix recipe. The `zero` mode loops scan, fix, rescan until there are 0 blocking findings and the deep vibe score is under threshold (max 5 rounds; suppression comments never count as a fix).
 - **Redesign of finished projects.** Inventory first, preserve-or-replace stated in one line, migration in per-commit slices with rollback, baseline gating so legacy findings outside the slice do not block it, and a regression pass before reporting.
+- **Interaction effects with a budget.** Ten framework-agnostic recipes (magnetic button, spotlight card, tilt card, scroll reveal, sticky header, hover feedback, dropdown menu, custom cursor, smooth scrolling, back to top) in `skills/slopbane/references/interaction-effects.md`: at most one signature pointer effect per surface, keyboard/touch/reduced-motion contracts, transform/opacity and one-rAF discipline.
+- **Universal stack.** Direction, tokens, component contracts, and interaction behavior are framework-independent (`skills/slopbane/references/universal-stack.md`): HTML/CSS/JS, React, Vue, Svelte, Angular, PHP/Laravel/WordPress, Django/Flask, Go templates, Rails, Razor/Blazor, Spring/Thymeleaf, and static sites. The existing project stack wins; no migration for design, no assumed React/Next/Tailwind default.
 - **Honesty rules.** No invented statistics, testimonials, customers, or proof. Stand-ins are labeled in code and in the report. No check is claimed unless it ran.
 
 ## Install routes

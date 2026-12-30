@@ -3397,6 +3397,32 @@ print("rounds OK")
         check("signature moves + glossary present",
               os.path.isfile(os.path.join(skill, "references", "signature-moves.md"))
               and os.path.isfile(os.path.join(skill, "references", "glossary.md")), "")
+        # interaction effects + universal stack references are wired in
+        fx_path = os.path.join(skill, "references", "interaction-effects.md")
+        stack_path = os.path.join(skill, "references", "universal-stack.md")
+        fx = open(fx_path).read() if os.path.isfile(fx_path) else ""
+        stack = open(stack_path).read() if os.path.isfile(stack_path) else ""
+        skill_md = open(os.path.join(skill, "SKILL.md")).read()
+        lite_md = open(os.path.join(skill, "references", "lite.md")).read()
+        effects = ["Magnetic button", "Spotlight card", "Tilt card",
+                   "Scroll reveal", "Sticky header", "Hover feedback",
+                   "Dropdown menu", "Custom cursor", "Smooth scrolling",
+                   "Back to top"]
+        stacks = ["React", "Vue", "Svelte", "Angular", "Laravel",
+                  "WordPress", "Django", "Flask", "Go templates",
+                  "Rails", "Blazor", "Thymeleaf"]
+        check("interaction effects reference covers ten recipes",
+              all(e in fx for e in effects)
+              and "prefers-reduced-motion" in fx
+              and "one signature" in fx, "")
+        check("universal stack reference covers the matrix",
+              all(s in stack for s in stacks)
+              and "existing stack" in stack, "")
+        check("interaction + stack references wired into routing",
+              "references/interaction-effects.md" in skill_md
+              and "references/universal-stack.md" in skill_md
+              and "interaction-effects.md" in lite_md
+              and "universal-stack.md" in lite_md, "")
         r = run([sys.executable, os.path.join(skill, "scripts", "rule_miner.py"),
                  os.path.join(skill, "examples", "exemplars", "saas-landing.html"),
                  "--accepted", os.path.join(skill, "examples", "modern-popular.html")])
