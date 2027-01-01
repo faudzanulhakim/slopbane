@@ -3458,6 +3458,57 @@ print("rounds OK")
               and "references/dashboard-charts.md" in skill_md
               and "threejs-3d.md" in lite_md
               and "dashboard-charts.md" in lite_md, "")
+        # critique loop, dataset, states, scale, motion, fresh-account refs
+        def _ref(name):
+            p = os.path.join(skill, "references", name)
+            return open(p).read() if os.path.isfile(p) else ""
+        critique = _ref("visual-critique-loop.md")
+        check("visual critique loop reference covers the loop",
+              all(t in critique for t in ["Two rounds maximum",
+                                          "The seven axes",
+                                          "rendered_probe.mjs",
+                                          "owner's verdict"]), "")
+        dataset = _ref("reference-dataset.md")
+        check("reference dataset reference covers entry discipline",
+              all(t in dataset for t in ["Entry format",
+                                         "Expiry and review",
+                                         "not recorded"]), "")
+        states = _ref("component-states.md")
+        check("component states reference covers the matrix",
+              all(t in states for t in ["The matrix", "Focus-visible",
+                                        "Gate checklist"]), "")
+        scale = _ref("type-spacing-scale.md")
+        check("type spacing scale reference covers both ladders",
+              all(t in scale for t in ["ratio 1.2", "4px base",
+                                       "Tokens"]), "")
+        motion = _ref("motion-budget.md")
+        check("motion budget reference covers the numbers",
+              all(t in motion for t in ["80-120ms", "120-180ms",
+                                        "180-260ms", "300-500ms",
+                                        "800ms", "One signature motion",
+                                        "prefers-reduced-motion"]), "")
+        fresh = _ref("fresh-account-test.md")
+        check("fresh account test reference covers the procedure",
+              all(t in fresh for t in ["13 entries", "No coaching",
+                                       "negative example",
+                                       "benchmark"]), "")
+        probe_path = os.path.join(skill, "scripts", "rendered_probe.mjs")
+        probe = open(probe_path).read() if os.path.isfile(probe_path) else ""
+        check("rendered probe present and never reads class names",
+              bool(probe) and "className" not in probe
+              and "classList" not in probe, "")
+        readme_path = os.path.join(os.path.dirname(os.path.dirname(skill)),
+                                   "README.md")
+        readme_md = open(readme_path).read() if os.path.isfile(readme_path) else None
+        new_refs = ["visual-critique-loop.md", "reference-dataset.md",
+                    "component-states.md", "type-spacing-scale.md",
+                    "motion-budget.md", "fresh-account-test.md"]
+        check("critique/dataset/states/scale/motion/fresh wired into routing",
+              all("references/" + r in skill_md for r in new_refs)
+              and all(r in lite_md for r in new_refs)
+              and "rendered_probe.mjs" in skill_md
+              and (readme_md is None
+                   or all(r in readme_md for r in new_refs)), "")
         r = run([sys.executable, os.path.join(skill, "scripts", "rule_miner.py"),
                  os.path.join(skill, "examples", "exemplars", "saas-landing.html"),
                  "--accepted", os.path.join(skill, "examples", "modern-popular.html")])

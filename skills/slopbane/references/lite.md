@@ -90,6 +90,26 @@ stricter rule wins.
     container, loading/empty/error states, data table beside
     every chart, animation off under reduced motion.
     Recipes: `references/dashboard-charts.md`.
+14. Critique loop before calling UI done: screenshot desktop
+    + mobile, written findings, fix, re-screenshot, 2 rounds
+    max, then owner verdict. Dashboards/tools also run
+    `scripts/rendered_probe.mjs` (box density, WARN only,
+    raw numbers reported). `references/visual-critique-loop.md`.
+15. States: every interactive component designs loading,
+    empty, error, hover, focus-visible, active, disabled,
+    success, selected, or marks the cell not applicable.
+    Matrix: `references/component-states.md`.
+16. Scale: type ratio 1.2 on 16px, spacing 4px base / 8px
+    rhythm; sizes and gaps from tokens only, never invented
+    per component. `references/type-spacing-scale.md`.
+17. Motion numbers: hover/press 80-120ms, menu/tooltip
+    120-180ms, dialog/drawer 180-260ms, reveal 300-500ms,
+    signature max 800ms, one per page; max 3 simultaneous
+    per viewport, no decorative loops, transform/opacity
+    only, reduced motion off. `references/motion-budget.md`.
+18. Before release: fresh-account test and reference
+    dataset rules in `references/fresh-account-test.md`
+    and `references/reference-dataset.md`.
 
 ## Escalate to full mode when
 
