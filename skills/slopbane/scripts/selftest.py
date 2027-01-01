@@ -3436,6 +3436,28 @@ print("rounds OK")
         check("commerce patterns wired into routing",
               "references/commerce-patterns.md" in skill_md
               and "commerce-patterns.md" in lite_md, "")
+        three_path = os.path.join(skill, "references", "threejs-3d.md")
+        three = open(three_path).read() if os.path.isfile(three_path) else ""
+        check("threejs reference covers scene discipline",
+              all(t in three for t in ["Product viewer", "Spatial data",
+                                       "pixelRatio", "IntersectionObserver",
+                                       "dispose", "poster",
+                                       "React Three Fiber"])
+              and "prefers-reduced-motion" in three
+              and "One 3D scene per page" in three, "")
+        charts_path = os.path.join(skill, "references", "dashboard-charts.md")
+        charts = open(charts_path).read() if os.path.isfile(charts_path) else ""
+        check("dashboard charts reference covers recharts discipline",
+              all(c in charts for c in ["Recharts", "ResponsiveContainer",
+                                        "LineChart", "BarChart", "Tooltip",
+                                        "data table"])
+              and "prefers-reduced-motion" in charts
+              and "existing stack" in charts, "")
+        check("threejs + charts references wired into routing",
+              "references/threejs-3d.md" in skill_md
+              and "references/dashboard-charts.md" in skill_md
+              and "threejs-3d.md" in lite_md
+              and "dashboard-charts.md" in lite_md, "")
         r = run([sys.executable, os.path.join(skill, "scripts", "rule_miner.py"),
                  os.path.join(skill, "examples", "exemplars", "saas-landing.html"),
                  "--accepted", os.path.join(skill, "examples", "modern-popular.html")])

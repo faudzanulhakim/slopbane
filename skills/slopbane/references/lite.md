@@ -72,6 +72,24 @@ stricter rule wins.
     the safe area, fly to cart confirming a real add with the
     count announced aria-live. Recipes:
     `references/commerce-patterns.md`.
+12. 3D budget: one Three.js scene per page with a named job
+    (product viewer, spatial data, one physical hero object);
+    decorative particles, globes, and blobs refused. Lazy
+    load, pixelRatio capped at 2, pause offscreen and on
+    hidden tab, dispose on teardown, orbit limits set, scroll
+    never trapped, information in the DOM not the canvas,
+    poster fallback for no-WebGL and reduced motion. React
+    Three Fiber only on existing React stacks. Recipes:
+    `references/threejs-3d.md`.
+13. Chart budget: Recharts only on React stacks, equivalent
+    library elsewhere. Chart type chosen by the question,
+    one dominant chart, metrics one compact line, no KPI
+    card grid. Real data with source and time range, honest
+    axes and units, one accent plus status colors from
+    tokens in dark and light, fixed-height responsive
+    container, loading/empty/error states, data table beside
+    every chart, animation off under reduced motion.
+    Recipes: `references/dashboard-charts.md`.
 
 ## Escalate to full mode when
 
