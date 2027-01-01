@@ -60,6 +60,18 @@ stricter rule wins.
     Transform/opacity only, one rAF driver, coarse pointers and
     reduced motion get the complete interface without effects.
     Recipes: `references/interaction-effects.md`.
+11. Commerce budget: at most one signature commerce pattern
+    (liquid glass price box, shimmer button, fly to cart, or
+    promo marquee) per page, named with its job. Glass only on
+    one surface over a real photo with measured contrast,
+    shimmer on hover/focus only, marquee one slow line with a
+    real promo, paused on hover and static under reduced
+    motion. Hover swap desktop fine-pointer only with a real
+    detail photo, quick view a native dialog with focus trap
+    and Escape, sticky add to cart never covering content or
+    the safe area, fly to cart confirming a real add with the
+    count announced aria-live. Recipes:
+    `references/commerce-patterns.md`.
 
 ## Escalate to full mode when
 

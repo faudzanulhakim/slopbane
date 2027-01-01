@@ -3423,6 +3423,19 @@ print("rounds OK")
               and "references/universal-stack.md" in skill_md
               and "interaction-effects.md" in lite_md
               and "universal-stack.md" in lite_md, "")
+        commerce_path = os.path.join(skill, "references", "commerce-patterns.md")
+        commerce = open(commerce_path).read() if os.path.isfile(commerce_path) else ""
+        patterns = ["Liquid glass price box", "Shimmer button",
+                    "Fly to cart", "Image hover swap", "Promo marquee",
+                    "Quick view", "Sticky add to cart"]
+        check("commerce patterns reference covers seven recipes",
+              all(p in commerce for p in patterns)
+              and "prefers-reduced-motion" in commerce
+              and "one signature commerce" in commerce
+              and "aria-live" in commerce, "")
+        check("commerce patterns wired into routing",
+              "references/commerce-patterns.md" in skill_md
+              and "commerce-patterns.md" in lite_md, "")
         r = run([sys.executable, os.path.join(skill, "scripts", "rule_miner.py"),
                  os.path.join(skill, "examples", "exemplars", "saas-landing.html"),
                  "--accepted", os.path.join(skill, "examples", "modern-popular.html")])
